@@ -14,6 +14,8 @@ import { useCurrentUser } from '@/shared/hooks/useCurrentUser';
 import { useBranding } from '@/shared/hooks/useBranding';
 import '../auth.css';
 
+import signInLogo from '@/assets/brand/nallam-logo-signin.png';
+
 const MODULES = [
   { icon: UsersRound, name: 'Patient Care', detail: 'OP & IP' },
   { icon: ReceiptText, name: 'Billing & Accounts', detail: null },
@@ -95,7 +97,7 @@ export function SignInCardFoot() {
 export function MobileBrand() {
   return (
     <div className="login-mobile-brand">
-      <BrandMark variant="full" />
+      <img className="brand-lockup" src={signInLogo} alt="Nallam Hospital" />
     </div>
   );
 }
