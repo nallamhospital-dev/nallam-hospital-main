@@ -40,4 +40,9 @@ docker build -t nallam-hms-web .
 docker run -p 8080:8080 nallam-hms-web
 ```
 
-The image builds the app and serves it with Nginx, which also forwards `/api` to the backend (see `nginx.conf`).
+The image builds the app and serves it with Nginx, which also forwards `/api` to the backend (see `nginx.conf.template`). Settings, read when the container starts:
+
+| Variable       | Default           | Purpose                                                          |
+| -------------- | ----------------- | ---------------------------------------------------------------- |
+| `API_UPSTREAM` | `http://app:8080` | Where the backend is, e.g. `https://<api-service>.onrender.com`  |
+| `REAL_IP_FROM` | `127.0.0.1/32`    | Address range of the proxy in front, allowed to name the visitor |

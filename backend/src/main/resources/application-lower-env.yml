@@ -2,6 +2,12 @@
 # is for development and testing only: simple passwords such as "demo", no forced change at first
 # sign-in, no two-step code and no network lock. The workstation lock and the lockout after wrong
 # passwords stay as in production. ProductionSafetyCheck refuses all of this under "prod".
+spring:
+  flyway:
+    # Staging seed (private network ranges in the allowed list). dev and staging share one
+    # database, so both must know it; production never loads it.
+    locations: classpath:db/migration,classpath:db/dev-seed
+
 hms:
   deployment:
     environment: STAGING

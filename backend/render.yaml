@@ -1,0 +1,83 @@
+# Render Blueprint for the STAGING environment (D-039): the API and the web app, both on Render's
+# free plan. Connect it in Render with Blueprint Path "backend/render.yaml".
+#
+# QA uses one link, the web service. It serves the app and forwards /api to the API service, so the
+# browser sees a single address (same-origin cookies, no CORS).
+#
+# Values marked "sync: false" are secrets: Render asks for them when the Blueprint is created and
+# they are never stored in git. Names follow the staging rule "stage-nallamhospital-".
+
+services:
+  - type: web
+    name: stage-nallamhospital-api
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    autoDeploy: true
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: staging
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+      # The address QA opens (the web service). Fix it here if Render gives the web service a
+      # different address.
+      - key: APP_BASE_URL
+        value: https://stage-nallamhospital-web.onrender.com
+      - key: SESSION_IDLE_MINUTES
+        value: "30"
+      - key: FILE_STORAGE
+        value: s3
+      - key: FILE_MAX_SIZE_MB
+        value: "10"
+      - key: WHATSAPP_PROVIDER
+        value: none
+      - key: LOG_LEVEL_APP
+        value: INFO
+      # The free plan has 512 MB; a smaller share for the heap leaves room for the rest of Java.
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=60 -XX:+UseSerialGC -Xss512k -Duser.timezone=Asia/Kolkata
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_MIGRATE_USERNAME
+        sync: false
+      - key: DB_MIGRATE_PASSWORD
+        sync: false
+      - key: MFA_ENCRYPTION_KEY
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+
+  - type: web
+    name: stage-nallamhospital-web
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    rootDir: frontend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      # Fix it here if Render gives the API service a different address.
+      - key: API_UPSTREAM
+        value: https://stage-nallamhospital-api.onrender.com
+      # Render's own proxies reach the container from its private range; only they may name the
+      # visitor (X-Forwarded-For).
+      - key: REAL_IP_FROM
+        value: 10.0.0.0/8
