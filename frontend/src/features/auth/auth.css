@@ -1,0 +1,64 @@
+/*
+  The sign-in pages use the demo's own login styles (styles/prototype, D-029). These rules cover only
+  what the demo does not have: the two-step set-up and recovery codes, and the card's place inside
+  the app when a signed-in user opens it from the menu.
+*/
+.login-card.login-card-wide {
+  max-width: 560px;
+}
+
+.setup-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  color: var(--h-ink-2);
+}
+
+.setup-qr {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.setup-key {
+  display: block;
+  margin-top: 4px;
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 13px;
+  word-break: break-all;
+  color: var(--h-ink);
+}
+
+.recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 18px;
+  margin: 0;
+  padding: 12px 16px;
+  list-style: none;
+  background: var(--h-soft);
+  border: 1px solid var(--h-line);
+  border-radius: 8px;
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.login-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.login-main-full {
+  min-height: 100vh;
+}
+
+.login-main.login-main-inapp {
+  min-height: 0;
+  padding: 8px 0 24px;
+  background: transparent;
+}

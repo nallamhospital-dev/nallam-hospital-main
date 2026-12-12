@@ -1,0 +1,69 @@
+import permissionsJson from '../../../../backend/src/main/resources/security/permissions.json';
+import { visibleNavigation } from './navigation';
+
+describe('visibleNavigation', () => {
+  it('shows Home to everyone and drops sections with nothing allowed', () => {
+    const sections = visibleNavigation([]);
+    expect(sections.flatMap((s) => s.items.map((i) => i.label))).toEqual(['Home', 'Help']);
+    expect(sections.map((s) => s.title)).toEqual([null, 'System']);
+  });
+
+  it('adds an item when the user holds its responsibility', () => {
+    const labels = visibleNavigation(['settings.manage']).flatMap((s) =>
+      s.items.map((i) => i.label),
+    );
+    expect(labels).toEqual(['Home', 'Settings', 'Help']);
+  });
+});
+
+interface Catalogue {
+  roles: { id: string; permissions: string[] }[];
+}
+
+// The server's own list of starting roles (D-017), so the menus are checked against the real roles.
+const catalogue: Catalogue = permissionsJson;
+
+const menuOf = (roleId: string) =>
+  visibleNavigation(catalogue.roles.find((r) => r.id === roleId)?.permissions ?? []).flatMap((s) =>
+    s.items.map((i) => i.label),
+  );
+
+describe('each starting role sees only its own menus (Phases 1–3 done-when)', () => {
+  it.each([
+    [
+      'SUPER_ADMIN',
+      [
+        'Home',
+        'Alerts',
+        'Register Patient',
+        'Patients',
+        'Item List',
+        'Suppliers',
+        'User Accounts',
+        'Settings',
+        'Doctors, Beds & Tariff',
+        'Audit Log',
+        'Help',
+      ],
+    ],
+    ['ADMIN', ['Home', 'Alerts', 'Patients', 'Audit Log', 'Help']],
+    ['RECEPTION', ['Home', 'Alerts', 'Register Patient', 'Patients', 'Help']],
+    ['BILLING', ['Home', 'Alerts', 'Patients', 'Help']],
+    [
+      'PHARMACY_STAFF',
+      ['Home', 'Alerts', 'Register Patient', 'Patients', 'Item List', 'Suppliers', 'Help'],
+    ],
+    ['STORE_INCHARGE', ['Home', 'Alerts', 'Item List', 'Suppliers', 'Help']],
+    ['LAB', ['Home', 'Alerts', 'Patients', 'Help']],
+    ['DOCTOR', ['Home', 'Alerts', 'Patients', 'Help']],
+    ['NURSE', ['Home', 'Alerts', 'Patients', 'Help']],
+    ['SERVICE_COUNTER', ['Home', 'Alerts', 'Patients', 'Help']],
+    ['MRD', ['Home', 'Alerts', 'Patients', 'Help']],
+  ])('%s', (role, expected) => {
+    expect(menuOf(role)).toEqual(expected);
+  });
+
+  it('covers every starting role', () => {
+    expect(catalogue.roles).toHaveLength(11);
+  });
+});

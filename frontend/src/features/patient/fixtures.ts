@@ -1,0 +1,40 @@
+import type { Patient, PatientRow } from './api';
+
+export const aPatient = (over: Partial<Patient> = {}): Patient => ({
+  id: 7,
+  uhid: 'NH-UH-026007',
+  fullName: 'Lakshmi Narayanan',
+  gender: 'F',
+  dob: '1992-01-01',
+  dobEstimated: true,
+  ageYears: 34,
+  mobile: '9876543210',
+  altMobile: null,
+  email: null,
+  address: '12 Gandhi Road',
+  city: 'Hosur',
+  pincode: '635109',
+  guardianName: null,
+  bloodGroup: 'B+',
+  allergies: 'Penicillin',
+  whatsappConsent: true,
+  registrationFeeStatus: 'NOT_APPLICABLE',
+  registeredAt: '2026-12-12T09:30:00',
+  registeredBy: 'Priya R',
+  version: 0,
+  ...over,
+});
+
+export const aRow = (p: Patient = aPatient()): PatientRow => ({
+  id: p.id,
+  uhid: p.uhid,
+  fullName: p.fullName,
+  gender: p.gender,
+  ageYears: p.ageYears,
+  mobile: p.mobile,
+  address: p.address,
+  city: p.city,
+  allergies: p.allergies,
+  dob: p.dob,
+  registeredAt: p.registeredAt,
+});

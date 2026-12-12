@@ -1,0 +1,19 @@
+# Secrets: real values live only in each server's environment, never in git.
+.env
+.env.*
+!.env.example
+
+# Build output
+target/
+
+# Uploaded files and logs from local runs
+data/
+*.log
+logs/
+
+# IDE and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

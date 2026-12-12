@@ -1,0 +1,102 @@
+spring:
+  application:
+    name: nallam-hms
+  profiles:
+    # Two environments only (D-039): developer laptops (dev) and the test server (staging) are both
+    # staging and share its rules in application-lower-env.yml; prod never includes it.
+    group:
+      dev: lower-env
+      staging: lower-env
+  autoconfigure:
+    # No built-in in-memory user with a generated password: accounts come only from the users table.
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      # TiDB Cloud closes idle links after a few minutes (D-031); retiring and pinging pooled
+      # connections sooner keeps the pool from handing out dead ones.
+      max-lifetime: ${DB_MAX_LIFETIME_MS:240000}
+      keepalive-time: ${DB_KEEPALIVE_MS:60000}
+      # DATETIME columns hold hospital time (D-006); a database's own defaults (CURRENT_TIMESTAMP)
+      # must agree, whatever zone the server runs in (TiDB Cloud runs in UTC, D-031).
+      connection-init-sql: SET time_zone = '${DB_SESSION_TIME_ZONE:+05:30}'
+  flyway:
+    user: ${DB_MIGRATE_USERNAME:${DB_USERNAME}}
+    password: ${DB_MIGRATE_PASSWORD:${DB_PASSWORD}}
+    locations: classpath:db/migration
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: ${APP_TIMEZONE:Asia/Kolkata}
+  mvc:
+    problemdetails:
+      enabled: false
+  session:
+    timeout: ${SESSION_IDLE_MINUTES:30}m
+    jdbc:
+      initialize-schema: never
+      # Expired sessions are removed every 5 minutes (docs/ai/07 "Session settings").
+      cleanup-cron: "0 */5 * * * *"
+  servlet:
+    multipart:
+      max-file-size: ${FILE_MAX_SIZE_MB:10}MB
+      max-request-size: ${FILE_MAX_SIZE_MB:10}MB
+
+server:
+  error:
+    include-stacktrace: never
+    include-message: never
+  servlet:
+    session:
+      timeout: ${SESSION_IDLE_MINUTES:30}m
+      cookie:
+        name: HMS_SESSION
+        http-only: true
+        secure: true
+        same-site: strict
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+hms:
+  timezone: ${APP_TIMEZONE:Asia/Kolkata}
+  base-url: ${APP_BASE_URL}
+  security:
+    api-docs-public: false
+    mfa-encryption-key: ${MFA_ENCRYPTION_KEY}
+    trusted-proxies: ${TRUSTED_PROXY_CIDR:}
+    device-cookie-name: HMS_DEVICE
+  files:
+    storage: ${FILE_STORAGE:local}
+    storage-path: ${FILE_STORAGE_PATH:}
+    s3-bucket: ${S3_BUCKET:}
+    s3-endpoint: ${S3_ENDPOINT:}
+    s3-region: ${S3_REGION:auto}
+    s3-access-key-id: ${S3_ACCESS_KEY_ID:}
+    s3-secret-access-key: ${S3_SECRET_ACCESS_KEY:}
+  bootstrap:
+    super-admin-username: ${SUPERADMIN_USERNAME:owner}
+    super-admin-password: ${SUPERADMIN_INITIAL_PASSWORD:}
+  sign-in:
+    idle-minutes: ${SESSION_IDLE_MINUTES:30}

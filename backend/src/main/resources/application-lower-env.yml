@@ -1,0 +1,13 @@
+# The staging environment's rules (D-026, D-039), shared by the dev and staging profiles. Staging
+# is for development and testing only: simple passwords such as "demo", no forced change at first
+# sign-in, no two-step code and no network lock. The workstation lock and the lockout after wrong
+# passwords stay as in production. ProductionSafetyCheck refuses all of this under "prod".
+hms:
+  deployment:
+    environment: STAGING
+  sign-in:
+    password-min-length: 4
+    password-strict-checks: false
+    force-password-change: false
+    two-step-available: false
+    network-lock-available: false

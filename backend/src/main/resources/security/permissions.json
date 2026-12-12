@@ -1,0 +1,941 @@
+{
+  "_comment": "Canonical permission list (K03, D-017). Java Permissions and frontend permissions.ts are generated/checked from this file; a test fails if they drift.",
+  "permissions": [
+    {
+      "code": "adjustment.approve",
+      "group": "Store",
+      "description": "Approve corrections / high-value ones"
+    },
+    {
+      "code": "adjustment.approve.exceptional",
+      "group": "Store",
+      "description": "Approve corrections / high-value ones"
+    },
+    {
+      "code": "adjustment.request",
+      "group": "Store",
+      "description": "See / raise corrections"
+    },
+    {
+      "code": "adjustment.view",
+      "group": "Store",
+      "description": "See / raise corrections"
+    },
+    {
+      "code": "alerts.all",
+      "group": "Platform",
+      "description": "See own-area alerts / all alerts"
+    },
+    {
+      "code": "alerts.view",
+      "group": "Platform",
+      "description": "See own-area alerts / all alerts"
+    },
+    {
+      "code": "approvals.view",
+      "group": "Platform",
+      "description": "Open the Approvals inbox"
+    },
+    {
+      "code": "audit.view",
+      "group": "Platform",
+      "description": "Read the audit log"
+    },
+    {
+      "code": "batch.manage",
+      "group": "Store",
+      "description": "Quarantine, release, expired write-off, supplier return"
+    },
+    {
+      "code": "batch.view",
+      "group": "Store",
+      "description": "See stock, batches, ledger, items, suppliers, receipts"
+    },
+    {
+      "code": "bed.manage",
+      "group": "OP / IP / clinical",
+      "description": "Reserve, block, mark bed ready"
+    },
+    {
+      "code": "billing.view",
+      "group": "Billing and cash",
+      "description": "Billing dashboard, desk, register"
+    },
+    {
+      "code": "billing.walkin",
+      "group": "Billing and cash",
+      "description": "Walk-in service bills"
+    },
+    {
+      "code": "catalog.manage",
+      "group": "Platform",
+      "description": "Hospital Setup: service categories, other services and prices, messaging"
+    },
+    {
+      "code": "clinical.masters",
+      "group": "OP / IP / clinical",
+      "description": "Doctors, beds, tariff, OP/IP rules, payers"
+    },
+    {
+      "code": "credit.approve",
+      "group": "Billing and cash",
+      "description": "Approve credit, review emergency credit"
+    },
+    {
+      "code": "dashboard.view",
+      "group": "Platform",
+      "description": "Stock Insights"
+    },
+    {
+      "code": "discount.approve",
+      "group": "Billing and cash",
+      "description": "Ask / approve a discount above the limit"
+    },
+    {
+      "code": "discount.request",
+      "group": "Billing and cash",
+      "description": "Ask / approve a discount above the limit"
+    },
+    {
+      "code": "grn.approve.exceptional",
+      "group": "Store",
+      "description": "Approve receipts with exceptions (Owner)"
+    },
+    {
+      "code": "grn.create",
+      "group": "Store",
+      "description": "Receipts"
+    },
+    {
+      "code": "grn.post",
+      "group": "Store",
+      "description": "Receipts"
+    },
+    {
+      "code": "grn.reject",
+      "group": "Store",
+      "description": "Receipts"
+    },
+    {
+      "code": "grn.verify",
+      "group": "Store",
+      "description": "Receipts"
+    },
+    {
+      "code": "grn.view",
+      "group": "Store",
+      "description": "See stock, batches, ledger, items, suppliers, receipts"
+    },
+    {
+      "code": "hbill.cancel",
+      "group": "Billing and cash",
+      "description": "Ask to cancel / approve cancellation"
+    },
+    {
+      "code": "hbill.cancel.request",
+      "group": "Billing and cash",
+      "description": "Ask to cancel / approve cancellation"
+    },
+    {
+      "code": "hbill.collect",
+      "group": "Billing and cash",
+      "description": "Hospital bill create / see / collect balance"
+    },
+    {
+      "code": "hbill.create",
+      "group": "Billing and cash",
+      "description": "Hospital bill create / see / collect balance"
+    },
+    {
+      "code": "hbill.view",
+      "group": "Billing and cash",
+      "description": "Hospital bill create / see / collect balance"
+    },
+    {
+      "code": "hospital.approve",
+      "group": "Billing and cash",
+      "description": "Billing approvals (discounts, OP refunds)"
+    },
+    {
+      "code": "hospital.closing",
+      "group": "Billing and cash",
+      "description": "Close own hospital counter / verify closings"
+    },
+    {
+      "code": "hospital.closing.verify",
+      "group": "Billing and cash",
+      "description": "Close own hospital counter / verify closings"
+    },
+    {
+      "code": "inventory.view",
+      "group": "Store",
+      "description": "See stock, batches, ledger, items, suppliers, receipts"
+    },
+    {
+      "code": "ip.admit",
+      "group": "OP / IP / clinical",
+      "description": "Admit"
+    },
+    {
+      "code": "ip.bill.final",
+      "group": "OP / IP / clinical",
+      "description": "Interim bills / final bill and settlement"
+    },
+    {
+      "code": "ip.bill.interim",
+      "group": "OP / IP / clinical",
+      "description": "Interim bills / final bill and settlement"
+    },
+    {
+      "code": "ip.charge",
+      "group": "OP / IP / clinical",
+      "description": "Post / reverse IP charges"
+    },
+    {
+      "code": "ip.clear.nursing",
+      "group": "OP / IP / clinical",
+      "description": "Discharge clearances"
+    },
+    {
+      "code": "ip.clear.pharmacy",
+      "group": "OP / IP / clinical",
+      "description": "Discharge clearances"
+    },
+    {
+      "code": "ip.deposit",
+      "group": "OP / IP / clinical",
+      "description": "Collect deposits"
+    },
+    {
+      "code": "ip.discharge.initiate",
+      "group": "OP / IP / clinical",
+      "description": "Start discharge"
+    },
+    {
+      "code": "ip.indent.issue",
+      "group": "OP / IP / clinical",
+      "description": "See / raise / issue ward indents"
+    },
+    {
+      "code": "ip.indent.raise",
+      "group": "OP / IP / clinical",
+      "description": "See / raise / issue ward indents"
+    },
+    {
+      "code": "ip.indents",
+      "group": "OP / IP / clinical",
+      "description": "See / raise / issue ward indents"
+    },
+    {
+      "code": "ip.nursing",
+      "group": "OP / IP / clinical",
+      "description": "Vitals and nursing notes"
+    },
+    {
+      "code": "ip.round",
+      "group": "OP / IP / clinical",
+      "description": "Doctor round notes (posts visit charge)"
+    },
+    {
+      "code": "ip.summary",
+      "group": "OP / IP / clinical",
+      "description": "Write the discharge summary"
+    },
+    {
+      "code": "ip.tpa",
+      "group": "OP / IP / clinical",
+      "description": "Insurance / TPA desk"
+    },
+    {
+      "code": "ip.transfer",
+      "group": "OP / IP / clinical",
+      "description": "Bed transfer"
+    },
+    {
+      "code": "ip.view",
+      "group": "OP / IP / clinical",
+      "description": "Bed board, IP list, folio"
+    },
+    {
+      "code": "lab.deliver",
+      "group": "Lab and MRD",
+      "description": "Send reports, hand over"
+    },
+    {
+      "code": "lab.kits",
+      "group": "Lab and MRD",
+      "description": "Lab stock"
+    },
+    {
+      "code": "lab.order.ip",
+      "group": "Lab and MRD",
+      "description": "Ward lab order"
+    },
+    {
+      "code": "lab.verify",
+      "group": "Lab and MRD",
+      "description": "Verify and release (only if the user is also an authorised signatory)"
+    },
+    {
+      "code": "lab.view",
+      "group": "Lab and MRD",
+      "description": "SID pages, reports, report desk"
+    },
+    {
+      "code": "lab.work",
+      "group": "Lab and MRD",
+      "description": "Call, collect, receive, reject, enter results"
+    },
+    {
+      "code": "labels.print",
+      "group": "Store",
+      "description": "Barcode labels"
+    },
+    {
+      "code": "labstock.issue",
+      "group": "Store",
+      "description": "Store → Lab"
+    },
+    {
+      "code": "labtest.manage",
+      "group": "Lab and MRD",
+      "description": "Lab Test Master read / edit"
+    },
+    {
+      "code": "labtest.view",
+      "group": "Lab and MRD",
+      "description": "Lab Test Master read / edit"
+    },
+    {
+      "code": "management.view",
+      "group": "Platform",
+      "description": "Management dashboard, services reconciliation"
+    },
+    {
+      "code": "medicine.manage",
+      "group": "Store",
+      "description": "Item and supplier masters"
+    },
+    {
+      "code": "medicine.view",
+      "group": "Store",
+      "description": "See stock, batches, ledger, items, suppliers, receipts"
+    },
+    {
+      "code": "messaging.manage",
+      "group": "Platform",
+      "description": "Messaging templates and provider"
+    },
+    {
+      "code": "movement.view",
+      "group": "Store",
+      "description": "See stock, batches, ledger, items, suppliers, receipts"
+    },
+    {
+      "code": "mrd.manage",
+      "group": "Lab and MRD",
+      "description": "Records / change / finalise discharge summaries"
+    },
+    {
+      "code": "mrd.review",
+      "group": "Lab and MRD",
+      "description": "Records / change / finalise discharge summaries"
+    },
+    {
+      "code": "mrd.view",
+      "group": "Lab and MRD",
+      "description": "Records / change / finalise discharge summaries"
+    },
+    {
+      "code": "network.manage",
+      "group": "Platform",
+      "description": "Edit allowed IP addresses and workstations"
+    },
+    {
+      "code": "op.bill",
+      "group": "OP / IP / clinical",
+      "description": "Collect OP test/service bills"
+    },
+    {
+      "code": "op.cancel",
+      "group": "OP / IP / clinical",
+      "description": "Cancel a waiting visit"
+    },
+    {
+      "code": "op.consult",
+      "group": "OP / IP / clinical",
+      "description": "Case sheet, prescription, investigations, complete, advise admission"
+    },
+    {
+      "code": "op.register",
+      "group": "OP / IP / clinical",
+      "description": "New OP visit (+ fees)"
+    },
+    {
+      "code": "op.view",
+      "group": "OP / IP / clinical",
+      "description": "OP desk, queue, register, visit, display"
+    },
+    {
+      "code": "op.vitals",
+      "group": "OP / IP / clinical",
+      "description": "Vitals Queue"
+    },
+    {
+      "code": "orders.view",
+      "group": "Services and packages",
+      "description": "Service and lab order lists"
+    },
+    {
+      "code": "package.manage",
+      "group": "Services and packages",
+      "description": "See / sell / edit packages"
+    },
+    {
+      "code": "package.sell",
+      "group": "Services and packages",
+      "description": "See / sell / edit packages"
+    },
+    {
+      "code": "package.view",
+      "group": "Services and packages",
+      "description": "See / sell / edit packages"
+    },
+    {
+      "code": "patient.edit",
+      "group": "Patients",
+      "description": "Edit patient details"
+    },
+    {
+      "code": "patient.register",
+      "group": "Patients",
+      "description": "Register a patient"
+    },
+    {
+      "code": "patient.view",
+      "group": "Patients",
+      "description": "Search and open patients"
+    },
+    {
+      "code": "pharmacy.batch.override",
+      "group": "Pharmacy",
+      "description": "Pick a non-FEFO batch"
+    },
+    {
+      "code": "pharmacy.bill",
+      "group": "Pharmacy",
+      "description": "Sell, see bills, collect a balance"
+    },
+    {
+      "code": "pharmacy.cancel",
+      "group": "Pharmacy",
+      "description": "Cancellation"
+    },
+    {
+      "code": "pharmacy.cancel.request",
+      "group": "Pharmacy",
+      "description": "Cancellation"
+    },
+    {
+      "code": "pharmacy.closing",
+      "group": "Pharmacy",
+      "description": "Counter closing"
+    },
+    {
+      "code": "pharmacy.closing.all",
+      "group": "Pharmacy",
+      "description": "Counter closing"
+    },
+    {
+      "code": "pharmacy.closing.correct",
+      "group": "Pharmacy",
+      "description": "Counter closing"
+    },
+    {
+      "code": "pharmacy.closing.report",
+      "group": "Pharmacy",
+      "description": "Counter closing"
+    },
+    {
+      "code": "pharmacy.closing.verify",
+      "group": "Pharmacy",
+      "description": "Counter closing"
+    },
+    {
+      "code": "pharmacy.dashboard",
+      "group": "Pharmacy",
+      "description": "Sales Insights"
+    },
+    {
+      "code": "pharmacy.discount.owner",
+      "group": "Pharmacy",
+      "description": "Authorise any % at the counter with own login"
+    },
+    {
+      "code": "pharmacy.history",
+      "group": "Pharmacy",
+      "description": "Sell, see bills, collect a balance"
+    },
+    {
+      "code": "pharmacy.payment.collect",
+      "group": "Pharmacy",
+      "description": "Sell, see bills, collect a balance"
+    },
+    {
+      "code": "pharmacy.refund.exceptional",
+      "group": "Pharmacy",
+      "description": "Returns"
+    },
+    {
+      "code": "pharmacy.return.approve",
+      "group": "Pharmacy",
+      "description": "Returns"
+    },
+    {
+      "code": "pharmacy.return.request",
+      "group": "Pharmacy",
+      "description": "Returns"
+    },
+    {
+      "code": "referral.manage",
+      "group": "Lab and MRD",
+      "description": "Referral doctors"
+    },
+    {
+      "code": "reports.view",
+      "group": "Platform",
+      "description": "Reports page (Owner only)"
+    },
+    {
+      "code": "roles.manage",
+      "group": "Platform",
+      "description": "Create and edit roles and choose their responsibilities"
+    },
+    {
+      "code": "service.request",
+      "group": "Services and packages",
+      "description": "Record a doctor's advice before billing"
+    },
+    {
+      "code": "service.work",
+      "group": "Services and packages",
+      "description": "Mark a service done"
+    },
+    {
+      "code": "settings.manage",
+      "group": "Platform",
+      "description": "Change hospital settings"
+    },
+    {
+      "code": "shift.own",
+      "group": "Billing and cash",
+      "description": "Run own shift / shift register and verify"
+    },
+    {
+      "code": "shift.report",
+      "group": "Billing and cash",
+      "description": "Run own shift / shift register and verify"
+    },
+    {
+      "code": "stock.issue",
+      "group": "Store",
+      "description": "Store gives to places / a place asks"
+    },
+    {
+      "code": "stock.request",
+      "group": "Store",
+      "description": "Store gives to places / a place asks"
+    },
+    {
+      "code": "stockcount.do",
+      "group": "Pharmacy",
+      "description": "Daily stock count"
+    },
+    {
+      "code": "stockcount.review",
+      "group": "Pharmacy",
+      "description": "Daily stock count"
+    },
+    {
+      "code": "store.transfer",
+      "group": "Store",
+      "description": "Store → Pharmacy, Store Stock, Store Log"
+    },
+    {
+      "code": "supplier.manage",
+      "group": "Store",
+      "description": "Item and supplier masters"
+    },
+    {
+      "code": "supplier.view",
+      "group": "Store",
+      "description": "See stock, batches, ledger, items, suppliers, receipts"
+    },
+    {
+      "code": "users.manage",
+      "group": "Platform",
+      "description": "Create users, set roles, reset passwords, lock/unlock, mark lab signatory"
+    }
+  ],
+  "roles": [
+    {
+      "id": "SUPER_ADMIN",
+      "name": "Super Admin",
+      "description": "Full access to all modules, discount approval above 10%, audit logs, reports and user accounts.",
+      "permissions": [
+        "adjustment.approve",
+        "adjustment.approve.exceptional",
+        "adjustment.request",
+        "adjustment.view",
+        "alerts.all",
+        "alerts.view",
+        "approvals.view",
+        "audit.view",
+        "batch.manage",
+        "batch.view",
+        "bed.manage",
+        "billing.view",
+        "billing.walkin",
+        "catalog.manage",
+        "clinical.masters",
+        "credit.approve",
+        "dashboard.view",
+        "discount.approve",
+        "discount.request",
+        "grn.approve.exceptional",
+        "grn.create",
+        "grn.post",
+        "grn.reject",
+        "grn.verify",
+        "grn.view",
+        "hbill.cancel",
+        "hbill.cancel.request",
+        "hbill.collect",
+        "hbill.create",
+        "hbill.view",
+        "hospital.approve",
+        "hospital.closing",
+        "hospital.closing.verify",
+        "inventory.view",
+        "ip.admit",
+        "ip.bill.final",
+        "ip.bill.interim",
+        "ip.charge",
+        "ip.clear.nursing",
+        "ip.clear.pharmacy",
+        "ip.deposit",
+        "ip.discharge.initiate",
+        "ip.indent.issue",
+        "ip.indent.raise",
+        "ip.indents",
+        "ip.nursing",
+        "ip.round",
+        "ip.summary",
+        "ip.tpa",
+        "ip.transfer",
+        "ip.view",
+        "lab.deliver",
+        "lab.kits",
+        "lab.order.ip",
+        "lab.verify",
+        "lab.view",
+        "lab.work",
+        "labels.print",
+        "labstock.issue",
+        "labtest.manage",
+        "labtest.view",
+        "management.view",
+        "medicine.manage",
+        "medicine.view",
+        "messaging.manage",
+        "movement.view",
+        "mrd.manage",
+        "mrd.review",
+        "mrd.view",
+        "network.manage",
+        "op.bill",
+        "op.cancel",
+        "op.consult",
+        "op.register",
+        "op.view",
+        "op.vitals",
+        "orders.view",
+        "package.manage",
+        "package.sell",
+        "package.view",
+        "patient.edit",
+        "patient.register",
+        "patient.view",
+        "pharmacy.batch.override",
+        "pharmacy.bill",
+        "pharmacy.cancel",
+        "pharmacy.cancel.request",
+        "pharmacy.closing",
+        "pharmacy.closing.all",
+        "pharmacy.closing.correct",
+        "pharmacy.closing.report",
+        "pharmacy.closing.verify",
+        "pharmacy.dashboard",
+        "pharmacy.discount.owner",
+        "pharmacy.history",
+        "pharmacy.payment.collect",
+        "pharmacy.refund.exceptional",
+        "pharmacy.return.approve",
+        "pharmacy.return.request",
+        "referral.manage",
+        "reports.view",
+        "roles.manage",
+        "service.request",
+        "service.work",
+        "settings.manage",
+        "shift.own",
+        "shift.report",
+        "stock.issue",
+        "stock.request",
+        "stockcount.do",
+        "stockcount.review",
+        "store.transfer",
+        "supplier.manage",
+        "supplier.view",
+        "users.manage"
+      ]
+    },
+    {
+      "id": "ADMIN",
+      "name": "Admin",
+      "description": "Hospital administrator: keeps the Lab Test Master (tests, prices, normal ranges, kits), sees lab work, bills and the audit log. No billing, no cash.",
+      "permissions": [
+        "adjustment.approve",
+        "adjustment.approve.exceptional",
+        "adjustment.view",
+        "alerts.view",
+        "approvals.view",
+        "audit.view",
+        "discount.approve",
+        "hbill.view",
+        "lab.kits",
+        "lab.view",
+        "labtest.manage",
+        "labtest.view",
+        "orders.view",
+        "package.view",
+        "patient.view",
+        "pharmacy.batch.override",
+        "pharmacy.cancel",
+        "pharmacy.closing.all",
+        "pharmacy.closing.correct",
+        "pharmacy.closing.report",
+        "pharmacy.closing.verify",
+        "pharmacy.discount.owner",
+        "pharmacy.history",
+        "pharmacy.refund.exceptional",
+        "pharmacy.return.approve",
+        "stock.request",
+        "stockcount.review"
+      ]
+    },
+    {
+      "id": "RECEPTION",
+      "name": "Reception",
+      "description": "Front office: patient registration and registration fee, OP visits, tokens and consultation fee, IP admission with the initial deposit, own cash counter.",
+      "permissions": [
+        "alerts.view",
+        "bed.manage",
+        "discount.request",
+        "hbill.cancel.request",
+        "hbill.collect",
+        "hbill.create",
+        "hbill.view",
+        "hospital.closing",
+        "ip.admit",
+        "ip.transfer",
+        "ip.view",
+        "lab.deliver",
+        "lab.view",
+        "labtest.view",
+        "op.cancel",
+        "op.register",
+        "op.view",
+        "orders.view",
+        "package.sell",
+        "package.view",
+        "patient.edit",
+        "patient.register",
+        "patient.view",
+        "referral.manage",
+        "shift.own",
+        "stock.request"
+      ]
+    },
+    {
+      "id": "PHARMACY_STAFF",
+      "name": "Pharmacy",
+      "description": "Pharmacy stock and sales billing: bills, returns, daily stock count and day closing.",
+      "permissions": [
+        "adjustment.request",
+        "adjustment.view",
+        "alerts.view",
+        "batch.view",
+        "dashboard.view",
+        "discount.request",
+        "inventory.view",
+        "ip.clear.pharmacy",
+        "ip.indent.issue",
+        "ip.indents",
+        "ip.view",
+        "labels.print",
+        "medicine.view",
+        "movement.view",
+        "patient.register",
+        "patient.view",
+        "pharmacy.bill",
+        "pharmacy.cancel.request",
+        "pharmacy.closing",
+        "pharmacy.dashboard",
+        "pharmacy.history",
+        "pharmacy.payment.collect",
+        "pharmacy.return.request",
+        "shift.own",
+        "stock.request",
+        "stockcount.do",
+        "supplier.view"
+      ]
+    },
+    {
+      "id": "STORE_INCHARGE",
+      "name": "Store",
+      "description": "Central store: supplier receipts, Store → Pharmacy transfers, lab supplies to the lab, stock corrections and masters.",
+      "permissions": [
+        "adjustment.request",
+        "adjustment.view",
+        "alerts.view",
+        "approvals.view",
+        "batch.manage",
+        "batch.view",
+        "dashboard.view",
+        "grn.create",
+        "grn.post",
+        "grn.reject",
+        "grn.verify",
+        "grn.view",
+        "inventory.view",
+        "labels.print",
+        "labstock.issue",
+        "medicine.manage",
+        "medicine.view",
+        "movement.view",
+        "stock.issue",
+        "stock.request",
+        "store.transfer",
+        "supplier.manage",
+        "supplier.view"
+      ]
+    },
+    {
+      "id": "LAB",
+      "name": "Lab",
+      "description": "Lab worklist: sample collection, results, report verification and printing; lab stock — request from store, receive, open packs, QC use and counts. No cash handling.",
+      "permissions": [
+        "alerts.view",
+        "lab.deliver",
+        "lab.kits",
+        "lab.order.ip",
+        "lab.verify",
+        "lab.view",
+        "lab.work",
+        "labtest.view",
+        "orders.view",
+        "patient.view",
+        "service.request",
+        "stock.request"
+      ]
+    },
+    {
+      "id": "MRD",
+      "name": "MRD",
+      "description": "Medical records, ICD-10 coding, discharge summaries and record retrieval.",
+      "permissions": [
+        "alerts.view",
+        "lab.view",
+        "labtest.view",
+        "mrd.manage",
+        "mrd.view",
+        "orders.view",
+        "patient.view",
+        "stock.request"
+      ]
+    },
+    {
+      "id": "SERVICE_COUNTER",
+      "name": "Service Counter",
+      "description": "ECG, injection, nebulization and other services — performed only after billing or approved credit.",
+      "permissions": [
+        "alerts.view",
+        "lab.order.ip",
+        "orders.view",
+        "patient.view",
+        "service.request",
+        "service.work",
+        "stock.request"
+      ]
+    },
+    {
+      "id": "DOCTOR",
+      "name": "Doctor",
+      "description": "Consultant: own OP queue, consultation and prescription, IP rounds, discharge and discharge summary.",
+      "permissions": [
+        "alerts.view",
+        "ip.discharge.initiate",
+        "ip.round",
+        "ip.summary",
+        "ip.view",
+        "lab.order.ip",
+        "op.consult",
+        "op.view",
+        "patient.view"
+      ]
+    },
+    {
+      "id": "NURSE",
+      "name": "Nurse",
+      "description": "Vitals, nursing notes, ward medicine indents, bed transfers and housekeeping, nursing clearance.",
+      "permissions": [
+        "alerts.view",
+        "bed.manage",
+        "ip.charge",
+        "ip.clear.nursing",
+        "ip.indent.raise",
+        "ip.indents",
+        "ip.nursing",
+        "ip.transfer",
+        "ip.view",
+        "lab.order.ip",
+        "op.view",
+        "op.vitals",
+        "patient.view",
+        "stock.request"
+      ]
+    },
+    {
+      "id": "BILLING",
+      "name": "Billing",
+      "description": "Billing desk: OP test and service payments, walk-in service bills, additional deposits, IP interim and final bills, refunds, insurance/TPA and cash closing.",
+      "permissions": [
+        "alerts.view",
+        "billing.view",
+        "billing.walkin",
+        "hospital.closing",
+        "ip.bill.final",
+        "ip.bill.interim",
+        "ip.charge",
+        "ip.deposit",
+        "ip.tpa",
+        "ip.view",
+        "op.bill",
+        "op.view",
+        "patient.view",
+        "stock.request"
+      ]
+    }
+  ]
+}

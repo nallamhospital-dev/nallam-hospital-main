@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- docs/ai/09: readable lines in dev and tests, one JSON object per line in staging and production. -->
+<configuration>
+  <springProfile name="dev,test">
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+      <encoder>
+        <pattern>%d{HH:mm:ss.SSS} %highlight(%-5level) [%X{traceId:-}] %logger{30} - %msg%n</pattern>
+      </encoder>
+    </appender>
+    <root level="INFO">
+      <appender-ref ref="CONSOLE"/>
+    </root>
+    <logger name="com.nallam.hms" level="DEBUG"/>
+  </springProfile>
+
+  <springProfile name="staging,prod">
+    <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
+      <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+        <includeMdcKeyName>traceId</includeMdcKeyName>
+        <includeMdcKeyName>userId</includeMdcKeyName>
+        <includeMdcKeyName>role</includeMdcKeyName>
+        <includeMdcKeyName>workstationId</includeMdcKeyName>
+        <includeMdcKeyName>module</includeMdcKeyName>
+        <includeMdcKeyName>businessDate</includeMdcKeyName>
+      </encoder>
+    </appender>
+    <root level="INFO">
+      <appender-ref ref="JSON"/>
+    </root>
+    <logger name="com.nallam.hms" level="${LOG_LEVEL_APP:-INFO}"/>
+    <logger name="org.hibernate.SQL" level="WARN"/>
+  </springProfile>
+</configuration>

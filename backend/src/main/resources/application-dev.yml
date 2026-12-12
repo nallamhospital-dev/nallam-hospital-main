@@ -1,0 +1,21 @@
+# Developer laptops only. Local http, so the session cookie cannot be marked Secure.
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
+
+spring:
+  flyway:
+    # Dev-only seed (allowed networks for this laptop); never used in staging or production.
+    locations: classpath:db/migration,classpath:db/dev-seed
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+hms:
+  security:
+    api-docs-public: true

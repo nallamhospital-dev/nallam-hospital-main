@@ -1,0 +1,144 @@
+import { createBrowserRouter, Navigate } from 'react-router';
+import { ChangePasswordPage } from '@/features/auth/pages/ChangePasswordPage';
+import { LoginPage } from '@/features/auth/pages/LoginPage';
+import { ProfilePage } from '@/features/auth/pages/ProfilePage';
+import { TwoStepSetupPage } from '@/features/auth/pages/TwoStepSetupPage';
+import { RolesPage } from '@/features/users/pages/RolesPage';
+import { UsersPage } from '@/features/users/pages/UsersPage';
+import { HospitalSettingsPage } from '@/features/settings/pages/HospitalSettingsPage';
+import { AuditLogPage } from '@/features/audit/pages/AuditLogPage';
+import { PatientProfilePage } from '@/features/patient/pages/PatientProfilePage';
+import { PatientsPage } from '@/features/patient/pages/PatientsPage';
+import { RegisterPatientPage } from '@/features/patient/pages/RegisterPatientPage';
+import { WorkstationsPage } from '@/features/settings/pages/WorkstationsPage';
+import { NetworkSettingsPage } from '@/features/settings/pages/NetworkSettingsPage';
+import { SecuritySettingsPage } from '@/features/settings/pages/SecuritySettingsPage';
+import { RequireAuth } from './auth/RequireAuth';
+import { ClinicalMastersPage } from '@/features/masters/pages/ClinicalMastersPage';
+import { ItemListPage } from '@/features/masters/pages/ItemListPage';
+import { SuppliersPage } from '@/features/masters/pages/SuppliersPage';
+import { StockPlacesPage } from '@/features/settings/pages/StockPlacesPage';
+import { RequirePermission } from './auth/RequirePermission';
+import type { RouteMeta } from './layout/routeMeta';
+import { AlertsPage } from './pages/AlertsPage';
+import { HelpPage } from './pages/HelpPage';
+import { HomePage } from './pages/HomePage';
+import { NotAllowedPage } from './pages/NotAllowedPage';
+import { NotFoundPage } from './pages/NotFoundPage';
+
+const meta = (title: string): RouteMeta => ({ title });
+
+// Routes keep the demo's paths (K02); each module adds its own when its pages are built.
+export const router = createBrowserRouter([
+  { path: '/login', element: <LoginPage /> },
+  {
+    element: <RequireAuth />,
+    children: [
+      { path: '/', element: <Navigate to="/home" replace /> },
+      { path: '/home', element: <HomePage />, handle: meta('Home') },
+      {
+        path: '/profile/password',
+        element: <ChangePasswordPage />,
+        handle: meta('Change password'),
+      },
+      {
+        path: '/profile/two-step',
+        element: <TwoStepSetupPage />,
+        handle: meta('Two-step sign-in'),
+      },
+      { path: '/not-allowed', element: <NotAllowedPage />, handle: meta('Access restricted') },
+      { path: '/profile', element: <ProfilePage />, handle: meta('My Profile') },
+      { path: '/help', element: <HelpPage />, handle: meta('Help & Support') },
+      {
+        element: <RequirePermission code="alerts.view" />,
+        children: [{ path: '/alerts', element: <AlertsPage />, handle: meta('Alerts') }],
+      },
+      {
+        element: <RequirePermission code="users.manage" />,
+        children: [{ path: '/users', element: <UsersPage />, handle: meta('User Accounts') }],
+      },
+      {
+        element: <RequirePermission code="roles.manage" />,
+        children: [{ path: '/users/roles', element: <RolesPage />, handle: meta('User Accounts') }],
+      },
+      {
+        element: <RequirePermission code="settings.manage" />,
+        children: [
+          { path: '/settings', element: <HospitalSettingsPage />, handle: meta('Settings') },
+          {
+            path: '/settings/security',
+            element: <SecuritySettingsPage />,
+            handle: meta('Settings'),
+          },
+          {
+            path: '/settings/stock-places',
+            element: <StockPlacesPage />,
+            handle: meta('Settings'),
+          },
+        ],
+      },
+      {
+        element: <RequirePermission code="network.manage" />,
+        children: [
+          { path: '/settings/network', element: <NetworkSettingsPage />, handle: meta('Settings') },
+          {
+            path: '/settings/workstations',
+            element: <WorkstationsPage />,
+            handle: meta('Settings'),
+          },
+        ],
+      },
+      // Inside the signed-in area, so an unknown address never shows whether a page exists.
+      {
+        element: <RequirePermission code="patient.register" />,
+        children: [
+          {
+            path: '/patients/new',
+            element: <RegisterPatientPage />,
+            handle: meta('Register Patient'),
+          },
+        ],
+      },
+      {
+        element: <RequirePermission code="patient.view" />,
+        children: [
+          { path: '/patients', element: <PatientsPage />, handle: meta('Patients') },
+          { path: '/patients/:id', element: <PatientProfilePage />, handle: meta('Patient') },
+        ],
+      },
+      {
+        element: <RequirePermission code="clinical.masters" />,
+        children: [
+          {
+            path: '/clinical/masters',
+            element: <ClinicalMastersPage tab="doctors" />,
+            handle: meta('Doctors, Beds & Tariff'),
+          },
+          {
+            path: '/clinical/masters/tariff',
+            element: <ClinicalMastersPage tab="tariff" />,
+            handle: meta('Doctors, Beds & Tariff'),
+          },
+          {
+            path: '/clinical/masters/beds',
+            element: <ClinicalMastersPage tab="beds" />,
+            handle: meta('Doctors, Beds & Tariff'),
+          },
+        ],
+      },
+      {
+        element: <RequirePermission code="medicine.view" />,
+        children: [{ path: '/medicines', element: <ItemListPage />, handle: meta('Item List') }],
+      },
+      {
+        element: <RequirePermission code="supplier.view" />,
+        children: [{ path: '/suppliers', element: <SuppliersPage />, handle: meta('Suppliers') }],
+      },
+      {
+        element: <RequirePermission code="audit.view" />,
+        children: [{ path: '/audit', element: <AuditLogPage />, handle: meta('Audit Log') }],
+      },
+      { path: '*', element: <NotFoundPage />, handle: meta('Page not found') },
+    ],
+  },
+]);

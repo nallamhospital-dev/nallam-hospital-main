@@ -1,0 +1,130 @@
+import {
+  BellRing,
+  Building2,
+  History,
+  List,
+  House,
+  LifeBuoy,
+  Settings,
+  Truck,
+  UserCog,
+  UserPlus,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react';
+
+/**
+ * The sidebar, in the demo's order and wording (reference/prototype/assets/js/app.js NAV).
+ * An item shows when the user holds its responsibility; menus are never chosen by role name,
+ * because roles are made by the Super Admin (D-027). Each module adds its items when its pages
+ * are built, so the menu never links to a page that does not exist yet.
+ */
+export interface NavItem {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  to: string;
+  /** Shown when the user holds any of these responsibilities; none means every signed-in user. */
+  anyOf?: readonly string[];
+}
+
+export interface NavSection {
+  title: string | null;
+  items: readonly NavItem[];
+}
+
+export const NAVIGATION: readonly NavSection[] = [
+  {
+    title: null,
+    items: [
+      { id: 'home', label: 'Home', icon: House, to: '/home' },
+      { id: 'alerts', label: 'Alerts', icon: BellRing, to: '/alerts', anyOf: ['alerts.view'] },
+    ],
+  },
+  {
+    title: 'Patients',
+    items: [
+      {
+        id: 'patient-new',
+        label: 'Register Patient',
+        icon: UserPlus,
+        to: '/patients/new',
+        anyOf: ['patient.register'],
+      },
+      {
+        id: 'patients',
+        label: 'Patients',
+        icon: UsersRound,
+        to: '/patients',
+        anyOf: ['patient.view'],
+      },
+    ],
+  },
+  {
+    title: 'Stock',
+    items: [
+      {
+        id: 'medicines',
+        label: 'Item List',
+        icon: List,
+        to: '/medicines',
+        anyOf: ['medicine.view'],
+      },
+    ],
+  },
+  {
+    title: 'Business',
+    items: [
+      {
+        id: 'suppliers',
+        label: 'Suppliers',
+        icon: Truck,
+        to: '/suppliers',
+        anyOf: ['supplier.view'],
+      },
+    ],
+  },
+  {
+    title: 'System',
+    items: [
+      {
+        id: 'users',
+        label: 'User Accounts',
+        icon: UserCog,
+        to: '/users',
+        anyOf: ['users.manage'],
+      },
+      {
+        id: 'settings',
+        label: 'Settings',
+        icon: Settings,
+        to: '/settings',
+        anyOf: ['settings.manage'],
+      },
+      {
+        id: 'clinical-masters',
+        label: 'Doctors, Beds & Tariff',
+        icon: Building2,
+        to: '/clinical/masters',
+        anyOf: ['clinical.masters'],
+      },
+      {
+        id: 'audit',
+        label: 'Audit Log',
+        icon: History,
+        to: '/audit',
+        anyOf: ['audit.view'],
+      },
+      { id: 'help', label: 'Help', icon: LifeBuoy, to: '/help' },
+    ],
+  },
+];
+
+/** The sections the user may see, with empty sections left out. */
+export function visibleNavigation(permissions: readonly string[]): NavSection[] {
+  const held = new Set(permissions);
+  return NAVIGATION.map((section) => ({
+    title: section.title,
+    items: section.items.filter((item) => !item.anyOf || item.anyOf.some((p) => held.has(p))),
+  })).filter((section) => section.items.length > 0);
+}
