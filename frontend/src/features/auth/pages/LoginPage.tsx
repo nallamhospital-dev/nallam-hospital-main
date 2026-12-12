@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, KeyRound, ShieldCheck, Smartphone, UserRound } from 'lucide-react';
+import { ArrowRight, KeyRound, Smartphone, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { useForm, type FieldErrors } from 'react-hook-form';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -20,7 +20,7 @@ import { Button } from '@/shared/ui/Button';
 import { Field } from '@/shared/ui/Field';
 import { Input, PasswordInput } from '@/shared/ui/Input';
 import { Modal } from '@/shared/ui/Modal';
-import { AuthLayout, MobileBrand } from '../components/AuthLayout';
+import { AuthLayout, MobileBrand, SignInCardFoot } from '../components/AuthLayout';
 import { codeOf, messageOf } from '../errors';
 
 const passwordStepSchema = z.object({
@@ -186,9 +186,7 @@ function PasswordForm({
       >
         Sign in <ArrowRight aria-hidden="true" />
       </Button>
-      <p className="login-secure">
-        <ShieldCheck aria-hidden="true" /> Authorised hospital staff only. All activity is recorded.
-      </p>
+      <SignInCardFoot />
       {forgotOpen ? (
         <Modal
           title="Reset your password"
@@ -367,9 +365,7 @@ function AnswerForm({
       >
         Verify <ArrowRight aria-hidden="true" />
       </Button>
-      <p className="login-secure">
-        <ShieldCheck aria-hidden="true" /> Authorised hospital staff only. All activity is recorded.
-      </p>
+      <SignInCardFoot />
     </form>
   );
 }

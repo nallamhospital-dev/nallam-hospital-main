@@ -1,59 +1,64 @@
-import { FlaskConical, Receipt, ShieldCheck } from 'lucide-react';
+import {
+  BedDouble,
+  ChartColumn,
+  FlaskConical,
+  LockKeyhole,
+  Pill,
+  ReceiptText,
+  ShieldCheck,
+  UsersRound,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { BrandMark } from '@/shared/ui/BrandMark';
 import { useCurrentUser } from '@/shared/hooks/useCurrentUser';
 import { useBranding } from '@/shared/hooks/useBranding';
 import '../auth.css';
 
-/** The prototype's two-panel sign-in page: navy brand panel on the left, the card on the right. */
+const MODULES = [
+  { icon: UsersRound, name: 'Patient Care', detail: 'OP & IP' },
+  { icon: ReceiptText, name: 'Billing & Accounts', detail: null },
+  { icon: FlaskConical, name: 'Laboratory', detail: 'Lab / LIMS' },
+  { icon: Pill, name: 'Pharmacy', detail: 'Inventory' },
+  { icon: BedDouble, name: 'Admissions & Beds', detail: null },
+  { icon: ChartColumn, name: 'Reports & Analytics', detail: null },
+] as const;
+
+/**
+ * The sign-in page (D-042, the owner's design): the hospital's own building behind the brand panel
+ * on the left, the card on the right.
+ */
 export function AuthLayout({ children }: { children: ReactNode }) {
-  const year = new Date().getFullYear();
   const hospital = useBranding();
   return (
-    <div className="login">
+    <div className="login login-photo">
       <aside className="login-brand">
-        <div className="login-pattern" aria-hidden="true" />
         <div className="login-brand-top">
           <BrandMark size="lg" />
         </div>
         <div className="login-hero">
-          <h1>{hospital.bannerTitle}</h1>
+          <h1>{hospital.name}</h1>
+          <p className="login-hero-sub">{hospital.bannerTitle}</p>
+          <span className="login-hero-rule" aria-hidden="true" />
           <p>{hospital.bannerSubtitle}</p>
-          <ul className="login-points">
-            <li>
-              <Receipt aria-hidden="true" />
-              <div>
-                <strong>One billing desk</strong>
-                <span>Lab, services, packages and pharmacy — paid before anything is done</span>
-              </div>
-            </li>
-            <li>
-              <FlaskConical aria-hidden="true" />
-              <div>
-                <strong>Lab to records</strong>
-                <span>Barcoded samples, verified reports, discharge summaries</span>
-              </div>
-            </li>
-            <li>
-              <ShieldCheck aria-hidden="true" />
-              <div>
-                <strong>Nothing leaks</strong>
-                <span>Stock, kits, services and cash tally every shift</span>
-              </div>
-            </li>
+          <ul className="login-modules">
+            {MODULES.map(({ icon: Icon, name, detail }) => (
+              <li key={name}>
+                <span className="login-module-ic">
+                  <Icon aria-hidden="true" />
+                </span>
+                <span>
+                  {name}
+                  {detail ? <small>({detail})</small> : null}
+                </span>
+              </li>
+            ))}
           </ul>
         </div>
-        <div className="login-foot">
-          <span>
-            {hospital.name} · {hospital.city}
-          </span>
-          <span>© {year}</span>
-        </div>
+        <p className="login-foot">
+          <ShieldCheck aria-hidden="true" /> Secure • Reliable • {hospital.city}
+        </p>
       </aside>
-      <main className="login-main">
-        {children}
-        <p className="login-copy">{hospital.name} · Hospital Management System</p>
-      </main>
+      <main className="login-main">{children}</main>
     </div>
   );
 }
@@ -71,6 +76,19 @@ export function AuthCardPage({ children }: { children: ReactNode }) {
       {children}
       <p className="login-copy">{hospital.name} · Hospital Management System</p>
     </main>
+  );
+}
+
+/** The bottom of each sign-in card: the staff-only notice and the system's name. */
+export function SignInCardFoot() {
+  const hospital = useBranding();
+  return (
+    <>
+      <p className="login-secure">
+        <LockKeyhole aria-hidden="true" /> Authorised hospital staff only. All activity is recorded.
+      </p>
+      <p className="login-card-copy">{hospital.name} · Hospital Management System</p>
+    </>
   );
 }
 
