@@ -1,6 +1,6 @@
 package com.nallam.hms.patient.infrastructure;
 
-import com.nallam.hms.patient.application.PatientInput;
+import com.nallam.hms.patient.api.PatientInput;
 import com.nallam.hms.patient.application.PatientRow;
 import com.nallam.hms.patient.domain.PatientRules;
 import java.sql.ResultSet;
@@ -62,25 +62,46 @@ public class PatientStore {
   }
 
   public long insert(
-      String uhid, PatientInput in, LocalDate dob, boolean estimated, LocalDateTime at, long by) {
+      String uhid,
+      PatientInput in,
+      LocalDate dob,
+      boolean estimated,
+      String feeStatus,
+      LocalDateTime at,
+      long by) {
     KeyHolder key = new GeneratedKeyHolder();
     bind(
             jdbc.sql(
                 """
                 INSERT INTO patients (uhid, full_name, name_key, gender, dob, dob_estimated, mobile,
                   alt_mobile, email, address, city, pincode, guardian_name, blood_group, allergies,
-                  whatsapp_consent, registered_at, registered_by, updated_at, updated_by)
+                  whatsapp_consent, registration_fee_status, registered_at, registered_by,
+                  updated_at, updated_by)
                 VALUES (:uhid, :name, :key, :gender, :dob, :est, :mobile, :alt, :email, :address,
-                  :city, :pincode, :guardian, :blood, :allergies, :wa, :at, :by, :at, :by)
+                  :city, :pincode, :guardian, :blood, :allergies, :wa, :fee, :at, :by, :at, :by)
                 """),
             in,
             dob,
             estimated)
         .param("uhid", uhid)
+        .param("fee", feeStatus)
         .param("at", at)
         .param("by", by)
         .update(key, "id");
     return key.getKeyAs(Number.class).longValue();
+  }
+
+  /**
+   * DUE → PAID, at most once in a patient's life; false when no fee is due. The version moves on so
+   * an edit form opened before the payment does not hide it.
+   */
+  public boolean markRegistrationFeePaid(long id) {
+    return jdbc.sql(
+                "UPDATE patients SET registration_fee_status = 'PAID', version = version + 1"
+                    + " WHERE id = :id AND registration_fee_status = 'DUE'")
+            .param("id", id)
+            .update()
+        == 1;
   }
 
   /** False when the version moved on (someone else saved first). */

@@ -28,17 +28,20 @@ const menuOf = (roleId: string) =>
     s.items.map((i) => i.label),
   );
 
-describe('each starting role sees only its own menus (Phases 1–3 done-when)', () => {
+describe('each starting role sees only its own menus (Phases 1–4 done-when)', () => {
   it.each([
     [
       'SUPER_ADMIN',
       [
         'Home',
+        'Approvals',
         'Alerts',
         'Register Patient',
         'Patients',
+        'My Shift',
         'Item List',
         'Suppliers',
+        'Shift Register',
         'User Accounts',
         'Settings',
         'Doctors, Beds & Tariff',
@@ -46,14 +49,23 @@ describe('each starting role sees only its own menus (Phases 1–3 done-when)', 
         'Help',
       ],
     ],
-    ['ADMIN', ['Home', 'Alerts', 'Patients', 'Audit Log', 'Help']],
-    ['RECEPTION', ['Home', 'Alerts', 'Register Patient', 'Patients', 'Help']],
+    ['ADMIN', ['Home', 'Approvals', 'Alerts', 'Patients', 'Audit Log', 'Help']],
+    ['RECEPTION', ['Home', 'Alerts', 'Register Patient', 'Patients', 'My Shift', 'Help']],
     ['BILLING', ['Home', 'Alerts', 'Patients', 'Help']],
     [
       'PHARMACY_STAFF',
-      ['Home', 'Alerts', 'Register Patient', 'Patients', 'Item List', 'Suppliers', 'Help'],
+      [
+        'Home',
+        'Alerts',
+        'Register Patient',
+        'Patients',
+        'My Shift',
+        'Item List',
+        'Suppliers',
+        'Help',
+      ],
     ],
-    ['STORE_INCHARGE', ['Home', 'Alerts', 'Item List', 'Suppliers', 'Help']],
+    ['STORE_INCHARGE', ['Home', 'Approvals', 'Alerts', 'Item List', 'Suppliers', 'Help']],
     ['LAB', ['Home', 'Alerts', 'Patients', 'Help']],
     ['DOCTOR', ['Home', 'Alerts', 'Patients', 'Help']],
     ['NURSE', ['Home', 'Alerts', 'Patients', 'Help']],

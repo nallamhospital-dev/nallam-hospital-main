@@ -1,7 +1,9 @@
 package com.nallam.hms.patient.application;
 
 import com.nallam.hms.patient.api.PatientDirectory;
+import com.nallam.hms.patient.api.PatientInput;
 import com.nallam.hms.patient.api.PatientRef;
+import com.nallam.hms.patient.api.PatientRegistration;
 import com.nallam.hms.patient.domain.PatientError;
 import com.nallam.hms.patient.domain.PatientRules;
 import com.nallam.hms.patient.infrastructure.PatientStore;
@@ -14,6 +16,7 @@ import com.nallam.hms.platform.api.numbers.NumberKey;
 import com.nallam.hms.platform.api.numbers.NumberService;
 import com.nallam.hms.platform.api.security.CurrentUser;
 import com.nallam.hms.platform.api.security.UserNames;
+import com.nallam.hms.platform.api.settings.SettingsReader;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -34,9 +37,13 @@ import org.springframework.transaction.annotation.Transactional;
  * (never values) in the audit of an edit, and only ids in logs.
  */
 @Service
-public class PatientService implements PatientDirectory {
+public class PatientService implements PatientDirectory, PatientRegistration {
 
   public static final int PAGE_SIZE = 20;
+
+  /** Rupees, set by the Super Admin (K04 §3); missing means no fee is taken. */
+  public static final String REGISTRATION_FEE = "op.registrationFee";
+
   private static final int MAX_MATCHES = 5;
 
   public record Duplicate(PatientRow patient, boolean strong) {}
@@ -53,6 +60,7 @@ public class PatientService implements PatientDirectory {
   private final AuditTrail audit;
   private final CurrentUser currentUser;
   private final UserNames userNames;
+  private final SettingsReader settings;
   private final Clock clock;
 
   PatientService(
@@ -62,6 +70,7 @@ public class PatientService implements PatientDirectory {
       AuditTrail audit,
       CurrentUser currentUser,
       UserNames userNames,
+      SettingsReader settings,
       Clock clock) {
     this.store = store;
     this.numbers = numbers;
@@ -69,6 +78,7 @@ public class PatientService implements PatientDirectory {
     this.audit = audit;
     this.currentUser = currentUser;
     this.userNames = userNames;
+    this.settings = settings;
     this.clock = clock;
   }
 
@@ -79,20 +89,43 @@ public class PatientService implements PatientDirectory {
    */
   @Transactional
   public PatientView register(PatientInput in, boolean differentPerson) {
+    return view(insert(in, differentPerson));
+  }
+
+  @Override
+  @Transactional
+  public PatientRef registerPatient(PatientInput input, boolean differentPerson) {
+    return ref(store.find(insert(input, differentPerson)).orElseThrow());
+  }
+
+  @Override
+  @Transactional
+  public boolean markRegistrationFeePaid(long patientId) {
+    return store.markRegistrationFeePaid(patientId);
+  }
+
+  private long insert(PatientInput in, boolean differentPerson) {
     PatientRules.BirthDate birth = birthDate(in);
     if (!differentPerson && !duplicates(in, birth.dob(), null).isEmpty()) {
       throw new ConflictException(PatientError.POSSIBLE_DUPLICATE);
     }
     String uhid = numbers.next(NumberKey.PATIENT, businessDate.today());
     long by = currentUser.id();
-    long id = store.insert(uhid, in, birth.dob(), birth.estimated(), LocalDateTime.now(clock), by);
+    // K04 §3: patients registered while no fee is set are never charged later.
+    String feeStatus =
+        settings.amount(REGISTRATION_FEE).filter(fee -> fee.signum() > 0).isPresent()
+            ? "DUE"
+            : "NOT_APPLICABLE";
+    long id =
+        store.insert(
+            uhid, in, birth.dob(), birth.estimated(), feeStatus, LocalDateTime.now(clock), by);
     audit.record(
         "PATIENT_REGISTERED",
         "PATIENT",
         Long.toString(id),
         Map.of("uhid", uhid, "duplicateConfirmed", differentPerson));
     log.info("Patient registered patientId={}", id);
-    return view(id);
+    return id;
   }
 
   /** K04 §7: the Patient ID never changes; the audit keeps which fields changed, not values. */
@@ -230,7 +263,8 @@ public class PatientService implements PatientDirectory {
         p.gender(),
         PatientRules.ageOn(p.dob(), LocalDate.now(clock)),
         p.mobile(),
-        p.allergies());
+        p.allergies(),
+        p.registrationFeeStatus());
   }
 
   private static List<String> changed(PatientStore.Stored a, PatientStore.Stored b) {

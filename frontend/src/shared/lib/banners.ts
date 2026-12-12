@@ -4,6 +4,7 @@ import inventoryArt from '@/assets/art/mod-inventory.jpg';
 import labelsArt from '@/assets/art/mod-labels.svg';
 import patientsArt from '@/assets/art/mod-patients.jpg';
 import setupArt from '@/assets/art/mod-setup.svg';
+import shiftsArt from '@/assets/art/mod-shifts.svg';
 
 /**
  * The demo's module banners (reference/prototype/assets/js/module-banners.js): artwork and a small
@@ -22,6 +23,7 @@ const BANNERS: readonly (readonly [RegExp, BannerSpec | null])[] = [
     /^\/(grn|inventory|batches|stock-count|transfers|adjustments|movements|suppliers|store\/stock)/,
     { art: inventoryArt, tag: 'Central Store & Stock' },
   ],
+  [/^\/(shifts|receipts)/, { art: shiftsArt, tag: 'Shifts & Closing' }],
   [/^\/(management|reports|dashboard)/, { art: analyticsArt, tag: 'Executive Insights' }],
   [/^\/(alerts|approvals)/, { art: alertsArt, tag: 'Attention & Approvals' }],
   [

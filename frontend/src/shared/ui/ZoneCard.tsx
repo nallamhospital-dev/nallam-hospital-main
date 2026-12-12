@@ -16,11 +16,137 @@ export type ZoneIcon =
   | 'consumables'
   | 'general'
   | 'suppliers'
-  | 'store';
-export type ZoneTone = 'teal' | 'navy' | 'info' | 'ok' | 'warn' | 'danger' | 'neutral';
+  | 'store'
+  | 'cashNote'
+  | 'upiScan'
+  | 'inTransit'
+  | 'requests';
+export type ZoneTone = 'teal' | 'navy' | 'info' | 'ok' | 'warn' | 'danger' | 'neutral' | 'purple';
 
 // The demo's own drawings (store-svg.js zoneSVG).
 const ICONS: Record<ZoneIcon, ReactNode> = {
+  cashNote: (
+    <>
+      <rect
+        x="6"
+        y="13"
+        width="32"
+        height="20"
+        rx="3.5"
+        fill="#E6F4F5"
+        stroke="#0F2C44"
+        strokeWidth="1.45"
+      />
+      <rect
+        x="9.5"
+        y="16.5"
+        width="25"
+        height="13"
+        rx="2"
+        fill="#FFFFFF"
+        stroke="#0A7C86"
+        strokeWidth="1.15"
+      />
+      <circle cx="22" cy="23" r="4.2" fill="#E6F4F5" stroke="#0A7C86" strokeWidth="1.25" />
+      <path d="M13 21v4M31 21v4" stroke="#0F2C44" strokeWidth="1.4" strokeLinecap="round" />
+    </>
+  ),
+  upiScan: (
+    <>
+      <rect
+        x="13"
+        y="6"
+        width="18"
+        height="32"
+        rx="3.5"
+        fill="#FFFFFF"
+        stroke="#0F2C44"
+        strokeWidth="1.45"
+      />
+      <rect
+        x="16"
+        y="11"
+        width="12"
+        height="19"
+        rx="1.5"
+        fill="#E6F4F5"
+        stroke="#0A7C86"
+        strokeWidth="1.1"
+      />
+      <path
+        d="M19 20.5l2.2 2.2 4-4.2"
+        fill="none"
+        stroke="#0A7C86"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="22" cy="34" r="1.3" fill="#0F2C44" />
+    </>
+  ),
+  inTransit: (
+    <>
+      <rect
+        x="6"
+        y="13"
+        width="20"
+        height="16"
+        rx="3"
+        fill="#E6F4F5"
+        stroke="#0F2C44"
+        strokeWidth="1.4"
+      />
+      <path
+        d="M26 17h7l5 5.5V29H26V17Z"
+        fill="#FFFFFF"
+        stroke="#0F2C44"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <circle cx="14" cy="31.5" r="3.5" fill="#FFFFFF" stroke="#0A7C86" strokeWidth="1.5" />
+      <circle cx="32" cy="31.5" r="3.5" fill="#FFFFFF" stroke="#0A7C86" strokeWidth="1.5" />
+      <path d="M12 21h8" stroke="#0A7C86" strokeWidth="1.4" strokeLinecap="round" />
+    </>
+  ),
+  requests: (
+    <>
+      <rect
+        x="9"
+        y="8"
+        width="24"
+        height="29"
+        rx="4"
+        fill="#FFFFFF"
+        stroke="#0F2C44"
+        strokeWidth="1.45"
+      />
+      <rect
+        x="15"
+        y="5.5"
+        width="12"
+        height="4.5"
+        rx="1.5"
+        fill="#0A7C86"
+        stroke="#0F2C44"
+        strokeWidth="1.1"
+      />
+      <path
+        d="M14 17h13M14 22.5h10M14 28h7"
+        stroke="#0F2C44"
+        strokeWidth="1.35"
+        strokeLinecap="round"
+      />
+      <circle cx="32" cy="30" r="6.5" fill="#E6F4F5" stroke="#0A7C86" strokeWidth="1.35" />
+      <path
+        d="M29.5 30h5M32.5 27.5 35 30l-2.5 2.5"
+        fill="none"
+        stroke="#0A7C86"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </>
+  ),
   catalog: (
     <>
       <rect

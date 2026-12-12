@@ -187,3 +187,9 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* The demo's inline heading inside a workbench header (shifts.js "My Recent Shifts"). */
+.inv-seg-title {
+  margin: 0;
+  font-size: 14.5px;
+}

@@ -17,12 +17,14 @@ import { avatarTone } from '@/shared/lib/avatarTone';
 import { formatDate, formatDateTime } from '@/shared/lib/format';
 import { initials } from '@/shared/lib/initials';
 import { Alert } from '@/shared/ui/Alert';
+import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { Spinner } from '@/shared/ui/Spinner';
 import { ZoneCard } from '@/shared/ui/ZoneCard';
 import { fetchPatient, GENDER_LABEL, PATIENTS_KEY, showMobile } from '../api';
+import { CollectFeeModal } from '@/features/payments/components/CollectFeeModal';
 import { PatientCardModal } from '../components/PatientCardModal';
 import { PatientFormModal } from '../components/PatientFormModal';
 
@@ -33,6 +35,10 @@ export function PatientProfilePage() {
   const me = useCurrentUser().data;
   const [editing, setEditing] = useState(false);
   const [card, setCard] = useState(false);
+  const [collecting, setCollecting] = useState(false);
+  const canCollect = ['op.bill', 'ip.deposit', 'hospital.closing'].some((c) =>
+    hasPermission(me, c),
+  );
   const patient = useQuery({
     queryKey: [...PATIENTS_KEY, id],
     queryFn: ({ signal }) => fetchPatient(id, signal),
@@ -212,7 +218,26 @@ export function PatientProfilePage() {
             <div>
               <dt>Registration fee</dt>
               <dd>
-                <span className="muted">Not applicable (the fee is not switched on yet)</span>
+                {p.registrationFeeStatus === 'PAID' ? (
+                  <Badge tone="success">Paid</Badge>
+                ) : p.registrationFeeStatus === 'DUE' ? (
+                  <>
+                    <Badge tone="warning">Due</Badge>{' '}
+                    {canCollect ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setCollecting(true);
+                        }}
+                      >
+                        Collect fee
+                      </Button>
+                    ) : null}
+                  </>
+                ) : (
+                  <span className="muted">Not applicable (no fee was set at registration)</span>
+                )}
               </dd>
             </div>
           </dl>
@@ -241,6 +266,15 @@ export function PatientProfilePage() {
           patient={p}
           onClose={() => {
             setEditing(false);
+          }}
+        />
+      ) : null}
+      {collecting ? (
+        <CollectFeeModal
+          patientId={p.id}
+          patientName={`${p.fullName} · ${p.uhid}`}
+          onClose={() => {
+            setCollecting(false);
           }}
         />
       ) : null}

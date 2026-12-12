@@ -13,6 +13,11 @@ import { RegisterPatientPage } from '@/features/patient/pages/RegisterPatientPag
 import { WorkstationsPage } from '@/features/settings/pages/WorkstationsPage';
 import { NetworkSettingsPage } from '@/features/settings/pages/NetworkSettingsPage';
 import { SecuritySettingsPage } from '@/features/settings/pages/SecuritySettingsPage';
+import { ApprovalsPage } from '@/features/approvals/pages/ApprovalsPage';
+import { ReceiptPage } from '@/features/payments/pages/ReceiptPage';
+import { MyShiftPage } from '@/features/shifts/pages/MyShiftPage';
+import { ShiftRegisterPage } from '@/features/shifts/pages/ShiftRegisterPage';
+import { ShiftReportPage } from '@/features/shifts/pages/ShiftReportPage';
 import { RequireAuth } from './auth/RequireAuth';
 import { ClinicalMastersPage } from '@/features/masters/pages/ClinicalMastersPage';
 import { ItemListPage } from '@/features/masters/pages/ItemListPage';
@@ -52,6 +57,32 @@ export const router = createBrowserRouter([
       {
         element: <RequirePermission code="alerts.view" />,
         children: [{ path: '/alerts', element: <AlertsPage />, handle: meta('Alerts') }],
+      },
+      {
+        element: <RequirePermission code="approvals.view" />,
+        children: [{ path: '/approvals', element: <ApprovalsPage />, handle: meta('Approvals') }],
+      },
+      {
+        element: <RequirePermission code="shift.own" />,
+        children: [{ path: '/shifts', element: <MyShiftPage />, handle: meta('My Shift') }],
+      },
+      {
+        element: <RequirePermission code="shift.report" />,
+        children: [
+          {
+            path: '/shifts/register',
+            element: <ShiftRegisterPage />,
+            handle: meta('Shift Register'),
+          },
+        ],
+      },
+      // The server decides: the cashier, the receiver and holders of shift.report.
+      { path: '/shifts/:id', element: <ShiftReportPage />, handle: meta('Shift Report') },
+      {
+        element: <RequirePermission code="patient.view" />,
+        children: [
+          { path: '/receipts/:receiptNo', element: <ReceiptPage />, handle: meta('Receipt') },
+        ],
       },
       {
         element: <RequirePermission code="users.manage" />,

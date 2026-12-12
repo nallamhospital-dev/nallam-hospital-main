@@ -1,6 +1,5 @@
-package com.nallam.hms.patient.application;
+package com.nallam.hms.patient.api;
 
-import com.nallam.hms.patient.domain.Gender;
 import java.time.LocalDate;
 
 /** Registration / edit form, already checked for shape by the web layer. */

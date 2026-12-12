@@ -1,11 +1,9 @@
 package com.nallam.hms.patient.web;
 
-import com.nallam.hms.patient.application.PatientInput;
+import com.nallam.hms.patient.api.PatientForm;
 import com.nallam.hms.patient.application.PatientService;
 import com.nallam.hms.patient.application.PatientView;
-import com.nallam.hms.patient.domain.Gender;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -29,46 +27,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/patients")
 class PatientController {
-
-  /** The form; shapes are checked here, the age / date of birth rule in the service. */
-  record PatientForm(
-      @NotNull @Size(min = 2, max = 100) @Pattern(regexp = ".*\\S.*\\S.*") String fullName,
-      @NotNull Gender gender,
-      LocalDate dob,
-      @Min(0) @Max(120) Integer age,
-      @NotNull
-          @Pattern(
-              regexp = "(\\+91)?[6-9]\\d{9}",
-              message = "Enter a valid 10-digit mobile number.")
-          String mobile,
-      @Pattern(regexp = "(\\d{10})?", message = "Enter a valid 10-digit number.") String altMobile,
-      @Email(regexp = "([^\\s@]+@[^\\s@]+\\.[^\\s@]{2,})?") @Size(max = 120) String email,
-      @Size(max = 200) String address,
-      @Size(max = 60) String city,
-      @Pattern(regexp = "(\\d{6})?", message = "Pincode must be 6 digits.") String pincode,
-      @Size(max = 100) String guardianName,
-      @Pattern(regexp = "(A\\+|A-|B\\+|B-|AB\\+|AB-|O\\+|O-)?") String bloodGroup,
-      @Size(max = 200) String allergies,
-      Boolean whatsappConsent) {
-
-    PatientInput input() {
-      return new PatientInput(
-          fullName,
-          gender,
-          dob,
-          age,
-          mobile,
-          altMobile,
-          email,
-          address,
-          city,
-          pincode,
-          guardianName,
-          bloodGroup,
-          allergies,
-          whatsappConsent == null || whatsappConsent);
-    }
-  }
 
   record RegisterRequest(@NotNull @Valid PatientForm patient, boolean differentPerson) {}
 

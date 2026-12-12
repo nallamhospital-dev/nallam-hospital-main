@@ -8,4 +8,6 @@ public record PatientRef(
     String gender,
     int ageYears,
     String mobile,
-    String allergies) {}
+    String allergies,
+    /** NOT_APPLICABLE, DUE or PAID (K04 §3). */
+    String registrationFeeStatus) {}

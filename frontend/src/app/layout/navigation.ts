@@ -1,11 +1,14 @@
 import {
   BellRing,
   Building2,
+  CalendarClock,
+  Inbox,
   History,
   List,
   House,
   LifeBuoy,
   Settings,
+  Timer,
   Truck,
   UserCog,
   UserPlus,
@@ -38,6 +41,13 @@ export const NAVIGATION: readonly NavSection[] = [
     title: null,
     items: [
       { id: 'home', label: 'Home', icon: House, to: '/home' },
+      {
+        id: 'approvals',
+        label: 'Approvals',
+        icon: Inbox,
+        to: '/approvals',
+        anyOf: ['approvals.view'],
+      },
       { id: 'alerts', label: 'Alerts', icon: BellRing, to: '/alerts', anyOf: ['alerts.view'] },
     ],
   },
@@ -61,6 +71,10 @@ export const NAVIGATION: readonly NavSection[] = [
     ],
   },
   {
+    title: 'Billing · Main Counter',
+    items: [{ id: 'shift', label: 'My Shift', icon: Timer, to: '/shifts', anyOf: ['shift.own'] }],
+  },
+  {
     title: 'Stock',
     items: [
       {
@@ -81,6 +95,13 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: Truck,
         to: '/suppliers',
         anyOf: ['supplier.view'],
+      },
+      {
+        id: 'shift-reg',
+        label: 'Shift Register',
+        icon: CalendarClock,
+        to: '/shifts/register',
+        anyOf: ['shift.report'],
       },
     ],
   },

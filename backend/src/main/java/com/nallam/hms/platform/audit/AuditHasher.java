@@ -40,6 +40,23 @@ public final class AuditHasher {
     return details == null || details.isEmpty() ? "" : CANONICAL.writeValueAsString(details);
   }
 
+  /**
+   * A decimal number in details is written one way today and may be read back another way (1.50
+   * becomes 1.5), and then the stored row no longer matches its hash. Money goes in as text.
+   */
+  static void refuseDecimals(Object value) {
+    if (value instanceof java.math.BigDecimal
+        || value instanceof Double
+        || value instanceof Float) {
+      throw new IllegalArgumentException("Audit details hold money as text, never as a decimal");
+    }
+    if (value instanceof Map<?, ?> map) {
+      map.values().forEach(AuditHasher::refuseDecimals);
+    } else if (value instanceof Iterable<?> list) {
+      list.forEach(AuditHasher::refuseDecimals);
+    }
+  }
+
   public static String hash(String prevHash, Row row) {
     String canonical =
         String.join(

@@ -65,6 +65,7 @@ public class AuditService {
       Map<String, ?> details,
       String ip,
       Long workstationId) {
+    AuditHasher.refuseDecimals(details);
     String prevHash =
         jdbc.sql("SELECT last_hash FROM audit_chain_head WHERE id = 1 FOR UPDATE")
             .query(String.class)

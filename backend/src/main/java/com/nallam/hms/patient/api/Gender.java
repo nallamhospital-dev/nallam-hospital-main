@@ -1,4 +1,4 @@
-package com.nallam.hms.patient.domain;
+package com.nallam.hms.patient.api;
 
 /** K04 §1: M / F / O. */
 public enum Gender {

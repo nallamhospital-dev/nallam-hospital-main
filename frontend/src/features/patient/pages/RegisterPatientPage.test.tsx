@@ -4,6 +4,14 @@ import { apiError, fakeServer } from '@/test/fakeServer';
 import { aUser } from '@/test/fixtures';
 import { renderRoutes } from '@/test/renderApp';
 import { aPatient, aRow } from '../fixtures';
+
+const registered = {
+  patientId: 1,
+  uhid: 'NH-UH-026101',
+  feeStatus: 'NOT_APPLICABLE',
+  receiptNo: null,
+};
+const noFee = { status: 200, body: { amount: null, canCollect: false } };
 import { RegisterPatientPage } from './RegisterPatientPage';
 
 const routes = [
@@ -23,6 +31,7 @@ describe('RegisterPatientPage', () => {
     const calls = fakeServer({
       'GET /api/v1/auth/me': { status: 200, body: aUser({ permissions: ['patient.register'] }) },
       'POST /api/v1/patients/duplicate-check': { status: 200, body: [] },
+      'GET /api/v1/registration-fee': noFee,
     });
     renderRoutes(routes, '/patients/new');
     await userEvent.type(await screen.findByLabelText(/Mobile number/), '5123456789');
@@ -30,7 +39,9 @@ describe('RegisterPatientPage', () => {
     expect(await screen.findByText('Enter a valid 10-digit mobile number.')).toBeInTheDocument();
     expect(screen.getByText('Select gender.')).toBeInTheDocument();
     expect(screen.getByText('Enter date of birth or age.')).toBeInTheDocument();
-    expect(calls.some((c) => c.method === 'POST' && c.path === '/api/v1/patients')).toBe(false);
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/api/v1/registrations')).toBe(
+      false,
+    );
   });
 
   it('shows matches while typing and registers a different person only after a confirmation', async () => {
@@ -45,9 +56,10 @@ describe('RegisterPatientPage', () => {
           },
         ],
       },
-      'POST /api/v1/patients': [
+      'GET /api/v1/registration-fee': noFee,
+      'POST /api/v1/registrations': [
         apiError(409, 'POSSIBLE_DUPLICATE', 'This patient may already be registered.'),
-        { status: 201, body: aPatient() },
+        { status: 201, body: registered },
       ],
     });
     renderRoutes(routes, '/patients/new');
@@ -58,7 +70,7 @@ describe('RegisterPatientPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Register as new' }));
     expect(await screen.findByText('Profile page')).toBeInTheDocument();
 
-    const posts = calls.filter((c) => c.method === 'POST' && c.path === '/api/v1/patients');
+    const posts = calls.filter((c) => c.method === 'POST' && c.path === '/api/v1/registrations');
     expect(posts.map((c) => (c.body as { differentPerson: boolean }).differentPerson)).toEqual([
       false,
       true,
@@ -74,5 +86,50 @@ describe('RegisterPatientPage', () => {
     await waitFor(() => {
       expect(calls.some((c) => c.path === '/api/v1/patients/duplicate-check')).toBe(true);
     });
+  });
+
+  it('takes the fee with the registration when a cash role registers', async () => {
+    const calls = fakeServer({
+      'GET /api/v1/auth/me': {
+        status: 200,
+        body: aUser({ permissions: ['patient.register', 'hospital.closing'] }),
+      },
+      'POST /api/v1/patients/duplicate-check': { status: 200, body: [] },
+      'GET /api/v1/registration-fee': { status: 200, body: { amount: 100, canCollect: true } },
+      'POST /api/v1/registrations': {
+        status: 201,
+        body: { ...registered, feeStatus: 'PAID', receiptNo: 'RCT-2026-000001' },
+      },
+    });
+    renderRoutes(routes, '/patients/new');
+    expect(await screen.findByText(/Registration fee · ₹100/)).toBeInTheDocument();
+    await fillIn();
+    await userEvent.type(screen.getByLabelText('Cash given by patient'), '200');
+    expect(screen.getByText('₹100.00', { selector: 'strong' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Register patient/ }));
+    expect(await screen.findByText('Profile page')).toBeInTheDocument();
+    const post = calls.find((c) => c.method === 'POST' && c.path === '/api/v1/registrations');
+    expect((post?.body as { payment: unknown }).payment).toEqual([
+      { mode: 'CASH', amount: '100.00', tendered: '200' },
+    ]);
+  });
+
+  it('registers with the fee left due when the fee is not taken now', async () => {
+    const calls = fakeServer({
+      'GET /api/v1/auth/me': {
+        status: 200,
+        body: aUser({ permissions: ['patient.register', 'hospital.closing'] }),
+      },
+      'POST /api/v1/patients/duplicate-check': { status: 200, body: [] },
+      'GET /api/v1/registration-fee': { status: 200, body: { amount: 100, canCollect: true } },
+      'POST /api/v1/registrations': { status: 201, body: { ...registered, feeStatus: 'DUE' } },
+    });
+    renderRoutes(routes, '/patients/new');
+    await userEvent.click(await screen.findByLabelText(/Collect the fee now/));
+    await fillIn();
+    await userEvent.click(screen.getByRole('button', { name: /Register patient/ }));
+    expect(await screen.findByText('Profile page')).toBeInTheDocument();
+    const post = calls.find((c) => c.method === 'POST' && c.path === '/api/v1/registrations');
+    expect(post?.body).not.toHaveProperty('payment');
   });
 });

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Info, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -9,18 +9,31 @@ import { useToast } from '@/shared/hooks/useToast';
 import { Alert } from '@/shared/ui/Alert';
 import { Button } from '@/shared/ui/Button';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
-import { PATIENTS_KEY, registerPatient } from '../api';
+import { FEE_KEY, fetchFee, registerWithFee } from '@/features/payments/api';
+import { PayPanel } from '@/features/payments/components/PayPanel';
+import { EMPTY_PAY, partOf, type PayState } from '@/features/payments/pay';
+import { formatRupees } from '@/shared/lib/format';
+import { PATIENTS_KEY } from '../api';
 import { PatientFields } from '../components/PatientFields';
 import { emptyPatient, patientSchema, requestOf, type PatientForm } from '../schemas';
 
 const FORM = 'patient-register';
 
-/** Register Patient (demo patients.js renderNew), with the server's duplicate check (K04 §2). */
+/**
+ * Register Patient (demo patients.js renderNew), with the server's duplicate check (K04 §2) and the
+ * one-time registration fee (K04 §3): a cash role takes it here, in the same save; anyone else
+ * registers and the fee stays due for the counter.
+ */
 export function RegisterPatientPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<PatientForm | null>(null);
+  const [collect, setCollect] = useState(true);
+  const [pay, setPay] = useState<PayState>(EMPTY_PAY);
+  const fee = useQuery({ queryKey: FEE_KEY, queryFn: fetchFee });
+  const amount = fee.data?.amount ?? 0;
+  const takesFee = amount > 0 && fee.data?.canCollect === true && collect;
   const {
     register,
     control,
@@ -31,12 +44,17 @@ export function RegisterPatientPage() {
 
   const save = useMutation({
     mutationFn: ({ form, different }: { form: PatientForm; different: boolean }) =>
-      registerPatient(requestOf(form), different),
-    onSuccess: (p) => {
+      registerWithFee(requestOf(form), different, takesFee ? [partOf(pay, amount)] : null),
+    onSuccess: (p, { form }) => {
       setPending(null);
       void queryClient.invalidateQueries({ queryKey: PATIENTS_KEY });
-      toast(`${p.fullName} registered — Patient ID ${p.uhid}.`, 'success');
-      void navigate(`/patients/${String(p.id)}?new=1`);
+      toast(
+        p.receiptNo
+          ? `${form.fullName.trim()} registered — Patient ID ${p.uhid}. Fee receipt ${p.receiptNo}.`
+          : `${form.fullName.trim()} registered — Patient ID ${p.uhid}.`,
+        'success',
+      );
+      void navigate(`/patients/${String(p.patientId)}?new=1`);
     },
     onError: (error, { form }) => {
       if (error instanceof ApiRequestError && error.code === 'POSSIBLE_DUPLICATE') setPending(form);
@@ -85,12 +103,36 @@ export function RegisterPatientPage() {
               void navigate(`/patients/${String(p.id)}`);
             }}
           />
-          <div className="mt-2">
-            <Alert tone="info">
-              The registration fee is not switched on yet, so no fee is collected. It starts with
-              billing (Phase 4).
-            </Alert>
-          </div>
+          {amount > 0 ? (
+            <div className="mt-2">
+              <h3 className="section-title">Registration fee · {formatRupees(amount)}</h3>
+              {fee.data?.canCollect ? (
+                <>
+                  <label className="switch mb-1">
+                    <input
+                      type="checkbox"
+                      checked={collect}
+                      onChange={(e) => {
+                        setCollect(e.target.checked);
+                      }}
+                    />
+                    <span>Collect the fee now (one time, first registration only)</span>
+                  </label>
+                  {collect ? (
+                    <PayPanel amount={amount} label="Fee amount" value={pay} onChange={setPay} />
+                  ) : (
+                    <Alert tone="info">
+                      The fee stays due and can be collected at the counter.
+                    </Alert>
+                  )}
+                </>
+              ) : (
+                <Alert tone="info">
+                  The fee will be due on the patient's profile; the billing counter collects it.
+                </Alert>
+              )}
+            </div>
+          ) : null}
         </form>
         <div className="pt-foot">
           <Link className="btn btn-ghost" to="/patients">

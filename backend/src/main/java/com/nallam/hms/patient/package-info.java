@@ -9,7 +9,8 @@
       "platform :: businessdate",
       "platform :: error",
       "platform :: numbers",
-      "platform :: security"
+      "platform :: security",
+      "platform :: settings"
     })
 package com.nallam.hms.patient;
 

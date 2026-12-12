@@ -1,9 +1,12 @@
 package com.nallam.hms.platform.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -59,5 +62,14 @@ class AuditHasherTest {
     assertThat(AuditHasher.canonicalDetails(AuditHasher.parseDetails(stored)))
         .isEqualTo(AuditHasher.canonicalDetails(details));
     assertThat(AuditHasher.canonicalDetails(Map.of())).isEmpty();
+  }
+
+  @Test
+  void moneyGoesIntoDetailsAsTextNeverAsADecimal() {
+    AuditHasher.refuseDecimals(Map.of("amount", "100.00", "count", 3, "ok", true));
+    assertThatThrownBy(() -> AuditHasher.refuseDecimals(Map.of("amount", new BigDecimal("100.50"))))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> AuditHasher.refuseDecimals(Map.of("parts", List.of(Map.of("a", 1.5)))))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }

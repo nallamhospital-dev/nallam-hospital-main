@@ -1,0 +1,97 @@
+package com.nallam.hms.common.stock.application;
+
+import com.nallam.hms.common.stock.api.StockLedger;
+import com.nallam.hms.common.stock.domain.StockError;
+import com.nallam.hms.common.stock.domain.StockRules;
+import com.nallam.hms.common.stock.infrastructure.StockStore;
+import com.nallam.hms.platform.api.businessdate.BusinessDateService;
+import com.nallam.hms.platform.api.error.BusinessRuleException;
+import com.nallam.hms.platform.api.security.CurrentUser;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/** {@link StockLedger}: the movement row and the balance change are one unit of work. */
+@Service
+class StockBook implements StockLedger {
+
+  private static final Logger log = LoggerFactory.getLogger(StockBook.class);
+
+  private final StockStore store;
+  private final BusinessDateService businessDate;
+  private final CurrentUser currentUser;
+  private final Clock clock;
+
+  StockBook(
+      StockStore store, BusinessDateService businessDate, CurrentUser currentUser, Clock clock) {
+    this.store = store;
+    this.businessDate = businessDate;
+    this.currentUser = currentUser;
+    this.clock = clock;
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Movement move(Move m) {
+    if (m.type() == null) {
+      throw new BusinessRuleException(StockError.BAD_QTY);
+    }
+    BigDecimal change = StockRules.change(m.qtyIn(), m.qtyOut());
+    long item =
+        store
+            .batchItem(m.batchId())
+            .orElseThrow(() -> new BusinessRuleException(StockError.UNKNOWN_BATCH));
+    if (item != m.itemId()) {
+      throw new BusinessRuleException(StockError.BATCH_OF_OTHER_ITEM);
+    }
+    BigDecimal balance = store.lockBalance(m.batchId(), m.locationId(), m.itemId());
+    BigDecimal after = StockRules.apply(balance, change);
+    long id =
+        store.record(m, after, LocalDateTime.now(clock), businessDate.today(), currentUser.id());
+    log.info("Stock moved movementId={} type={} batchId={}", id, m.type(), m.batchId());
+    return store.movement(id);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public BigDecimal available(long itemId, long locationId) {
+    return store.available(itemId, locationId);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<BatchStock> suggestFefo(long itemId, long locationId, BigDecimal qtyNeeded) {
+    return StockRules.fefo(store.batchesAt(itemId, locationId), businessDate.today(), qtyNeeded);
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public long findOrCreateBatch(
+      long itemId, String batchNo, LocalDate expiryDate, BigDecimal mrp, BigDecimal purchaseRate) {
+    String no = batchNo == null ? "" : batchNo.strip().toUpperCase(java.util.Locale.ROOT);
+    if (no.isEmpty() || no.length() > 40) {
+      throw new BusinessRuleException(StockError.BAD_BATCH);
+    }
+    return store
+        .findBatch(itemId, no)
+        .or(
+            () ->
+                store.insertBatch(
+                    itemId,
+                    no,
+                    expiryDate,
+                    mrp,
+                    purchaseRate,
+                    LocalDateTime.now(clock),
+                    currentUser.id()))
+        .or(() -> store.findBatch(itemId, no))
+        .orElseThrow();
+  }
+}
