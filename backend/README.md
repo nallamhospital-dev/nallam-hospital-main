@@ -70,3 +70,12 @@ docker run -p 8080:8080 --env-file .env nallam-hms-api
 ```
 
 The image builds with the Maven wrapper and runs on a slim Java 21 runtime as a non-root user.
+
+### Staging on Render
+
+Staging runs on [Render](https://render.com) from the Blueprint `render.yaml` in this folder (Blueprint Path `backend/render.yaml`): the API and the web app, free plan, Singapore.
+
+- Link for QA: https://stage-nallamhospital-web.onrender.com
+- Every push to `main` rebuilds the service whose folder changed (`backend/` or `frontend/`). Nothing checks a push before Render builds it, so run `./mvnw verify` and `npm run check` first.
+- Secrets are entered in Render, never in git. The names are in `render.yaml`.
+- Free services sleep after 15 minutes without visitors, so the first request afterwards can take about a minute.
