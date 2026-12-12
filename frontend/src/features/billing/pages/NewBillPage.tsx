@@ -1,0 +1,396 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FileText, Receipt, Search, Syringe, Trash2, UserRound } from 'lucide-react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { PayPanel } from '@/features/payments/components/PayPanel';
+import { EMPTY_PAY, partOf, type PayState } from '@/features/payments/pay';
+import type { PatientRow } from '@/features/patient/api';
+import { ApiRequestError } from '@/shared/api/http';
+import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
+import { useToast } from '@/shared/hooks/useToast';
+import { formatRupees } from '@/shared/lib/format';
+import { PRINT_PROFILE_KEY, fetchPrintProfile } from '@/shared/print/printProfile';
+import { Alert } from '@/shared/ui/Alert';
+import { Button } from '@/shared/ui/Button';
+import { PageHeader } from '@/shared/ui/PageHeader';
+import { BILLS_KEY, billKey, createBill, searchTariff, type TariffOption } from '../api';
+import { PatientPicker } from '../components/PatientPicker';
+
+interface Item {
+  option: TariffOption;
+  qty: number;
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * New Bill (demo billing-walkin.js): a registered patient who comes for a service or a test, paid
+ * now or later. Saving goes straight to the printout, so a busy counter bills and prints in one step.
+ */
+export function NewBillPage() {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [patient, setPatient] = useState<PatientRow | null>(null);
+  const [items, setItems] = useState<Item[]>([]);
+  const [source, setSource] = useState<'PATIENT' | 'OUTSIDE'>('PATIENT');
+  const [doctor, setDoctor] = useState('');
+  const [pct, setPct] = useState('0');
+  const [reason, setReason] = useState('');
+  const [collect, setCollect] = useState(true);
+  const [pay, setPay] = useState<PayState>(EMPTY_PAY);
+  const [q, setQ] = useState('');
+  const needle = useDebouncedValue(q.trim(), 200);
+
+  const profile = useQuery({
+    queryKey: PRINT_PROFILE_KEY,
+    queryFn: fetchPrintProfile,
+    staleTime: 10 * 60_000,
+  });
+  const limit = Number(profile.data?.['billing.discountLimitPct'] ?? '10') || 10;
+  const options = useQuery({
+    queryKey: ['bills', 'tariff', needle],
+    queryFn: ({ signal }) => searchTariff(needle, signal),
+    staleTime: 60_000,
+  });
+
+  const gross = round2(items.reduce((t, i) => t + i.option.rate * i.qty, 0));
+  const discPct = Math.min(100, Math.max(0, Number(pct) || 0));
+  const discount = round2((gross * discPct) / 100);
+  const payable = Math.round(gross - discount);
+  const waits = discPct > limit;
+
+  const save = useMutation({
+    mutationFn: () => {
+      if (!patient) throw new Error('Select a registered patient first.');
+      return createBill({
+        patientId: patient.id,
+        requestedBy: source,
+        outsideDoctor: doctor,
+        lines: items.map((i) => ({ tariffId: i.option.id, qty: i.qty })),
+        discount: discount.toFixed(2),
+        discountReason: reason,
+        payment: collect && !waits && payable > 0 ? [partOf(pay, payable)] : null,
+      });
+    },
+    onSuccess: (bill) => {
+      queryClient.setQueryData(billKey(bill.id), bill);
+      void queryClient.invalidateQueries({ queryKey: BILLS_KEY });
+      if (bill.status === 'DISCOUNT_PENDING') {
+        toast(`${bill.billNo} saved — the discount is waiting for approval.`, 'info');
+        void navigate(`/billing/bills/${String(bill.id)}`);
+        return;
+      }
+      toast(`${bill.billNo} saved.`, 'success');
+      void navigate(`/billing/print/${String(bill.id)}?auto=1`);
+    },
+  });
+  const error = save.error
+    ? save.error instanceof ApiRequestError || save.error instanceof Error
+      ? save.error.message
+      : 'Could not save the bill.'
+    : null;
+
+  const add = (o: TariffOption) => {
+    setItems((xs) => {
+      const found = xs.find((x) => x.option.id === o.id);
+      return found
+        ? xs.map((x) => (x.option.id === o.id ? { ...x, qty: Math.min(100, x.qty + 1) } : x))
+        : [...xs, { option: o, qty: 1 }];
+    });
+    setQ('');
+  };
+
+  return (
+    <>
+      <PageHeader subtitle="Bill a registered patient who comes only for a service: ECG, injection, dressing, nebulisation, or a test on an outside doctor's prescription." />
+      <div className="grid grid-3-1">
+        <div className="col-stack">
+          <section className="card">
+            <header className="card-head">
+              <div>
+                <h2>
+                  <UserRound className="ic-inline" aria-hidden="true" /> 1 · Patient
+                </h2>
+                <p className="muted small">Search by name, Patient ID or mobile.</p>
+              </div>
+            </header>
+            <div className="card-body">
+              {patient ? (
+                <div className="row-between">
+                  <div>
+                    <strong>{patient.fullName}</strong>
+                    <span className="muted small">
+                      {' '}
+                      · {patient.uhid} · {patient.ageYears}y · {patient.mobile}
+                    </span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setPatient(null);
+                    }}
+                  >
+                    Change
+                  </Button>
+                </div>
+              ) : (
+                <PatientPicker onPick={setPatient} />
+              )}
+            </div>
+          </section>
+          <section className="card">
+            <header className="card-head">
+              <div>
+                <h2>
+                  <Syringe className="ic-inline" aria-hidden="true" /> 2 · Services
+                </h2>
+                <p className="muted small">Rates come from Doctors, Beds &amp; Tariff.</p>
+              </div>
+            </header>
+            <div className="card-body">
+              <div className="search">
+                <Search aria-hidden="true" />
+                <input
+                  className="input"
+                  type="search"
+                  aria-label="Find service"
+                  placeholder="Add service or test — type a name or code…"
+                  value={q}
+                  onChange={(e) => {
+                    setQ(e.target.value);
+                  }}
+                />
+              </div>
+              {q.trim() && options.data ? (
+                <ul className="pick-list mt-1">
+                  {options.data.slice(0, 8).map((o) => (
+                    <li key={o.id}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-block"
+                        onClick={() => {
+                          add(o);
+                        }}
+                      >
+                        <strong>{o.name}</strong>
+                        <span className="muted small">
+                          {' '}
+                          · {o.group} · {formatRupees(o.rate)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <div className="table-scroll mt-1">
+                <table className="table dense">
+                  <thead>
+                    <tr>
+                      <th>Service</th>
+                      <th>Qty</th>
+                      <th className="ta-right">Rate</th>
+                      <th className="ta-right">Amount</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.length ? (
+                      items.map((i, k) => (
+                        <tr key={i.option.id}>
+                          <td>
+                            {i.option.name}
+                            <div className="cell-sub">{i.option.code}</div>
+                          </td>
+                          <td>
+                            <input
+                              className="input input-sm"
+                              type="number"
+                              min={1}
+                              max={100}
+                              aria-label={`Quantity of ${i.option.name}`}
+                              value={i.qty}
+                              onChange={(e) => {
+                                const qty = Math.min(
+                                  100,
+                                  Math.max(1, Math.floor(Number(e.target.value) || 1)),
+                                );
+                                setItems((xs) => xs.map((x, j) => (j === k ? { ...x, qty } : x)));
+                              }}
+                            />
+                          </td>
+                          <td className="ta-right">{formatRupees(i.option.rate)}</td>
+                          <td className="ta-right">{formatRupees(i.option.rate * i.qty)}</td>
+                          <td className="ta-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Remove ${i.option.name}`}
+                              onClick={() => {
+                                setItems((xs) => xs.filter((_, j) => j !== k));
+                              }}
+                            >
+                              <Trash2 aria-hidden="true" />
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={5}>
+                          <span className="muted small">
+                            No services yet — add from the search above.
+                          </span>
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+          <section className="card">
+            <header className="card-head">
+              <h2>
+                <FileText className="ic-inline" aria-hidden="true" /> 3 · Requested by
+              </h2>
+            </header>
+            <div className="card-body">
+              <div className="seg" role="group" aria-label="Requested by">
+                {(
+                  [
+                    ['PATIENT', "Patient's own request"],
+                    ['OUTSIDE', "Outside doctor's prescription"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={source === id ? 'seg-btn active' : 'seg-btn'}
+                    aria-pressed={source === id}
+                    onClick={() => {
+                      setSource(id);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {source === 'OUTSIDE' ? (
+                <div className="field mt-1">
+                  <label htmlFor="outside-doctor">
+                    Outside doctor <span className="req">*</span>
+                  </label>
+                  <input
+                    id="outside-doctor"
+                    className="input"
+                    maxLength={100}
+                    placeholder="e.g. Dr. S. Kumar, City Clinic"
+                    value={doctor}
+                    onChange={(e) => {
+                      setDoctor(e.target.value);
+                    }}
+                  />
+                </div>
+              ) : null}
+            </div>
+          </section>
+        </div>
+        <aside>
+          <div className="sticky-side">
+            <div className="summary-box">
+              <h3>Bill</h3>
+              {items.map((i) => (
+                <div className="summary-row" key={i.option.id}>
+                  <span>
+                    {i.option.name}
+                    {i.qty > 1 ? ` × ${String(i.qty)}` : ''}
+                  </span>
+                  <b>{formatRupees(i.option.rate * i.qty)}</b>
+                </div>
+              ))}
+              {discount ? (
+                <div className="summary-row">
+                  <span>Discount {discPct}%</span>
+                  <b>− {formatRupees(discount)}</b>
+                </div>
+              ) : null}
+              <div className="summary-row total">
+                <span>Payable</span>
+                <span>{formatRupees(payable)}</span>
+              </div>
+            </div>
+            <section className="card mt-2">
+              <div className="card-body">
+                {error ? <Alert tone="danger">{error}</Alert> : null}
+                <div className="form-grid">
+                  <div className="field col-4">
+                    <label htmlFor="disc-pct">Discount %</label>
+                    <input
+                      id="disc-pct"
+                      className="input"
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={pct}
+                      onChange={(e) => {
+                        setPct(e.target.value);
+                      }}
+                    />
+                  </div>
+                  <div className="field col-8">
+                    <label htmlFor="disc-reason">Discount reason</label>
+                    <input
+                      id="disc-reason"
+                      className="input"
+                      maxLength={200}
+                      value={reason}
+                      onChange={(e) => {
+                        setReason(e.target.value);
+                      }}
+                    />
+                  </div>
+                </div>
+                <p className="muted small">
+                  {waits
+                    ? `Above ${String(limit)}%: the bill is saved and the discount goes for approval. Collect once it is decided.`
+                    : `Up to ${String(limit)}% can be given directly with a reason.`}
+                </p>
+                {!waits && payable > 0 ? (
+                  <>
+                    <label className="switch mb-1">
+                      <input
+                        type="checkbox"
+                        checked={collect}
+                        onChange={(e) => {
+                          setCollect(e.target.checked);
+                        }}
+                      />
+                      <span>Collect now</span>
+                    </label>
+                    {collect ? (
+                      <PayPanel amount={payable} label="Amount" value={pay} onChange={setPay} />
+                    ) : null}
+                  </>
+                ) : null}
+                <Button
+                  variant="primary"
+                  size="lg"
+                  block
+                  busy={save.isPending}
+                  onClick={() => {
+                    save.mutate();
+                  }}
+                >
+                  <Receipt aria-hidden="true" />
+                  {collect && !waits ? 'Create bill, collect & print' : 'Create bill'}
+                </Button>
+              </div>
+            </section>
+          </div>
+        </aside>
+      </div>
+    </>
+  );
+}

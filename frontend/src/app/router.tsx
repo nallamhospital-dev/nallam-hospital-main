@@ -14,6 +14,10 @@ import { WorkstationsPage } from '@/features/settings/pages/WorkstationsPage';
 import { NetworkSettingsPage } from '@/features/settings/pages/NetworkSettingsPage';
 import { SecuritySettingsPage } from '@/features/settings/pages/SecuritySettingsPage';
 import { ApprovalsPage } from '@/features/approvals/pages/ApprovalsPage';
+import { BillPage } from '@/features/billing/pages/BillPage';
+import { BillPrintPage } from '@/features/billing/pages/BillPrintPage';
+import { BillRegisterPage } from '@/features/billing/pages/BillRegisterPage';
+import { NewBillPage } from '@/features/billing/pages/NewBillPage';
 import { ReceiptPage } from '@/features/payments/pages/ReceiptPage';
 import { MyShiftPage } from '@/features/shifts/pages/MyShiftPage';
 import { ShiftRegisterPage } from '@/features/shifts/pages/ShiftRegisterPage';
@@ -57,6 +61,18 @@ export const router = createBrowserRouter([
       {
         element: <RequirePermission code="alerts.view" />,
         children: [{ path: '/alerts', element: <AlertsPage />, handle: meta('Alerts') }],
+      },
+      {
+        element: <RequirePermission anyOf={['hbill.create', 'billing.walkin']} />,
+        children: [{ path: '/billing/new', element: <NewBillPage />, handle: meta('New Bill') }],
+      },
+      {
+        element: <RequirePermission anyOf={['hbill.view', 'billing.view']} />,
+        children: [
+          { path: '/billing/bills', element: <BillRegisterPage />, handle: meta('Bill Register') },
+          { path: '/billing/bills/:id', element: <BillPage />, handle: meta('Bill') },
+          { path: '/billing/print/:id', element: <BillPrintPage />, handle: meta('Print bill') },
+        ],
       },
       {
         element: <RequirePermission code="approvals.view" />,

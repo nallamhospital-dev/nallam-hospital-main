@@ -24,6 +24,7 @@ const BANNERS: readonly (readonly [RegExp, BannerSpec | null])[] = [
     { art: inventoryArt, tag: 'Central Store & Stock' },
   ],
   [/^\/(shifts|receipts)/, { art: shiftsArt, tag: 'Shifts & Closing' }],
+  [/^\/billing/, { art: shiftsArt, tag: 'Central Billing' }],
   [/^\/(management|reports|dashboard)/, { art: analyticsArt, tag: 'Executive Insights' }],
   [/^\/(alerts|approvals)/, { art: alertsArt, tag: 'Attention & Approvals' }],
   [

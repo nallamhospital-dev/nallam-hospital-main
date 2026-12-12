@@ -38,9 +38,10 @@ describe('ReceiptPage', () => {
       [{ path: '/receipts/:receiptNo', element: <ReceiptPage /> }],
       '/receipts/RCT-2026-000001',
     );
-    expect(await screen.findByText('Murugan Selvam')).toBeInTheDocument();
-    expect(screen.getByText('NH-UH-026101')).toBeInTheDocument();
-    expect(screen.getByText(/change returned/)).toHaveTextContent('₹100.00');
-    expect(screen.getByText('Kavya Ramesh')).toBeInTheDocument();
+    expect(await screen.findByText('NH-UH-026101')).toBeInTheDocument();
+    expect(screen.getAllByText('Murugan Selvam').length).toBeGreaterThan(0);
+    expect(screen.getByText(/Rupees One Hundred Only/)).toBeInTheDocument();
+    expect(screen.getByText('Cash given 200.00 · Change 100.00')).toBeInTheDocument();
+    expect(screen.getByText(/Prepared By: Kavya Ramesh/)).toBeInTheDocument();
   });
 });

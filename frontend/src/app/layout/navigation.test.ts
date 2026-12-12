@@ -28,7 +28,7 @@ const menuOf = (roleId: string) =>
     s.items.map((i) => i.label),
   );
 
-describe('each starting role sees only its own menus (Phases 1–4 done-when)', () => {
+describe('each starting role sees only its own menus (Phases 1–5 done-when)', () => {
   it.each([
     [
       'SUPER_ADMIN',
@@ -38,6 +38,8 @@ describe('each starting role sees only its own menus (Phases 1–4 done-when)', 
         'Alerts',
         'Register Patient',
         'Patients',
+        'New Bill',
+        'Bill Register',
         'My Shift',
         'Item List',
         'Suppliers',
@@ -49,9 +51,21 @@ describe('each starting role sees only its own menus (Phases 1–4 done-when)', 
         'Help',
       ],
     ],
-    ['ADMIN', ['Home', 'Approvals', 'Alerts', 'Patients', 'Audit Log', 'Help']],
-    ['RECEPTION', ['Home', 'Alerts', 'Register Patient', 'Patients', 'My Shift', 'Help']],
-    ['BILLING', ['Home', 'Alerts', 'Patients', 'Help']],
+    ['ADMIN', ['Home', 'Approvals', 'Alerts', 'Patients', 'Bill Register', 'Audit Log', 'Help']],
+    [
+      'RECEPTION',
+      [
+        'Home',
+        'Alerts',
+        'Register Patient',
+        'Patients',
+        'New Bill',
+        'Bill Register',
+        'My Shift',
+        'Help',
+      ],
+    ],
+    ['BILLING', ['Home', 'Alerts', 'Patients', 'New Bill', 'Bill Register', 'Help']],
     [
       'PHARMACY_STAFF',
       [

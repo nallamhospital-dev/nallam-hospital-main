@@ -1,0 +1,327 @@
+package com.nallam.hms.common;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import com.nallam.hms.MutableClock;
+import com.nallam.hms.TestcontainersConfiguration;
+import com.nallam.hms.platform.auth.Browser;
+import com.nallam.hms.platform.auth.TestAccounts;
+import com.nallam.hms.platform.settings.SettingsCache;
+import com.nallam.hms.platform.user.PasswordService;
+import com.nallam.hms.platform.user.RoleRepository;
+import com.nallam.hms.platform.user.UserAccount;
+import com.nallam.hms.platform.user.UserAccountRepository;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** Phase 5 billing "done when" (docs/modules/05-billing.md): a bill, paid, cancelled, refunded. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Import(TestcontainersConfiguration.class)
+class BillingIT {
+
+  @Autowired MockMvc mvc;
+  @Autowired JdbcClient jdbc;
+  @Autowired SettingsCache settingsCache;
+  @Autowired MutableClock clock;
+  @Autowired UserAccountRepository users;
+  @Autowired RoleRepository roles;
+  @Autowired PasswordService passwords;
+  @Autowired TransactionTemplate tx;
+
+  private record Person(UserAccount user, Browser browser) {}
+
+  private Person person(String role) throws Exception {
+    TestAccounts accounts = new TestAccounts(users, roles, passwords, tx, jdbc, clock);
+    accounts.allowLoopbackNetwork();
+    jdbc.sql(
+            "UPDATE settings SET value = CAST('false' AS JSON) WHERE setting_key = 'security.twoStepRequired'")
+        .update();
+    settingsCache.clear();
+    UserAccount user = accounts.create(role);
+    Browser browser = new Browser(mvc);
+    browser
+        .openSignInPage()
+        .post(
+            "/api/v1/auth/login",
+            Map.of("username", user.getUsername(), "password", TestAccounts.PASSWORD))
+        .andExpect(status().isOk());
+    return new Person(user, browser);
+  }
+
+  private long service(String name, String category, String rate) {
+    String code = "T" + Long.toString(System.nanoTime(), 36).toUpperCase(java.util.Locale.ROOT);
+    jdbc.sql(
+            "INSERT INTO tariff (code, name, category, charge_group, rate) VALUES (:c, :n, :cat, 'SERVICE', :r)")
+        .param("c", code.substring(0, Math.min(code.length(), 20)))
+        .param("n", name)
+        .param("cat", category)
+        .param("r", new java.math.BigDecimal(rate))
+        .update();
+    return jdbc.sql("SELECT id FROM tariff WHERE name = :n ORDER BY id DESC LIMIT 1")
+        .param("n", name)
+        .query(Long.class)
+        .single();
+  }
+
+  private long patient(Person reception) throws Exception {
+    Map<String, Object> f = new HashMap<>();
+    f.put("fullName", "Billing Patient");
+    f.put("gender", "M");
+    f.put("age", 45);
+    f.put("mobile", "9" + String.format("%09d", Math.abs(System.nanoTime()) % 1_000_000_000L));
+    f.put("city", "Hosur");
+    ResultActions r =
+        reception
+            .browser()
+            .post("/api/v1/patients", Map.of("patient", f, "differentPerson", true))
+            .andExpect(status().isCreated());
+    return ((Integer) read(r, "$.id")).longValue();
+  }
+
+  private static <T> T read(ResultActions r, String path) throws Exception {
+    return JsonPath.read(r.andReturn().getResponse().getContentAsString(), path);
+  }
+
+  private static Map<String, Object> cash(String amount) {
+    return Map.of("mode", "CASH", "amount", amount);
+  }
+
+  private Map<String, Object> bill(
+      long patient,
+      List<Map<String, Object>> lines,
+      String discount,
+      String reason,
+      List<?> payment) {
+    Map<String, Object> b = new HashMap<>();
+    b.put("patientId", patient);
+    b.put("requestedBy", "PATIENT");
+    b.put("lines", lines);
+    if (discount != null) {
+      b.put("discount", discount);
+      b.put("discountReason", reason);
+    }
+    if (payment != null) {
+      b.put("payment", payment);
+    }
+    return b;
+  }
+
+  @Test
+  void aBillIsPaidInTheShiftThenCancelledAndRefundedOnlyAfterTheOwnersYes() throws Exception {
+    Person reception = person("RECEPTION");
+    Person owner = person("SUPER_ADMIN");
+    long patientId = patient(reception);
+    long ecg = service("ECG test " + System.nanoTime(), "INVESTIGATION", "300.00");
+    long inj = service("Injection test " + System.nanoTime(), "PROCEDURE", "100.00");
+    long bed = service("Bed test " + System.nanoTime(), "BED", "1500.00");
+    reception
+        .browser()
+        .post("/api/v1/shifts", Map.of("slotName", "Morning", "count", Map.of(500, 2)))
+        .andExpect(status().isCreated());
+
+    reception
+        .browser()
+        .get("/api/v1/bills/tariff?q=test")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.id == " + bed + ")]").isEmpty());
+    reception
+        .browser()
+        .post(
+            "/api/v1/bills",
+            bill(patientId, List.of(Map.of("tariffId", bed, "qty", 1)), null, null, null))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("BAD_LINE"));
+
+    ResultActions made =
+        reception
+            .browser()
+            .post(
+                "/api/v1/bills",
+                bill(
+                    patientId,
+                    List.of(Map.of("tariffId", ecg, "qty", 1), Map.of("tariffId", inj, "qty", 2)),
+                    "50",
+                    "Senior citizen",
+                    List.of(cash("450"))))
+            .andExpect(status().isCreated())
+            .andExpect(
+                jsonPath("$.billNo")
+                    .value(org.hamcrest.Matchers.matchesPattern("HB-\\d{4}-\\d{5}")))
+            .andExpect(jsonPath("$.gross").value(500.0))
+            .andExpect(jsonPath("$.payable").value(450.0))
+            .andExpect(jsonPath("$.status").value("PAID"))
+            .andExpect(jsonPath("$.lines.length()").value(2))
+            .andExpect(jsonPath("$.payments[0].receiptNo").exists());
+    int billId = read(made, "$.id");
+    int version = read(made, "$.version");
+
+    reception
+        .browser()
+        .post("/api/v1/bills/" + billId + "/payments", Map.of("payment", List.of(cash("1"))))
+        .andExpect(status().isConflict());
+    reception
+        .browser()
+        .post(
+            "/api/v1/bills/" + billId + "/cancel",
+            Map.of("version", version, "reason", "ECG machine down"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("CANCEL_PENDING"));
+    reception
+        .browser()
+        .post("/api/v1/bills/" + billId + "/refund", Map.of("payment", List.of(cash("450"))))
+        .andExpect(status().isConflict());
+
+    ResultActions inbox = owner.browser().get("/api/v1/approvals").andExpect(status().isOk());
+    List<Integer> ids = read(inbox, "$.items[?(@.refId == " + billId + ")].id");
+    assertThat(ids).hasSize(1);
+    owner
+        .browser()
+        .post("/api/v1/approvals/" + ids.getFirst() + "/approve", Map.of("version", 0))
+        .andExpect(status().isNoContent());
+    reception
+        .browser()
+        .get("/api/v1/bills/" + billId)
+        .andExpect(jsonPath("$.status").value("REFUND_DUE"));
+
+    reception
+        .browser()
+        .post("/api/v1/bills/" + billId + "/refund", Map.of("payment", List.of(cash("400"))))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("REFUND_AMOUNT"));
+    reception
+        .browser()
+        .post("/api/v1/bills/" + billId + "/refund", Map.of("payment", List.of(cash("450"))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("CANCELLED"))
+        .andExpect(jsonPath("$.refunded").value(450.0))
+        .andExpect(jsonPath("$.payments.length()").value(2));
+
+    String today = LocalDate.now(clock).toString();
+    owner
+        .browser()
+        .get("/api/v1/bills?from=" + today + "&to=" + today + "&q=Billing Patient")
+        .andExpect(status().isOk());
+    owner.browser().get("/api/v1/audit-logs/chain").andExpect(jsonPath("$.verified").value(true));
+  }
+
+  @Test
+  void aDiscountAboveTheLimitWaitsForTheOwnerAndARejectionBillsTheFullPrice() throws Exception {
+    Person reception = person("RECEPTION");
+    Person owner = person("SUPER_ADMIN");
+    long patientId = patient(reception);
+    long xray = service("Xray test " + System.nanoTime(), "INVESTIGATION", "1000.00");
+    List<Map<String, Object>> lines = List.of(Map.of("tariffId", xray, "qty", 1));
+
+    reception
+        .browser()
+        .post("/api/v1/bills", bill(patientId, lines, "300", "Staff family", List.of(cash("700"))))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("DISCOUNT_WAITING"));
+    ResultActions made =
+        reception
+            .browser()
+            .post("/api/v1/bills", bill(patientId, lines, "300", "Staff family", null))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.status").value("DISCOUNT_PENDING"));
+    int billId = read(made, "$.id");
+
+    ResultActions inbox = owner.browser().get("/api/v1/approvals");
+    int requestId =
+        ((List<Integer>) read(inbox, "$.items[?(@.refId == " + billId + ")].id")).getFirst();
+    owner
+        .browser()
+        .post(
+            "/api/v1/approvals/" + requestId + "/reject",
+            Map.of("version", 0, "note", "Not eligible"))
+        .andExpect(status().isNoContent());
+    reception
+        .browser()
+        .get("/api/v1/bills/" + billId)
+        .andExpect(jsonPath("$.status").value("UNPAID"))
+        .andExpect(jsonPath("$.discount").value(0.0))
+        .andExpect(jsonPath("$.payable").value(1000.0));
+  }
+
+  @Test
+  void manyCountersBillAtOnceWithUniqueGapFreeNumbers() throws Exception {
+    int counters = 8;
+    long svc = service("Dressing test " + System.nanoTime(), "PROCEDURE", "200.00");
+    List<Person> people = new ArrayList<>();
+    List<Long> patients = new ArrayList<>();
+    for (int i = 0; i < counters; i++) {
+      Person p = person("RECEPTION");
+      p.browser()
+          .post("/api/v1/shifts", Map.of("slotName", "Morning", "count", Map.of(100, 5)))
+          .andExpect(status().isCreated());
+      people.add(p);
+      patients.add(patient(p));
+    }
+    ExecutorService pool = Executors.newFixedThreadPool(counters);
+    try {
+      List<Future<String>> nos = new ArrayList<>();
+      for (int i = 0; i < counters; i++) {
+        Person p = people.get(i);
+        long pid = patients.get(i);
+        nos.add(
+            pool.submit(
+                () ->
+                    read(
+                        p.browser()
+                            .post(
+                                "/api/v1/bills",
+                                bill(
+                                    pid,
+                                    List.of(Map.of("tariffId", svc, "qty", 1)),
+                                    null,
+                                    null,
+                                    List.of(cash("200"))))
+                            .andExpect(status().isCreated()),
+                        "$.billNo")));
+      }
+      List<Integer> seq = new ArrayList<>();
+      for (Future<String> f : nos) {
+        String no = f.get();
+        seq.add(Integer.parseInt(no.substring(no.length() - 5)));
+      }
+      seq.sort(Integer::compare);
+      assertThat(seq).doesNotHaveDuplicates();
+      assertThat(seq.getLast() - seq.getFirst()).isEqualTo(counters - 1);
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  void rolesWithoutBillingResponsibilitiesAreRefused() throws Exception {
+    Person lab = person("LAB");
+    lab.browser().get("/api/v1/bills/tariff?q=x").andExpect(status().isForbidden());
+    lab.browser().get("/api/v1/bills/1").andExpect(status().isForbidden());
+    lab.browser()
+        .post(
+            "/api/v1/bills",
+            Map.of("patientId", 1, "lines", List.of(Map.of("tariffId", 1, "qty", 1))))
+        .andExpect(status().isForbidden());
+    lab.browser().get("/api/v1/print-profile").andExpect(status().isOk());
+  }
+}

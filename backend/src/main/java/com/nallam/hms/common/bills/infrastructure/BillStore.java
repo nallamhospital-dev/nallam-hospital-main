@@ -1,0 +1,320 @@
+package com.nallam.hms.common.bills.infrastructure;
+
+import com.nallam.hms.common.bills.api.BillKind;
+import com.nallam.hms.common.bills.domain.BillStatus;
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.stereotype.Repository;
+
+/** SQL for bills and bill_lines; the only class that touches them. */
+@Repository
+public class BillStore {
+
+  public record Header(
+      long id,
+      String billNo,
+      BillKind kind,
+      long patientId,
+      String patientUhid,
+      String patientName,
+      String patientGender,
+      String patientAge,
+      String patientMobile,
+      String requestedBy,
+      String outsideDoctor,
+      BigDecimal gross,
+      BigDecimal discount,
+      String discountReason,
+      BigDecimal net,
+      BigDecimal roundOff,
+      BigDecimal payable,
+      BigDecimal paid,
+      BigDecimal refunded,
+      BillStatus status,
+      Long approvalId,
+      String cancelReason,
+      BillStatus statusBefore,
+      LocalDateTime createdAt,
+      long createdBy,
+      LocalDate businessDate,
+      int version) {}
+
+  public record Line(
+      int lineNo,
+      Long tariffId,
+      String code,
+      String name,
+      String groupName,
+      BigDecimal qty,
+      BigDecimal rate,
+      BigDecimal amount) {}
+
+  public record NewHeader(
+      String billNo,
+      BillKind kind,
+      long patientId,
+      String patientUhid,
+      String patientName,
+      String patientGender,
+      String patientAge,
+      String patientMobile,
+      String requestedBy,
+      String outsideDoctor,
+      BigDecimal gross,
+      BigDecimal discount,
+      String discountReason,
+      BigDecimal net,
+      BigDecimal roundOff,
+      BigDecimal payable,
+      BillStatus status,
+      LocalDateTime createdAt,
+      long createdBy,
+      LocalDate businessDate) {}
+
+  public record Filter(LocalDate from, LocalDate to, String q, BillStatus status) {}
+
+  private static final String COLUMNS =
+      "id, bill_no, kind, patient_id, patient_uhid, patient_name, patient_gender, patient_age,"
+          + " patient_mobile, requested_by, outside_doctor, gross, discount, discount_reason, net,"
+          + " round_off, payable, paid, refunded, status, approval_id, cancel_reason, status_before,"
+          + " created_at, created_by, business_date, version";
+
+  private final JdbcClient jdbc;
+
+  BillStore(JdbcClient jdbc) {
+    this.jdbc = jdbc;
+  }
+
+  public long insert(NewHeader h, List<Line> lines) {
+    KeyHolder key = new GeneratedKeyHolder();
+    jdbc.sql(
+            """
+            INSERT INTO bills (bill_no, kind, patient_id, patient_uhid, patient_name, patient_gender,
+              patient_age, patient_mobile, requested_by, outside_doctor, gross, discount,
+              discount_reason, net, round_off, payable, status, created_at, created_by, business_date)
+            VALUES (:no, :kind, :patient, :uhid, :name, :gender, :age, :mobile, :requestedBy,
+              :outside, :gross, :discount, :reason, :net, :roundOff, :payable, :status, :at, :by, :day)
+            """)
+        .param("no", h.billNo())
+        .param("kind", h.kind().name())
+        .param("patient", h.patientId())
+        .param("uhid", h.patientUhid())
+        .param("name", h.patientName())
+        .param("gender", h.patientGender())
+        .param("age", h.patientAge())
+        .param("mobile", h.patientMobile())
+        .param("requestedBy", h.requestedBy())
+        .param("outside", h.outsideDoctor())
+        .param("gross", h.gross())
+        .param("discount", h.discount())
+        .param("reason", h.discountReason())
+        .param("net", h.net())
+        .param("roundOff", h.roundOff())
+        .param("payable", h.payable())
+        .param("status", h.status().name())
+        .param("at", h.createdAt())
+        .param("by", h.createdBy())
+        .param("day", h.businessDate())
+        .update(key, "id");
+    long id = key.getKeyAs(Number.class).longValue();
+    for (Line l : lines) {
+      jdbc.sql(
+              """
+              INSERT INTO bill_lines (bill_id, line_no, tariff_id, code, name, group_name, qty, rate,
+                amount)
+              VALUES (:bill, :no, :tariff, :code, :name, :grp, :qty, :rate, :amount)
+              """)
+          .param("bill", id)
+          .param("no", l.lineNo())
+          .param("tariff", l.tariffId())
+          .param("code", l.code())
+          .param("name", l.name())
+          .param("grp", l.groupName())
+          .param("qty", l.qty())
+          .param("rate", l.rate())
+          .param("amount", l.amount())
+          .update();
+    }
+    return id;
+  }
+
+  public Optional<Header> find(long id) {
+    return jdbc.sql("SELECT " + COLUMNS + " FROM bills WHERE id = :id")
+        .param("id", id)
+        .query(BillStore::header)
+        .optional();
+  }
+
+  public Optional<Header> findByNo(String billNo) {
+    return jdbc.sql("SELECT " + COLUMNS + " FROM bills WHERE bill_no = :no")
+        .param("no", billNo)
+        .query(BillStore::header)
+        .optional();
+  }
+
+  public Optional<Header> lock(long id) {
+    return jdbc.sql("SELECT " + COLUMNS + " FROM bills WHERE id = :id FOR UPDATE")
+        .param("id", id)
+        .query(BillStore::header)
+        .optional();
+  }
+
+  public List<Line> lines(long billId) {
+    return jdbc.sql(
+            "SELECT line_no, tariff_id, code, name, group_name, qty, rate, amount FROM bill_lines"
+                + " WHERE bill_id = :b ORDER BY line_no")
+        .param("b", billId)
+        .query(
+            (rs, row) ->
+                new Line(
+                    rs.getInt(1),
+                    (Long) rs.getObject(2, Long.class),
+                    rs.getString(3),
+                    rs.getString(4),
+                    rs.getString(5),
+                    rs.getBigDecimal(6),
+                    rs.getBigDecimal(7),
+                    rs.getBigDecimal(8)))
+        .list();
+  }
+
+  public void setApproval(long id, long approvalId) {
+    jdbc.sql("UPDATE bills SET approval_id = :a WHERE id = :id")
+        .param("a", approvalId)
+        .param("id", id)
+        .update();
+  }
+
+  /** Every change of money or status goes through here, guarded by version and status. */
+  public boolean update(Header was, BillStatus to, BigDecimal paid, BigDecimal refunded) {
+    return jdbc.sql(
+                """
+                UPDATE bills SET status = :to, paid = :paid, refunded = :refunded,
+                  version = version + 1
+                WHERE id = :id AND version = :version AND status = :from
+                """)
+            .param("to", to.name())
+            .param("paid", paid)
+            .param("refunded", refunded)
+            .param("id", was.id())
+            .param("version", was.version())
+            .param("from", was.status().name())
+            .update()
+        == 1;
+  }
+
+  public boolean startCancel(Header was, String reason) {
+    return jdbc.sql(
+                """
+                UPDATE bills SET status = 'CANCEL_PENDING', status_before = :before,
+                  cancel_reason = :reason, version = version + 1
+                WHERE id = :id AND version = :version AND status = :before
+                """)
+            .param("before", was.status().name())
+            .param("reason", reason)
+            .param("id", was.id())
+            .param("version", was.version())
+            .update()
+        == 1;
+  }
+
+  /** A rejected discount: the bill stands at full price. */
+  public boolean dropDiscount(Header was, BigDecimal net, BigDecimal roundOff, BigDecimal payable) {
+    return jdbc.sql(
+                """
+                UPDATE bills SET status = 'UNPAID', discount = 0, net = :net, round_off = :roundOff,
+                  payable = :payable, version = version + 1
+                WHERE id = :id AND version = :version AND status = 'DISCOUNT_PENDING'
+                """)
+            .param("net", net)
+            .param("roundOff", roundOff)
+            .param("payable", payable)
+            .param("id", was.id())
+            .param("version", was.version())
+            .update()
+        == 1;
+  }
+
+  public List<Header> register(Filter f, int page, int size) {
+    return where(
+            jdbc.sql(
+                "SELECT "
+                    + COLUMNS
+                    + " FROM bills"
+                    + clause(f)
+                    + " ORDER BY id DESC LIMIT :n OFFSET :o"),
+            f)
+        .param("n", size)
+        .param("o", (long) page * size)
+        .query(BillStore::header)
+        .list();
+  }
+
+  public long count(Filter f) {
+    return where(jdbc.sql("SELECT COUNT(*) FROM bills" + clause(f)), f).query(Long.class).single();
+  }
+
+  private static String clause(Filter f) {
+    StringBuilder w = new StringBuilder(" WHERE business_date BETWEEN :from AND :to");
+    if (f.status() != null) {
+      w.append(" AND status = :status");
+    }
+    if (f.q() != null) {
+      w.append(
+          " AND (bill_no LIKE :q OR patient_uhid LIKE :q OR patient_name LIKE :q"
+              + " OR patient_mobile LIKE :q)");
+    }
+    return w.toString();
+  }
+
+  private static JdbcClient.StatementSpec where(JdbcClient.StatementSpec spec, Filter f) {
+    spec = spec.param("from", f.from()).param("to", f.to());
+    if (f.status() != null) {
+      spec = spec.param("status", f.status().name());
+    }
+    if (f.q() != null) {
+      spec = spec.param("q", "%" + f.q() + "%");
+    }
+    return spec;
+  }
+
+  private static Header header(ResultSet rs, int row) throws SQLException {
+    String before = rs.getString("status_before");
+    return new Header(
+        rs.getLong("id"),
+        rs.getString("bill_no"),
+        BillKind.valueOf(rs.getString("kind")),
+        rs.getLong("patient_id"),
+        rs.getString("patient_uhid"),
+        rs.getString("patient_name"),
+        rs.getString("patient_gender"),
+        rs.getString("patient_age"),
+        rs.getString("patient_mobile"),
+        rs.getString("requested_by"),
+        rs.getString("outside_doctor"),
+        rs.getBigDecimal("gross"),
+        rs.getBigDecimal("discount"),
+        rs.getString("discount_reason"),
+        rs.getBigDecimal("net"),
+        rs.getBigDecimal("round_off"),
+        rs.getBigDecimal("payable"),
+        rs.getBigDecimal("paid"),
+        rs.getBigDecimal("refunded"),
+        BillStatus.valueOf(rs.getString("status")),
+        (Long) rs.getObject("approval_id", Long.class),
+        rs.getString("cancel_reason"),
+        before == null ? null : BillStatus.valueOf(before),
+        rs.getObject("created_at", LocalDateTime.class),
+        rs.getLong("created_by"),
+        rs.getObject("business_date", LocalDate.class),
+        rs.getInt("version"));
+  }
+}

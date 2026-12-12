@@ -13,7 +13,8 @@
       "platform :: numbers",
       "platform :: security",
       "platform :: settings",
-      "patient :: patient"
+      "patient :: patient",
+      "masters :: tariff"
     })
 package com.nallam.hms.common;
 

@@ -2,11 +2,13 @@ import {
   BellRing,
   Building2,
   CalendarClock,
+  FileText,
   Inbox,
   History,
   List,
   House,
   LifeBuoy,
+  ReceiptText,
   Settings,
   Timer,
   Truck,
@@ -72,7 +74,23 @@ export const NAVIGATION: readonly NavSection[] = [
   },
   {
     title: 'Billing · Main Counter',
-    items: [{ id: 'shift', label: 'My Shift', icon: Timer, to: '/shifts', anyOf: ['shift.own'] }],
+    items: [
+      {
+        id: 'bill-new',
+        label: 'New Bill',
+        icon: ReceiptText,
+        to: '/billing/new',
+        anyOf: ['hbill.create', 'billing.walkin'],
+      },
+      {
+        id: 'bills',
+        label: 'Bill Register',
+        icon: FileText,
+        to: '/billing/bills',
+        anyOf: ['hbill.view', 'billing.view'],
+      },
+      { id: 'shift', label: 'My Shift', icon: Timer, to: '/shifts', anyOf: ['shift.own'] },
+    ],
   },
   {
     title: 'Stock',

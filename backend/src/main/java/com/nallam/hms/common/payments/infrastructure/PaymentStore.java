@@ -108,6 +108,14 @@ public class PaymentStore {
   }
 
   /** Every payment and refund counted in one shift, oldest first (K13 §2). */
+  /** Every payment and refund of one bill, oldest first: the bill's printout and refund. */
+  public List<Line> forBill(long billId) {
+    return jdbc.sql("SELECT " + COLUMNS + " FROM payments WHERE bill_id = :b ORDER BY id")
+        .param("b", billId)
+        .query(PaymentStore::line)
+        .list();
+  }
+
   public List<Line> forShift(long shiftId) {
     return jdbc.sql("SELECT " + COLUMNS + " FROM payments WHERE shift_id = :s ORDER BY id")
         .param("s", shiftId)

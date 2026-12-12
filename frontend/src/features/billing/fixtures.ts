@@ -1,0 +1,77 @@
+import type { Bill } from './api';
+
+export const aBill = (over: Partial<Bill> = {}): Bill => ({
+  id: 7,
+  billNo: 'HB-2026-00087',
+  kind: 'HOSPITAL',
+  patient: {
+    id: 1,
+    uhid: 'NH-UH-000123',
+    name: 'Sample Patient',
+    gender: 'M',
+    age: '45y',
+    mobile: '9876543210',
+  },
+  requestedBy: 'PATIENT',
+  outsideDoctor: null,
+  lines: [
+    {
+      lineNo: 1,
+      code: 'SRV-ECG',
+      name: 'ECG',
+      group: 'Investigations',
+      qty: 1,
+      rate: 300,
+      amount: 300,
+    },
+    {
+      lineNo: 2,
+      code: 'SRV-INJ',
+      name: 'Injection',
+      group: 'Procedures',
+      qty: 2,
+      rate: 100,
+      amount: 200,
+    },
+  ],
+  gross: 500,
+  discount: 0,
+  discountReason: null,
+  net: 500,
+  roundOff: 0,
+  payable: 500,
+  paid: 500,
+  refunded: 0,
+  balance: 0,
+  status: 'PAID',
+  cancelReason: null,
+  payments: [
+    {
+      receiptNo: 'RCT-2026-000142',
+      kind: 'PAYMENT',
+      mode: 'CASH',
+      amount: 500,
+      tendered: 500,
+      changeGiven: 0,
+      reference: null,
+      at: '2026-12-13T10:40:00',
+      by: 'Kavya Ramesh',
+    },
+  ],
+  createdAt: '2026-12-13T10:40:00',
+  createdBy: 'Kavya Ramesh',
+  businessDate: '2026-12-13',
+  version: 1,
+  ...over,
+});
+
+export const profile = {
+  status: 200,
+  body: {
+    'hospital.name': 'Nallam Hospital',
+    'hospital.address': '12 Main Road',
+    'hospital.city': 'Hosur',
+    'print.gstNote': 'Healthcare services are exempt from GST.',
+    'billing.discountLimitPct': '10',
+  },
+};

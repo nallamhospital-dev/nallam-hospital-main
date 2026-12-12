@@ -162,6 +162,24 @@ public class TariffStore {
         .list();
   }
 
+  /** Active, OP-billable rows matching code or name; the bill screen's picker. */
+  public List<Row> searchBillable(String q, Collection<String> categories, int limit) {
+    String like =
+        "%"
+            + (q == null ? "" : q.strip().replace("\\", "").replace("%", "").replace("_", ""))
+            + "%";
+    return jdbc.sql(
+            "SELECT "
+                + COLUMNS
+                + " FROM tariff WHERE active = TRUE AND op_allowed = TRUE AND non_payable = FALSE"
+                + " AND category IN (:cats) AND (code LIKE :q OR name LIKE :q) ORDER BY name LIMIT :n")
+        .param("cats", categories)
+        .param("q", like)
+        .param("n", limit)
+        .query(TariffStore::row)
+        .list();
+  }
+
   public List<Row> inCategories(Collection<String> categories) {
     return jdbc.sql("SELECT " + COLUMNS + " FROM tariff WHERE category IN (:cats) ORDER BY code")
         .param("cats", categories)
