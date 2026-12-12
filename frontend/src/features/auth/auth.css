@@ -389,6 +389,11 @@
   }
 
   .login-photo .login-main {
+    zoom: 0.8;
+    min-height: 125vh;
+  }
+
+  .login-photo .login-main {
     padding: 24px 16px;
   }
 
