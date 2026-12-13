@@ -5,6 +5,7 @@ import { renderRoutes } from '@/test/renderApp';
 import { SecuritySettingsPage } from './SecuritySettingsPage';
 
 const SWITCH = '/api/v1/settings/security/two-step';
+const SESSIONS = '/api/v1/settings/security/sessions';
 
 function renderPage() {
   renderRoutes(
@@ -77,6 +78,7 @@ describe('SecuritySettingsPage', () => {
           idleMinutes: 30,
           absoluteHours: 12,
           singleSession: true,
+          sessionsPerUser: 1,
           lockoutAttempts: 5,
           lockoutBaseMinutes: 15,
           lockoutMaxHours: 24,
@@ -91,5 +93,79 @@ describe('SecuritySettingsPage', () => {
     expect(screen.getByText('At least 6 characters')).toBeInTheDocument();
     expect(screen.getByText(/relaxed for testing/)).toBeInTheDocument();
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+  });
+
+  it('saves sign-ins allowed per user with the version it read, and the rules follow', async () => {
+    const rules = (sessionsPerUser: number) => ({
+      status: 200,
+      body: {
+        idleMinutes: 30,
+        absoluteHours: 12,
+        singleSession: true,
+        sessionsPerUser,
+        lockoutAttempts: 5,
+        lockoutBaseMinutes: 15,
+        lockoutMaxHours: 24,
+        passwordMinLength: 12,
+        passwordHistory: 5,
+        productionStrength: true,
+      },
+    });
+    const calls = fakeServer({
+      [`GET ${SWITCH}`]: { status: 200, body: { available: false, on: false } },
+      [`GET ${SESSIONS}`]: { status: 200, body: { maxSessionsPerUser: 1, version: 4 } },
+      [`PUT ${SESSIONS}`]: [
+        apiError(409, 'STALE_VERSION', 'Someone else changed this. Reload and try again.'),
+        { status: 200, body: { maxSessionsPerUser: 3, version: 5 } },
+      ],
+      'GET /api/v1/settings/security/sign-in-rules': [rules(1), rules(3)],
+    });
+    renderPage();
+
+    const select = await screen.findByLabelText('Sign-ins allowed per user at the same time');
+    expect(select).toHaveValue('1');
+    expect(await screen.findByText('One — a new sign-in ends the old one')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Nothing has changed.')).toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+
+    await userEvent.selectOptions(select, '3');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/Someone else changed this/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/applies at each user’s next sign-in/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Sign-ins allowed per user at the same time')).toHaveValue('3');
+    expect(
+      await screen.findByText('Up to 3 — a new sign-in beyond that ends the oldest'),
+    ).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([
+      { maxSessionsPerUser: 3, version: 4 },
+      { maxSessionsPerUser: 3, version: 4 },
+    ]);
+  });
+
+  it('says there is no limit when this system does not limit sign-ins', async () => {
+    fakeServer({
+      [`GET ${SWITCH}`]: { status: 200, body: { available: false, on: false } },
+      'GET /api/v1/settings/security/sign-in-rules': {
+        status: 200,
+        body: {
+          idleMinutes: 30,
+          absoluteHours: 12,
+          singleSession: false,
+          sessionsPerUser: 0,
+          lockoutAttempts: 5,
+          lockoutBaseMinutes: 15,
+          lockoutMaxHours: 24,
+          passwordMinLength: 12,
+          passwordHistory: 5,
+          productionStrength: true,
+        },
+      },
+    });
+    renderPage();
+    expect(await screen.findByText('No limit')).toBeInTheDocument();
   });
 });

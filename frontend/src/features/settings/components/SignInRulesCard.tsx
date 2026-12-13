@@ -7,7 +7,16 @@ import { fetchSignInRules, SIGN_IN_RULES_KEY } from '../api';
 
 const hours = (n: number) => `${String(n)} hour${n === 1 ? '' : 's'}`;
 
-/** The sign-in numbers IT set at install; read-only here so one click cannot weaken them (D-030). */
+function sessionsText(n: number): string {
+  if (n === 0) return 'No limit';
+  if (n === 1) return 'One — a new sign-in ends the old one';
+  return `Up to ${String(n)} — a new sign-in beyond that ends the oldest`;
+}
+
+/**
+ * The sign-in numbers IT set at install; read-only here so one click cannot weaken them (D-030).
+ * Sign-ins per user is the Owner's own setting above (D-046), repeated here for the full picture.
+ */
 export function SignInRulesCard() {
   const state = useQuery({
     queryKey: SIGN_IN_RULES_KEY,
@@ -37,8 +46,8 @@ export function SignInRulesCard() {
               <dd>{hours(state.data.absoluteHours)}</dd>
             </div>
             <div>
-              <dt>One computer at a time</dt>
-              <dd>{state.data.singleSession ? 'Yes — a new sign-in ends the old one' : 'No'}</dd>
+              <dt>Sign-ins per user at the same time</dt>
+              <dd>{sessionsText(state.data.sessionsPerUser)}</dd>
             </div>
             <div>
               <dt>Account locked after</dt>

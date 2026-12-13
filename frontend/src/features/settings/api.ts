@@ -39,6 +39,8 @@ export interface SignInRules {
   idleMinutes: number;
   absoluteHours: number;
   singleSession: boolean;
+  /** The Owner's own number (D-046); 0 when this system has no limit. */
+  sessionsPerUser: number;
   lockoutAttempts: number;
   lockoutBaseMinutes: number;
   lockoutMaxHours: number;
@@ -51,6 +53,28 @@ export const SIGN_IN_RULES_KEY = ['settings', 'security', 'sign-in-rules'] as co
 
 export function fetchSignInRules(signal?: AbortSignal): Promise<SignInRules> {
   return apiFetch('/api/v1/settings/security/sign-in-rules', signal ? { signal } : {});
+}
+
+export interface SessionLimit {
+  maxSessionsPerUser: number;
+  version: number;
+}
+
+export const SESSION_LIMIT_KEY = ['settings', 'security', 'sessions'] as const;
+export const SESSION_LIMIT_CHOICES = [1, 2, 3, 4, 5] as const;
+
+export function fetchSessionLimit(signal?: AbortSignal): Promise<SessionLimit> {
+  return apiFetch('/api/v1/settings/security/sessions', signal ? { signal } : {});
+}
+
+export function saveSessionLimit(
+  maxSessionsPerUser: number,
+  version: number,
+): Promise<SessionLimit> {
+  return apiFetch('/api/v1/settings/security/sessions', {
+    method: 'PUT',
+    body: { maxSessionsPerUser, version },
+  });
 }
 
 export const HOSPITAL_SETTINGS_KEY = ['settings', 'hospital'] as const;
