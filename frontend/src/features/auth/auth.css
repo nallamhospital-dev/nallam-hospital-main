@@ -87,7 +87,7 @@
   --login-field-bg: #f8fbfd;
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(460px, 41vw, 720px);
+  grid-template-columns: minmax(0, 1fr) clamp(450px, 37.5vw, 660px);
   min-height: 100vh;
   min-height: 100dvh;
   overflow: hidden;
@@ -140,7 +140,8 @@
   flex-direction: column;
   justify-content: space-between;
   gap: clamp(20px, 3vh, 36px);
-  padding: clamp(24px, 4.4vh, 44px) clamp(24px, 3.2vw, 52px) clamp(22px, 3.4vh, 36px);
+  padding: clamp(24px, 4.4vh, 44px) clamp(20px, 2.5vw, 40px) clamp(22px, 3.4vh, 36px)
+    clamp(28px, 4vw, 64px);
   background: transparent;
   color: #fff;
 }
@@ -286,10 +287,12 @@
 .login-photo .login-main {
   position: relative;
   z-index: 2;
+  min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: clamp(20px, 3.6vh, 40px) clamp(24px, 3.2vw, 52px) clamp(20px, 3.6vh, 40px)
-    clamp(16px, 2.2vw, 36px);
+    clamp(16px, 2vw, 32px);
   background: transparent;
 }
 
@@ -298,8 +301,8 @@
   top: 0;
   right: 0;
   bottom: 0;
-  left: -120px;
-  width: calc(100% + 120px);
+  left: -82px;
+  width: calc(100% + 82px);
   height: 100%;
   pointer-events: none;
   z-index: 0;
@@ -309,15 +312,17 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 416px;
+  min-width: 0;
+  max-width: 428px;
   display: flex;
   justify-content: center;
 }
 
 .login-photo .login-card {
   width: 100%;
-  max-width: 416px;
-  padding: 32px 32px 24px;
+  min-width: 0;
+  max-width: 428px;
+  padding: 30px 28px 24px;
   gap: 14px;
   background: rgba(255, 255, 255, 0.98);
   color: var(--login-ink);
@@ -483,16 +488,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 7px;
   margin: 2px 0 0;
-  padding: 10px 14px;
+  padding: 10px 12px;
   border-radius: 10px;
   background: #ecf6fc;
   border: 1px solid #d7ebf7;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   color: #153755;
   text-align: center;
+  white-space: nowrap;
 }
 
 .login-photo .login-secure svg {
@@ -566,7 +572,7 @@ html[data-theme='dark'] .login-photo .login-card .alert-info {
 /* Tablets and phones: clean centered card over the hospital photo */
 @media (max-width: 1024px) {
   .login.login-photo {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .login-photo .login-scene-scrim {
@@ -621,5 +627,9 @@ html[data-theme='dark'] .login-photo .login-card .alert-info {
 
   .login-photo .login-card .input-icon .input {
     font-size: 16px;
+  }
+
+  .login-photo .login-secure {
+    white-space: normal;
   }
 }

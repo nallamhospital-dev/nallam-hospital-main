@@ -34,41 +34,41 @@ function LoginWaveBackdrop() {
   return (
     <svg
       className="login-wave"
-      viewBox="0 0 680 1000"
+      viewBox="0 0 640 1000"
       preserveAspectRatio="none"
       aria-hidden="true"
     >
       <defs>
         <linearGradient id="login-mist-grad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#f7fcfe" />
+          <stop offset="0%" stopColor="#f8fcfe" />
           <stop offset="55%" stopColor="#f0f9fc" />
-          <stop offset="100%" stopColor="#e4f5fa" />
+          <stop offset="100%" stopColor="#e3f5fa" />
         </linearGradient>
         <linearGradient id="login-ribbon-top" x1="0" y1="0" x2="1" y2="0.8">
-          <stop offset="0%" stopColor="#dcf3f9" stopOpacity="0.82" />
-          <stop offset="100%" stopColor="#c5ebf5" stopOpacity="0.92" />
+          <stop offset="0%" stopColor="#daf3f9" stopOpacity="0.82" />
+          <stop offset="100%" stopColor="#c4eaf4" stopOpacity="0.92" />
         </linearGradient>
         <linearGradient id="login-ribbon-mid" x1="0.2" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#ebf8fc" stopOpacity="0.9" />
-          <stop offset="100%" stopColor="#d7f0f7" stopOpacity="0.72" />
+          <stop offset="0%" stopColor="#eaf8fc" stopOpacity="0.92" />
+          <stop offset="100%" stopColor="#d6eff7" stopOpacity="0.72" />
         </linearGradient>
       </defs>
       {/* Soft frosted outer halo edge */}
       <path
-        d="M 188 0 C 96 245, 74 565, 2 1000 L 680 1000 L 680 0 Z"
-        fill="rgba(255, 255, 255, 0.45)"
+        d="M 118 0 C 32 240, 14 540, 6 1000 L 640 1000 L 640 0 Z"
+        fill="rgba(255, 255, 255, 0.42)"
       />
       {/* Crisp main light surface */}
       <path
-        d="M 212 0 C 122 245, 98 565, 24 1000 L 680 1000 L 680 0 Z"
+        d="M 142 0 C 56 245, 36 545, 26 1000 L 640 1000 L 640 0 Z"
         fill="url(#login-mist-grad)"
       />
       {/* Layered soft aqua waves behind the card */}
-      <path d="M 288 0 C 232 195, 355 375, 680 515 L 680 0 Z" fill="url(#login-ribbon-mid)" />
-      <path d="M 384 0 C 330 165, 455 315, 680 420 L 680 0 Z" fill="url(#login-ribbon-top)" />
+      <path d="M 225 0 C 175 200, 310 375, 640 505 L 640 0 Z" fill="url(#login-ribbon-mid)" />
+      <path d="M 325 0 C 275 165, 415 310, 640 410 L 640 0 Z" fill="url(#login-ribbon-top)" />
       <path
-        d="M 680 655 C 515 765, 440 895, 345 1000 L 680 1000 Z"
-        fill="#d7f0f7"
+        d="M 640 650 C 475 760, 395 895, 305 1000 L 640 1000 Z"
+        fill="#d6eff7"
         fillOpacity="0.72"
       />
     </svg>
