@@ -146,7 +146,7 @@ public class HospitalBilling {
         BillRules.totals(lines.stream().map(BillStore.Line::amount).toList(), BigDecimal.ZERO);
     boolean paysNow = in.payment() != null && !in.payment().isEmpty();
     LocalDate day = businessDate.today();
-    String billNo = numbers.next(NumberKey.HOSPITAL_BILL, day);
+    String billNo = numbers.next(NumberKey.OPD_BILL, day);
     long id =
         store.insert(
             new BillStore.NewHeader(

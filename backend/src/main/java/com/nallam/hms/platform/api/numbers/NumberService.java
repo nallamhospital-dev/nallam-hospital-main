@@ -79,18 +79,35 @@ public class NumberService {
 
   static String periodOf(NumberKey key, LocalDate businessDate) {
     return switch (key.reset()) {
-      case NEVER -> NO_PERIOD;
+      case NEVER, SERIES -> NO_PERIOD;
       case YEARLY -> Integer.toString(businessDate.getYear());
       case DAILY -> businessDate.toString();
     };
   }
 
   static String format(NumberKey key, LocalDate businessDate, String scopePrefix, long value) {
+    if (key.reset() == NumberKey.Reset.SERIES) {
+      return scopePrefix + key.prefix() + inSeries(value, key.digits());
+    }
     String digits = Long.toString(value);
     if (digits.length() < key.digits()) {
       digits = "0".repeat(key.digits() - digits.length()) + digits;
     }
     String prefix = key.prefix().replace("{yyyy}", Integer.toString(businessDate.getYear()));
     return scopePrefix + prefix + digits;
+  }
+
+  /**
+   * The running count as series letter + number: with 6 digits, 999999 is A999999 and 1000000 is
+   * B000001. Numbers never repeat, so the count runs out after Z.
+   */
+  static String inSeries(long value, int digits) {
+    long perSeries = (long) Math.pow(10, digits) - 1;
+    long series = (value - 1) / perSeries;
+    if (value < 1 || series >= 26) {
+      throw new IllegalStateException("Series numbers run from A to Z; count " + value);
+    }
+    String number = Long.toString((value - 1) % perSeries + 1);
+    return (char) ('A' + series) + "0".repeat(digits - number.length()) + number;
   }
 }

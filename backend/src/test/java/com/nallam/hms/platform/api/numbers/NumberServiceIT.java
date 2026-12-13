@@ -49,7 +49,9 @@ class NumberServiceIT {
 
   @BeforeEach
   void clean() {
-    jdbc.sql("DELETE FROM number_sequences WHERE period LIKE '2031%' OR period LIKE '2032%'")
+    jdbc.sql(
+            "DELETE FROM number_sequences WHERE period LIKE '2031%' OR period LIKE '2032%'"
+                + " OR seq_key IN ('PHARMACY_BILL', 'LAB_BILL', 'IP_BILL')")
         .update();
   }
 
@@ -85,7 +87,7 @@ class NumberServiceIT {
         all.addAll(got);
       }
       assertThat(total).isEqualTo(counters * billsEach);
-      assertThat(all).hasSize(total).contains("PB-2031-00001", "PB-2031-00300");
+      assertThat(all).hasSize(total).contains("NH-PH-A000001", "NH-PH-A000300");
     } finally {
       pool.shutdownNow();
     }
@@ -93,13 +95,25 @@ class NumberServiceIT {
 
   @Test
   void aCancelledSaveLeavesNoGap() {
-    inSave(NumberKey.HOSPITAL_BILL, DAY);
+    inSave(NumberKey.LAB_BILL, DAY);
     tx.executeWithoutResult(
         s -> {
-          numbers.next(NumberKey.HOSPITAL_BILL, DAY);
+          numbers.next(NumberKey.LAB_BILL, DAY);
           s.setRollbackOnly();
         });
-    assertThat(inSave(NumberKey.HOSPITAL_BILL, DAY)).isEqualTo("HB-2031-00002");
+    assertThat(inSave(NumberKey.LAB_BILL, DAY)).isEqualTo("NH-LB-A000002");
+  }
+
+  @Test
+  void billSeriesRollToTheNextLetterAndNeverRestartByYear() {
+    jdbc.sql(
+            "INSERT INTO number_sequences (seq_key, period, current_value)"
+                + " VALUES ('IP_BILL', '-', 999998)")
+        .update();
+    assertThat(inSave(NumberKey.IP_BILL, DAY)).isEqualTo("NH-IP-A999999");
+    assertThat(inSave(NumberKey.IP_BILL, DAY)).isEqualTo("NH-IP-B000001");
+    assertThat(inSave(NumberKey.IP_BILL, DAY.plusYears(1))).isEqualTo("NH-IP-B000002");
+    assertThat(inSave(NumberKey.PHARMACY_BILL, DAY.plusYears(1))).isEqualTo("NH-PH-A000001");
   }
 
   @Test

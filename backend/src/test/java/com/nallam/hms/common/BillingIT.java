@@ -167,7 +167,7 @@ class BillingIT {
             .andExpect(status().isCreated())
             .andExpect(
                 jsonPath("$.billNo")
-                    .value(org.hamcrest.Matchers.matchesPattern("HB-\\d{4}-\\d{5}")))
+                    .value(org.hamcrest.Matchers.matchesPattern("NH-OPD-[A-Z]\\d{6}")))
             .andExpect(jsonPath("$.gross").value(500.0))
             .andExpect(jsonPath("$.payable").value(500.0))
             .andExpect(jsonPath("$.status").value("PAID"))
@@ -319,6 +319,56 @@ class BillingIT {
         .andExpect(jsonPath("$.payable").value(1000.0));
   }
 
+  /** NH-OPD-B000001 is count 1,000,000: the series letter carries on from A999999 (D-051). */
+  private static long countOf(String billNo) {
+    assertThat(billNo).matches("NH-OPD-[A-Z]\\d{6}");
+    char series = billNo.charAt(billNo.length() - 7);
+    return (series - 'A') * 999_999L + Long.parseLong(billNo.substring(billNo.length() - 6));
+  }
+
+  @Test
+  void billNumbersMoveToTheNextSeriesAndOldNumbersStillOpen() throws Exception {
+    Person reception = person("RECEPTION");
+    long patientId = patient(reception);
+    long svc = service("Series test " + System.nanoTime(), "PROCEDURE", "100.00");
+    List<Map<String, Object>> lines = List.of(Map.of("tariffId", svc, "qty", 1));
+    jdbc.sql(
+            "INSERT INTO number_sequences (seq_key, period, current_value)"
+                + " VALUES ('OPD_BILL', '-', 999998)"
+                + " ON DUPLICATE KEY UPDATE current_value = GREATEST(current_value, 999998)")
+        .update();
+
+    ResultActions last =
+        reception
+            .browser()
+            .post("/api/v1/bills", bill(patientId, lines, null, null, null))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.billNo").value("NH-OPD-A999999"));
+    reception
+        .browser()
+        .post("/api/v1/bills", bill(patientId, lines, null, null, null))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.billNo").value("NH-OPD-B000001"));
+
+    int oldId = read(last, "$.id");
+    String oldNo = "HB-2026-" + String.format("%05d", Math.abs(System.nanoTime()) % 100_000L);
+    jdbc.sql("UPDATE bills SET bill_no = :no WHERE id = :id")
+        .param("no", oldNo)
+        .param("id", oldId)
+        .update();
+    reception
+        .browser()
+        .get("/api/v1/bills/" + oldId)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.billNo").value(oldNo));
+    String today = LocalDate.now(clock).toString();
+    reception
+        .browser()
+        .get("/api/v1/bills?from=" + today + "&to=" + today + "&q=" + oldNo)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.rows[0].billNo").value(oldNo));
+  }
+
   private long countFor(String table, long patientId) {
     return jdbc.sql("SELECT COUNT(*) FROM " + table + " WHERE patient_id = :p")
         .param("p", patientId)
@@ -362,12 +412,11 @@ class BillingIT {
                             .andExpect(status().isCreated()),
                         "$.billNo")));
       }
-      List<Integer> seq = new ArrayList<>();
+      List<Long> seq = new ArrayList<>();
       for (Future<String> f : nos) {
-        String no = f.get();
-        seq.add(Integer.parseInt(no.substring(no.length() - 5)));
+        seq.add(countOf(f.get()));
       }
-      seq.sort(Integer::compare);
+      seq.sort(Long::compare);
       assertThat(seq).doesNotHaveDuplicates();
       assertThat(seq.getLast() - seq.getFirst()).isEqualTo(counters - 1);
     } finally {
