@@ -7,7 +7,7 @@ import { BillingDeskPage } from './BillingDeskPage';
 
 const row = (id: number, status: string, balance: number) => ({
   id,
-  billNo: `HB-2026-0000${String(id)}`,
+  billNo: `NH-OPD-A00000${String(id)}`,
   kind: 'HOSPITAL',
   patientUhid: 'NH-UH-000123',
   patientName: `Patient ${String(id)}`,

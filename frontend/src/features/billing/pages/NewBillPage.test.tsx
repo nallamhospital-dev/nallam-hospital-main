@@ -69,24 +69,24 @@ describe('NewBillPage', () => {
     });
   });
 
-  it('sends a discount above the limit for approval without taking money', async () => {
+  it('offers no discount and saves an unpaid bill without one (D-050)', async () => {
     const calls = fakeServer({
       'GET /api/v1/auth/me': me,
       'GET /api/v1/print-profile': profile,
       'GET /api/v1/patients?page=0&q=Sam': patients,
       'GET /api/v1/bills/tariff?q=ecg': tariff,
-      'POST /api/v1/bills': { status: 201, body: aBill({ id: 9, status: 'DISCOUNT_PENDING' }) },
+      'POST /api/v1/bills': { status: 201, body: aBill({ id: 9, status: 'UNPAID', paid: 0 }) },
     });
     renderRoutes(routes, '/billing/new');
     await pickPatientAndService();
-    await userEvent.clear(screen.getByLabelText('Discount %'));
-    await userEvent.type(screen.getByLabelText('Discount %'), '20');
-    await userEvent.type(screen.getByLabelText('Discount reason'), 'Staff family');
-    expect(screen.getByText(/the discount goes for approval/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Discount/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/discount/i)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Collect now' }));
     await userEvent.click(screen.getByRole('button', { name: /^Create bill$/ }));
-    expect(await screen.findByText('Bill page')).toBeInTheDocument();
+    expect(await screen.findByText('Print page')).toBeInTheDocument();
     const post = calls.find((c) => c.method === 'POST' && c.path === '/api/v1/bills');
-    expect(post?.body).toMatchObject({ discount: '60.00', discountReason: 'Staff family' });
+    expect(post?.body).not.toHaveProperty('discount');
+    expect(post?.body).not.toHaveProperty('discountReason');
     expect(post?.body).not.toHaveProperty('payment');
   });
 });

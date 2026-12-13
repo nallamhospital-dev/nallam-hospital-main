@@ -2,18 +2,20 @@ package com.nallam.hms.platform.api.numbers;
 
 /**
  * Every visible number of K17: its text before the digits, how many digits, and when it starts
- * again from 1. `{yyyy}` in the prefix becomes the business date's year.
+ * again from 1. `{yyyy}` in the prefix becomes the business date's year. Bills (D-051) run in
+ * lettered series that never restart: A000001 … A999999, then B000001.
  */
 public enum NumberKey {
   PATIENT("NH-UH-", 6, Reset.NEVER),
   OP_TOKEN("", 3, Reset.DAILY),
-  OP_BILL("OB-{yyyy}-", 5, Reset.YEARLY),
-  HOSPITAL_BILL("HB-{yyyy}-", 5, Reset.YEARLY),
-  PHARMACY_BILL("PB-{yyyy}-", 5, Reset.YEARLY),
+  /** OP consultation and hospital / OP service bills share one series. */
+  OPD_BILL("NH-OPD-", 6, Reset.SERIES),
+  LAB_BILL("NH-LB-", 6, Reset.SERIES),
+  PHARMACY_BILL("NH-PH-", 6, Reset.SERIES),
+  /** IP interim and final bills share one series. */
+  IP_BILL("NH-IP-", 6, Reset.SERIES),
   RECEIPT("RCT-{yyyy}-", 6, Reset.YEARLY),
   IP_ADMISSION("IPA-{yyyy}-", 4, Reset.YEARLY),
-  INTERIM_BILL("INT-{yyyy}-", 4, Reset.YEARLY),
-  IP_FINAL_BILL("IPB-{yyyy}-", 4, Reset.YEARLY),
   WARD_INDENT("IND-{yyyy}-", 4, Reset.YEARLY),
   GRN("GRN-{yyyy}-", 4, Reset.YEARLY),
   STOCK_REQUEST("REQ-{yyyy}-", 4, Reset.YEARLY),
@@ -36,6 +38,8 @@ public enum NumberKey {
 
   public enum Reset {
     NEVER,
+    /** Never restarts; the series letter moves on when the digits are used up. */
+    SERIES,
     YEARLY,
     DAILY
   }

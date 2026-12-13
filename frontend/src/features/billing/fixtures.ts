@@ -2,7 +2,7 @@ import type { Bill } from './api';
 
 export const aBill = (over: Partial<Bill> = {}): Bill => ({
   id: 7,
-  billNo: 'HB-2026-00087',
+  billNo: 'NH-OPD-A000087',
   kind: 'HOSPITAL',
   patient: {
     id: 1,

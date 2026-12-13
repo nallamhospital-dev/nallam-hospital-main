@@ -30,7 +30,6 @@ import com.nallam.hms.platform.api.numbers.NumberKey;
 import com.nallam.hms.platform.api.numbers.NumberService;
 import com.nallam.hms.platform.api.security.CurrentUser;
 import com.nallam.hms.platform.api.security.UserNames;
-import com.nallam.hms.platform.api.settings.SettingsReader;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -51,8 +50,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The hospital bill (K07 §3, §5): services and tests from the price list, paid now or later at the
- * counter; discounts above the limit and cancellations wait for the owner's yes (Approvals). The
- * bill, its lines, its payment and its audit lines are written in one transaction.
+ * counter; cancellations wait for the owner's yes (Approvals). Only IP bills take a discount
+ * (D-050), so this bill refuses one. The bill, its lines, its payment and its audit lines are
+ * written in one transaction.
  */
 @Service
 public class HospitalBilling {
@@ -61,14 +61,13 @@ public class HospitalBilling {
   public static final Set<String> BILLABLE =
       Set.of("INVESTIGATION", "LAB", "PROCEDURE", "NURSING_SERVICE", "OTHER");
 
-  static final String DISCOUNT_LIMIT = "billing.discountLimitPct";
   static final String REF_TYPE = "BILL";
-  private static final BigDecimal DEFAULT_LIMIT = BigDecimal.TEN;
   private static final int MAX_TEXT = 200;
   private static final Logger log = LoggerFactory.getLogger(HospitalBilling.class);
 
   public record NewLine(long tariffId, BigDecimal qty) {}
 
+  /** {@code discount} stays in the request for older screens; anything but zero is refused. */
   public record NewBill(
       long patientId,
       String requestedBy,
@@ -86,7 +85,6 @@ public class HospitalBilling {
   private final PatientDirectory patients;
   private final NumberService numbers;
   private final BusinessDateService businessDate;
-  private final SettingsReader settings;
   private final AuditTrail audit;
   private final CurrentUser currentUser;
   private final UserNames userNames;
@@ -102,7 +100,6 @@ public class HospitalBilling {
       PatientDirectory patients,
       NumberService numbers,
       BusinessDateService businessDate,
-      SettingsReader settings,
       AuditTrail audit,
       CurrentUser currentUser,
       UserNames userNames,
@@ -116,7 +113,6 @@ public class HospitalBilling {
     this.patients = patients;
     this.numbers = numbers;
     this.businessDate = businessDate;
-    this.settings = settings;
     this.audit = audit;
     this.currentUser = currentUser;
     this.userNames = userNames;
@@ -133,6 +129,9 @@ public class HospitalBilling {
 
   @Transactional
   public BillViews.Bill create(NewBill in) {
+    if (in.discount() != null && in.discount().signum() != 0) {
+      throw new BusinessRuleException(BillError.NO_DISCOUNT);
+    }
     PatientRef patient =
         patients
             .byId(in.patientId())
@@ -144,21 +143,10 @@ public class HospitalBilling {
     }
     List<BillStore.Line> lines = lines(in.lines());
     BillRules.Totals t =
-        BillRules.totals(lines.stream().map(BillStore.Line::amount).toList(), in.discount());
-    String reason = tidy(in.discountReason());
-    if (t.discount().signum() > 0 && reason == null) {
-      throw new BusinessRuleException(BillError.DISCOUNT_REASON);
-    }
-    BigDecimal pct = BillRules.percent(t.discount(), t.gross());
-    boolean waits = BillRules.needsApproval(pct, limit());
+        BillRules.totals(lines.stream().map(BillStore.Line::amount).toList(), BigDecimal.ZERO);
     boolean paysNow = in.payment() != null && !in.payment().isEmpty();
-    // Someone who may approve the discount completes it at once (ApprovalService), so may collect.
-    boolean decidesOwn = currentUser.has(ApprovalType.HOSPITAL_DISCOUNT.decidedWith());
-    if (waits && paysNow && !decidesOwn) {
-      throw new BusinessRuleException(BillError.DISCOUNT_WAITING);
-    }
     LocalDate day = businessDate.today();
-    String billNo = numbers.next(NumberKey.HOSPITAL_BILL, day);
+    String billNo = numbers.next(NumberKey.OPD_BILL, day);
     long id =
         store.insert(
             new BillStore.NewHeader(
@@ -174,11 +162,11 @@ public class HospitalBilling {
                 "OUTSIDE".equals(requestedBy) ? outside : null,
                 t.gross(),
                 t.discount(),
-                t.discount().signum() > 0 ? reason : null,
+                null,
                 t.net(),
                 t.roundOff(),
                 t.payable(),
-                waits ? BillStatus.DISCOUNT_PENDING : BillStatus.UNPAID,
+                BillStatus.UNPAID,
                 LocalDateTime.now(clock),
                 currentUser.id(),
                 day),
@@ -191,30 +179,11 @@ public class HospitalBilling {
             "billNo", billNo,
             "lines", lines.size(),
             "gross", t.gross().toPlainString(),
-            "discount", t.discount().toPlainString(),
             "payable", t.payable().toPlainString()));
-    if (waits) {
-      ApprovalService.Requested r =
-          approvals.request(
-              new ApprovalService.NewRequest(
-                  ApprovalType.HOSPITAL_DISCOUNT,
-                  REF_TYPE,
-                  id,
-                  billNo,
-                  patient.id(),
-                  t.discount(),
-                  pct,
-                  reason,
-                  Map.of(
-                      "Bill total", t.gross().toPlainString(),
-                      "Discount %", pct.toPlainString(),
-                      "Net", t.net().toPlainString())));
-      store.setApproval(id, r.requestId());
-    }
     if (paysNow) {
       collectInto(store.lock(id).orElseThrow(), in.payment());
     }
-    log.info("Bill created billId={} lines={} waits={}", id, lines.size(), waits);
+    log.info("Bill created billId={} lines={}", id, lines.size());
     return view(id);
   }
 
@@ -291,7 +260,10 @@ public class HospitalBilling {
     return view(billId);
   }
 
-  /** The owner's answer; runs inside the decision's transaction, so both commit together. */
+  /**
+   * The owner's answer; runs inside the decision's transaction, so both commit together. Discount
+   * answers still arrive for bills saved before D-050 that were waiting on one.
+   */
   @EventListener
   public void onDecision(ApprovalDecided d) {
     if (REF_TYPE.equals(d.refType()) && d.type() == ApprovalType.CREDIT) {
@@ -611,10 +583,6 @@ public class HospitalBilling {
               BillRules.amount(l.qty(), t.rate())));
     }
     return out;
-  }
-
-  private BigDecimal limit() {
-    return settings.amount(DISCOUNT_LIMIT).orElse(DEFAULT_LIMIT);
   }
 
   private static BigDecimal balance(Header h) {

@@ -97,8 +97,6 @@ export interface NewBill {
   requestedBy: 'PATIENT' | 'OUTSIDE';
   outsideDoctor: string;
   lines: { tariffId: number; qty: number }[];
-  discount: string;
-  discountReason: string;
   payment: PaymentPart[] | null;
 }
 
@@ -137,7 +135,6 @@ export const createBill = (b: NewBill) => {
     requestedBy: b.requestedBy,
     lines: b.lines,
     ...(b.requestedBy === 'OUTSIDE' ? { outsideDoctor: b.outsideDoctor } : {}),
-    ...(Number(b.discount) > 0 ? { discount: b.discount, discountReason: b.discountReason } : {}),
     ...(b.payment ? { payment: b.payment } : {}),
   };
   return apiFetch<Bill>('/api/v1/bills', { method: 'POST', body });

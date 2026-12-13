@@ -18,13 +18,38 @@ describe('BillPrintPage', () => {
       '/billing/print/7?auto=1',
     );
     expect(await screen.findByText('BILL CUM RECEIPT')).toBeInTheDocument();
+    expect(screen.getByText('NH-OPD-A000087')).toBeInTheDocument();
     expect(screen.getByText('Investigations')).toBeInTheDocument();
     expect(screen.getByText('Procedures')).toBeInTheDocument();
     expect(screen.getByText(/Rupees Five Hundred Only/)).toBeInTheDocument();
     expect(screen.getByText('Healthcare services are exempt from GST.')).toBeInTheDocument();
     expect(screen.getByText(/Cash Rs 500.00/)).toBeInTheDocument();
+    expect(screen.queryByText('Discount')).not.toBeInTheDocument();
+    expect(screen.queryByText('Discount :')).not.toBeInTheDocument();
     await vi.waitFor(() => {
       expect(print).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('prints a bill saved before D-050 and D-051 with its old number and its discount', async () => {
+    fakeServer({
+      'GET /api/v1/auth/me': { status: 200, body: aUser({ permissions: ['hbill.view'] }) },
+      'GET /api/v1/bills/7': {
+        status: 200,
+        body: aBill({
+          billNo: 'HB-2026-00087',
+          discount: 50,
+          discountReason: 'Senior citizen',
+          net: 450,
+          payable: 450,
+        }),
+      },
+      'GET /api/v1/print-profile': profile,
+    });
+    renderRoutes([{ path: '/billing/print/:id', element: <BillPrintPage /> }], '/billing/print/7');
+    expect(await screen.findByText(/\(Senior citizen\)/)).toBeInTheDocument();
+    expect(screen.getByText('HB-2026-00087')).toBeInTheDocument();
+    expect(screen.getByText('Discount')).toBeInTheDocument();
+    expect(screen.getByText('Discount :')).toBeInTheDocument();
   });
 });
