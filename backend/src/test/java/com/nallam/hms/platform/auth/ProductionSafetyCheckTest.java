@@ -69,10 +69,9 @@ class ProductionSafetyCheckTest {
   void productionRefusesTheStagingProfileAlongsideIt() {
     assertThatThrownBy(
             () ->
-                new ProductionSafetyCheck(profiles("prod", "lower-env"), strong(), PRODUCTION)
-                    .verify())
+                new ProductionSafetyCheck(profiles("prod", "stage"), strong(), PRODUCTION).verify())
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("lower-env");
+        .hasMessageContaining("dev or stage");
   }
 
   @Test
@@ -80,9 +79,7 @@ class ProductionSafetyCheckTest {
     assertThatCode(
             () ->
                 new ProductionSafetyCheck(
-                        profiles("staging", "lower-env"),
-                        policy(4, false, false, false, false),
-                        STAGING)
+                        profiles("stage"), policy(4, false, false, false, false), STAGING)
                     .verify())
         .doesNotThrowAnyException();
   }

@@ -15,13 +15,17 @@ The server for the Nallam Hospital Management System: a REST API under `/api/v1`
 
 ## Run locally
 
-Requirements: JDK 21, a MySQL 8 database, and Docker for the tests.
+Requirements: JDK 21, MySQL 8 on this computer, and Docker for the tests.
+
+1. Copy `env/dev.env.example` to `.env` in the repository root and fill in `DB_USERNAME`, `DB_PASSWORD` and `MFA_ENCRYPTION_KEY`.
+2. Once: create the local database and user — `deploy/mysql/local-dev-setup.ps1` (asks for the MySQL root password, never stores it).
+3. Start, with the variables from `.env` loaded:
 
 ```bash
-cp .env.example .env          # fill in the values
-export $(grep -v '^#' .env | xargs)
-./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+./mvnw spring-boot:run
 ```
+
+`SPRING_PROFILES_ACTIVE=dev` in `.env` makes it load `application-dev.properties` (local MySQL on `localhost:3306/nallam_hms`). Swagger: `http://localhost:8080/swagger-ui/index.html`.
 
 The API listens on `http://localhost:8080`. Health check: `GET /actuator/health`.
 
@@ -35,22 +39,25 @@ Runs formatting checks, unit tests, integration tests against a throw-away MySQL
 
 ## Environments
 
-There are two environments, chosen with `SPRING_PROFILES_ACTIVE`:
+One variable, `SPRING_PROFILES_ACTIVE`, picks the environment and its file in `src/main/resources`:
 
-| Profile | Environment | Sign-in rules |
-|---|---|---|
-| `dev`, `staging` | Staging | Easy sign-in for testing: passwords of 4+ characters, no two-step code, no network lock |
-| `prod` | Production | Full rules: 12+ character passwords, common-password check, two-step sign-in, network lock |
+| Value | File | Where | Sign-in rules |
+|---|---|---|---|
+| `dev` | `application-dev.properties` | Your laptop, local MySQL | Easy (staging): 4+ character passwords, no two-step, no network lock |
+| `stage` | `application-stage.properties` | AWS staging server | Easy (staging) |
+| `prod` | `application-prod.properties` | The hospital | Full: 12+ characters, common-password check, two-step, network lock |
+
+On a server, set only `SPRING_PROFILES_ACTIVE=stage` (or `prod`) plus that server's values from `env/stage.env.example` (or `env/prod.env.example`). The old value `staging` still means `stage`. The app refuses to start with no profile or two of them.
 
 Production refuses to start if any staging rule reaches it.
 
 ## Configuration
 
-All configuration comes from environment variables; nothing secret is stored in the code. See `.env.example` for the full list.
+All configuration comes from environment variables; nothing secret is stored in the code. See `env/dev.env.example`, `env/stage.env.example` and `env/prod.env.example`.
 
 | Variable | Purpose |
 |---|---|
-| `SPRING_PROFILES_ACTIVE` | `dev`, `staging` or `prod` |
+| `SPRING_PROFILES_ACTIVE` | `dev`, `stage` or `prod` |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Application database connection |
 | `DB_MIGRATE_USERNAME`, `DB_MIGRATE_PASSWORD` | Database user for schema changes (falls back to the application user) |
 | `APP_BASE_URL`, `APP_TIMEZONE` | Public address of the app and the hospital's time zone |

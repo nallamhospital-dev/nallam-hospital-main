@@ -23,12 +23,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Sign-in in the staging environment (D-026, D-039): simple passwords, no two-step code, no network
- * lock, and the app says it is staging. The values come from the real application-lower-env.yml
- * (the profile dev and staging both include); the cookie settings stay the test profile's.
+ * lock, and the app says it is staging. The values come from the real application-stage.properties.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles({"test", "lower-env"})
+@ActiveProfiles({"test", "stage"})
 @Import(TestcontainersConfiguration.class)
 class StagingSignInIT {
 

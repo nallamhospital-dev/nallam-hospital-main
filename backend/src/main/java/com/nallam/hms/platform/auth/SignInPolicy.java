@@ -10,9 +10,9 @@ import org.springframework.validation.annotation.Validated;
 /**
  * Sign-in and session limits (01-platform §16, D-022, D-024, D-026, D-039). Defaults are the
  * production values. Staging relaxes the password rules and turns two-step sign-in and the network
- * lock off (application-lower-env.yml); {@link ProductionSafetyCheck} refuses to start production
- * with any of those relaxations. Whether two-step is asked in production is the Super Admin's
- * switch ({@link TwoStepSwitch}).
+ * lock off (application-dev.properties, application-stage.properties); {@link
+ * ProductionSafetyCheck} refuses to start production with any of those relaxations. Whether
+ * two-step is asked in production is the Super Admin's switch ({@link TwoStepSwitch}).
  */
 @Validated
 @ConfigurationProperties("hms.sign-in")

@@ -15,8 +15,6 @@ import org.springframework.stereotype.Component;
 @Component
 class ProductionSafetyCheck implements InitializingBean {
 
-  private static final String LOWER_ENV = "lower-env";
-
   private final Environment environment;
   private final SignInPolicy policy;
   private final Deployment deployment;
@@ -36,11 +34,9 @@ class ProductionSafetyCheck implements InitializingBean {
     if (!environment.acceptsProfiles(Profiles.of("prod"))) {
       return;
     }
-    if (environment.acceptsProfiles(Profiles.of(LOWER_ENV))) {
+    if (environment.acceptsProfiles(Profiles.of("dev", "stage"))) {
       throw new IllegalStateException(
-          "Production refuses the staging profile '"
-              + LOWER_ENV
-              + "' alongside 'prod'. See D-039.");
+          "Production refuses the dev or stage profile alongside 'prod'. See D-039 and D-049.");
     }
     if (deployment.isStaging()) {
       throw new IllegalStateException(
