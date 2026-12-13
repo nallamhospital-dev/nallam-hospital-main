@@ -1,10 +1,14 @@
 package com.nallam.hms.platform.auth;
 
+import com.nallam.hms.platform.api.error.BusinessRuleException;
+import com.nallam.hms.platform.api.error.CommonError;
+import com.nallam.hms.platform.api.error.ConflictException;
 import com.nallam.hms.platform.api.error.PermissionDeniedException;
 import com.nallam.hms.platform.audit.AuditAction;
 import com.nallam.hms.platform.audit.AuditService;
 import com.nallam.hms.platform.config.DbTime;
 import com.nallam.hms.platform.config.HmsProperties;
+import com.nallam.hms.platform.settings.SettingsError;
 import com.nallam.hms.platform.user.PasswordService;
 import com.nallam.hms.platform.user.UserAccount;
 import com.nallam.hms.platform.user.UserAccountRepository;
@@ -20,7 +24,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The Super Admin's two-step switch (D-026). */
+/** The Super Admin's two-step switch (D-026) and sign-ins allowed per user (D-046). */
 @Service
 public class SecuritySettingsService {
 
@@ -29,6 +33,7 @@ public class SecuritySettingsService {
   public record TwoStepState(boolean available, boolean on) {}
 
   private final TwoStepSwitch twoStep;
+  private final SessionLimit sessionLimit;
   private final UserAccountRepository users;
   private final PasswordService passwords;
   private final SignInService signIn;
@@ -40,6 +45,7 @@ public class SecuritySettingsService {
 
   SecuritySettingsService(
       TwoStepSwitch twoStep,
+      SessionLimit sessionLimit,
       UserAccountRepository users,
       PasswordService passwords,
       SignInService signIn,
@@ -49,6 +55,7 @@ public class SecuritySettingsService {
       Clock clock,
       HmsProperties properties) {
     this.twoStep = twoStep;
+    this.sessionLimit = sessionLimit;
     this.users = users;
     this.passwords = passwords;
     this.signIn = signIn;
@@ -113,6 +120,64 @@ public class SecuritySettingsService {
       events.publishEvent(new OwnerAlert.TwoStepSwitched(me.userId(), on));
     }
     return new TwoStepState(true, on);
+  }
+
+  @Transactional(readOnly = true)
+  public SessionLimit.Stored sessionLimit(AuthenticatedUser me) {
+    requireSuperAdmin(me);
+    return sessionLimit.stored();
+  }
+
+  /**
+   * Sets how many browsers one user may stay signed in on. Sessions already open are not touched:
+   * the new number applies at each user's next sign-in.
+   */
+  @Transactional
+  public SessionLimit.Stored setSessionLimit(
+      AuthenticatedUser me, int maxSessionsPerUser, int version, InetAddress client) {
+    requireSuperAdmin(me);
+    if (maxSessionsPerUser < SessionLimit.MIN || maxSessionsPerUser > SessionLimit.MAX) {
+      throw new BusinessRuleException(SettingsError.INVALID_VALUE, SessionLimit.KEY);
+    }
+    SessionLimit.Stored before = sessionLimit.storedFresh();
+    if (before.version() != version) {
+      throw new ConflictException(CommonError.STALE_VERSION);
+    }
+    if (before.maxSessionsPerUser() == maxSessionsPerUser) {
+      return before;
+    }
+    int updated =
+        jdbc.sql(
+                """
+                UPDATE settings SET value = CAST(:value AS JSON), version = version + 1,
+                  updated_at = :at, updated_by = :by
+                WHERE setting_key = :key AND version = :version
+                """)
+            .param("value", Integer.toString(maxSessionsPerUser))
+            .param("at", DbTime.toDb(DbTime.millis(clock.instant()), zone))
+            .param("by", me.userId())
+            .param("key", SessionLimit.KEY)
+            .param("version", version)
+            .update();
+    if (updated != 1) {
+      throw new ConflictException(CommonError.STALE_VERSION);
+    }
+    sessionLimit.saved();
+    audit.record(
+        new AuditService.Entry(
+            AuditAction.SETTING_CHANGED,
+            "SETTING",
+            SessionLimit.KEY,
+            me.userId(),
+            Map.of("before", before.maxSessionsPerUser(), "after", maxSessionsPerUser),
+            client.getHostAddress(),
+            me.workstationId()));
+    log.info(
+        "Sign-ins allowed per user changed from {} to {} by userId={}",
+        before.maxSessionsPerUser(),
+        maxSessionsPerUser,
+        me.userId());
+    return new SessionLimit.Stored(maxSessionsPerUser, version + 1);
   }
 
   private static void requireSuperAdmin(AuthenticatedUser me) {

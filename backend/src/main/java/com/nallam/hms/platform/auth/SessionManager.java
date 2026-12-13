@@ -3,6 +3,8 @@ package com.nallam.hms.platform.auth;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -20,8 +22,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * The server session around sign-in (docs/ai/07, D-022): a new session id after the password and
- * again after the code (no session fixation), one session per user, a fresh CSRF token after each
- * change of who is signed in.
+ * again after the code (no session fixation), at most the Owner's number of sessions per user
+ * (D-046), a fresh CSRF token after each change of who is signed in.
  */
 @Component
 public class SessionManager {
@@ -32,6 +34,7 @@ public class SessionManager {
   private final FindByIndexNameSessionRepository<? extends Session> sessions;
   private final CsrfTokenRepository csrf;
   private final SignInPolicy policy;
+  private final SessionLimit limit;
   private final SessionEndings endings;
   private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
@@ -39,10 +42,12 @@ public class SessionManager {
       FindByIndexNameSessionRepository<? extends Session> sessions,
       CsrfTokenRepository csrf,
       SignInPolicy policy,
+      SessionLimit limit,
       SessionEndings endings) {
     this.sessions = sessions;
     this.csrf = csrf;
     this.policy = policy;
+    this.limit = limit;
     this.endings = endings;
   }
 
@@ -61,14 +66,18 @@ public class SessionManager {
         : Optional.empty();
   }
 
-  /** Step 9: signed in. Ends the user's other sessions when one session per user is on (P-6). */
+  /**
+   * Step 9: signed in. When the user is already at the limit (P-6, D-046), the oldest sessions end
+   * so this one fits.
+   */
   public void signIn(
       HttpServletRequest request,
       HttpServletResponse response,
       AuthenticatedUser user,
       List<String> authorities) {
-    if (policy.singleSession()) {
-      endOtherSessions(user, currentSessionId(request), SignInError.SIGNED_IN_ELSEWHERE);
+    int perUser = limit.perUser();
+    if (perUser != SessionLimit.NO_LIMIT) {
+      endOldestSessions(user, currentSessionId(request), perUser);
     }
     HttpSession session = freshSession(request);
     session.removeAttribute(PendingTwoStep.SESSION_KEY);
@@ -135,6 +144,36 @@ public class SessionManager {
       log.info("Ended other sessions userId={} count={}", user.userId(), ended);
     }
     return ended;
+  }
+
+  private void endOldestSessions(AuthenticatedUser user, String keepSessionId, int perUser) {
+    List<String> toEnd =
+        oldestToEnd(
+            sessions.findByPrincipalName(user.sessionPrincipalName()).values(),
+            keepSessionId,
+            perUser);
+    for (String id : toEnd) {
+      endings.record(id, SignInError.SIGNED_IN_ELSEWHERE);
+      sessions.deleteById(id);
+    }
+    if (!toEnd.isEmpty()) {
+      log.info("Ended oldest sessions userId={} count={}", user.userId(), toEnd.size());
+    }
+  }
+
+  /**
+   * The sessions to end so that a new one fits under {@code perUser}: the oldest first. The
+   * signing-in browser's own session is replaced, not counted; expired ones no longer count.
+   */
+  static List<String> oldestToEnd(
+      Collection<? extends Session> open, String keepSessionId, int perUser) {
+    List<? extends Session> others =
+        open.stream()
+            .filter(s -> !s.getId().equals(keepSessionId) && !s.isExpired())
+            .sorted(Comparator.comparing(Session::getCreationTime).thenComparing(Session::getId))
+            .toList();
+    int over = others.size() - (perUser - 1);
+    return over <= 0 ? List.of() : others.subList(0, over).stream().map(Session::getId).toList();
   }
 
   /** Ends every session of a user (account disabled, role or password changed by an admin). */

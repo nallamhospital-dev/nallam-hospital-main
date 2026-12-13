@@ -13,6 +13,7 @@ import { Modal } from '@/shared/ui/Modal';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Spinner } from '@/shared/ui/Spinner';
 import { Switch } from '@/shared/ui/Switch';
+import { SessionLimitCard } from '../components/SessionLimitCard';
 import { SettingsTabs } from '../components/SettingsTabs';
 import { SignInRulesCard } from '../components/SignInRulesCard';
 
@@ -24,7 +25,10 @@ function messageOf(error: unknown): string {
     : 'The server could not be reached. Check the network and try again.';
 }
 
-/** Settings → Security, Super Admin only: the two-step sign-in switch (D-026). */
+/**
+ * Settings → Security, Super Admin only: the two-step sign-in switch (D-026) and sign-ins allowed
+ * per user (D-046).
+ */
 export function SecuritySettingsPage() {
   const state = useQuery({
     queryKey: SWITCH_KEY,
@@ -71,6 +75,7 @@ export function SecuritySettingsPage() {
           </>
         )}
       </Card>
+      <SessionLimitCard />
       <SignInRulesCard />
       {asking === null ? null : (
         <ConfirmSwitch
