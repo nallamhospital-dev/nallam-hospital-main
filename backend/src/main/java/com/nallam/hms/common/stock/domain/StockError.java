@@ -11,6 +11,9 @@ public enum StockError implements ErrorCode {
       HttpStatus.UNPROCESSABLE_CONTENT, "Only %s in stock of this batch here; cannot take out %s."),
   BATCH_OF_OTHER_ITEM(HttpStatus.UNPROCESSABLE_CONTENT, "This batch belongs to another item."),
   UNKNOWN_BATCH(HttpStatus.UNPROCESSABLE_CONTENT, "No such batch."),
+  QUARANTINED(
+      HttpStatus.UNPROCESSABLE_CONTENT,
+      "This batch is quarantined; release it before it moves on."),
   BAD_BATCH(HttpStatus.UNPROCESSABLE_CONTENT, "Enter a batch number of 1 to 40 characters.");
 
   private final HttpStatus status;

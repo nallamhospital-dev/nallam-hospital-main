@@ -311,4 +311,153 @@ class StoreIT {
         .post("/api/v1/store/grns", grn(1, "X", List.of(line(1, "B", "2030-01-01", 1, 1, "1"))))
         .andExpect(status().isForbidden());
   }
+
+  private long placeId(String code) {
+    return jdbc.sql("SELECT id FROM stock_locations WHERE code = :c")
+        .param("c", code)
+        .query(Long.class)
+        .single();
+  }
+
+  @Test
+  void aWardAsksTheStoreGivesLessTheWardFindsItShortAndUsesWhatArrived() throws Exception {
+    Person store = person("STORE_INCHARGE");
+    Person owner = person("SUPER_ADMIN");
+    Person nurse = person("NURSE");
+    Person reception = person("RECEPTION");
+    long med = item(store.user(), "MEDICINE", "0");
+    long sup = supplier(store.user(), "ACTIVE");
+    store
+        .browser()
+        .post(
+            "/api/v1/store/grns",
+            grn(
+                sup,
+                "INV-" + unique(),
+                List.of(
+                    line(med, "w1", LocalDate.now().plusYears(1).toString(), 100, 100, "4.00"))))
+        .andExpect(status().isCreated());
+    owner
+        .browser()
+        .post(
+            "/api/v1/masters/stock-locations/" + placeId("WARDS") + "/staff",
+            Map.of("userId", nurse.user().getId()))
+        .andExpect(status().isOk());
+
+    List<String> mine = read(nurse.browser().get("/api/v1/store/my-places"), "$[*].code");
+    assertThat(mine).contains("WARDS");
+    reception
+        .browser()
+        .post(
+            "/api/v1/store/requests",
+            Map.of("place", "WARDS", "lines", List.of(Map.of("itemId", med, "qty", 5))))
+        .andExpect(status().isForbidden());
+    nurse
+        .browser()
+        .post(
+            "/api/v1/store/requests",
+            Map.of(
+                "place",
+                "WARDS",
+                "lines",
+                List.of(Map.of("itemId", med, "qty", 5), Map.of("itemId", med, "qty", 1))))
+        .andExpect(status().isUnprocessableContent());
+    ResultActions asked =
+        nurse
+            .browser()
+            .post(
+                "/api/v1/store/requests",
+                Map.of("place", "WARDS", "lines", List.of(Map.of("itemId", med, "qty", 20))))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.status").value("REQUESTED"));
+    int id = read(asked, "$.id");
+
+    store
+        .browser()
+        .post(
+            "/api/v1/store/requests/" + id + "/issue",
+            Map.of("lines", List.of(Map.of("itemId", med, "qty", 15))))
+        .andExpect(status().isUnprocessableContent());
+    ResultActions issued =
+        store
+            .browser()
+            .post(
+                "/api/v1/store/requests/" + id + "/issue",
+                Map.of(
+                    "lines",
+                    List.of(Map.of("itemId", med, "qty", 15)),
+                    "note",
+                    "Only 15 spare today"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("ISSUED"));
+    int batch = read(issued, "$.issued[0].batchId");
+    assertThat(qtyAt("CENTRAL_STORE", med)).isEqualByComparingTo("85");
+    assertThat(qtyAt("IN_TRANSIT", med)).isEqualByComparingTo("15");
+    assertThat(qtyAt("WARDS", med)).isEqualByComparingTo("0");
+
+    nurse
+        .browser()
+        .post(
+            "/api/v1/store/requests/" + id + "/receive",
+            Map.of("lines", List.of(Map.of("batchId", batch, "qty", 12))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("SHORT"));
+    assertThat(qtyAt("WARDS", med)).isEqualByComparingTo("12");
+    store
+        .browser()
+        .post(
+            "/api/v1/store/requests/" + id + "/resolve",
+            Map.of("found", true, "note", "Box left on the trolley"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("RESOLVED"));
+    assertThat(qtyAt("IN_TRANSIT", med)).isEqualByComparingTo("0");
+    assertThat(qtyAt("CENTRAL_STORE", med)).isEqualByComparingTo("88");
+
+    nurse
+        .browser()
+        .post(
+            "/api/v1/store/places/WARDS/use", Map.of("batchId", batch, "qty", 2, "kind", "DAMAGED"))
+        .andExpect(status().isUnprocessableContent());
+    nurse
+        .browser()
+        .post(
+            "/api/v1/store/places/WARDS/use",
+            Map.of("batchId", batch, "qty", 2, "kind", "PATIENT", "note", "Bed 4"))
+        .andExpect(status().isOk());
+    nurse
+        .browser()
+        .post(
+            "/api/v1/store/places/WARDS/return",
+            Map.of("batchId", batch, "qty", 5, "note", "Not needed"))
+        .andExpect(status().isOk());
+    assertThat(qtyAt("WARDS", med)).isEqualByComparingTo("5");
+    assertThat(qtyAt("CENTRAL_STORE", med)).isEqualByComparingTo("93");
+
+    store
+        .browser()
+        .post("/api/v1/store/batches/" + batch + "/quarantine", Map.of("reason", "Supplier recall"))
+        .andExpect(status().isOk());
+    store
+        .browser()
+        .post(
+            "/api/v1/store/transfers", Map.of("lines", List.of(Map.of("batchId", batch, "qty", 1))))
+        .andExpect(status().isUnprocessableContent());
+    store
+        .browser()
+        .post("/api/v1/store/batches/" + batch + "/write-off")
+        .andExpect(status().isUnprocessableContent());
+    store
+        .browser()
+        .post(
+            "/api/v1/store/batches/" + batch + "/supplier-return",
+            Map.of("reason", "Recall", "qty", 93))
+        .andExpect(status().isOk());
+    assertThat(qtyAt("CENTRAL_STORE", med)).isEqualByComparingTo("0");
+    assertThat(
+            jdbc.sql("SELECT SUM(qty_in) - SUM(qty_out) FROM stock_movements WHERE item_id = :i")
+                .param("i", med)
+                .query(BigDecimal.class)
+                .single())
+        .isEqualByComparingTo("5");
+  }
 }

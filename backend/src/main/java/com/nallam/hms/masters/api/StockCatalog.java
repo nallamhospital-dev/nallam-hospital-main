@@ -45,4 +45,7 @@ public interface StockCatalog {
   Optional<PlaceRef> place(String code);
 
   List<PlaceRef> places();
+
+  /** The places this person works at (Settings → Stock Places → staff). */
+  List<PlaceRef> placesOf(long userId);
 }

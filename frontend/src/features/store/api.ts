@@ -76,6 +76,7 @@ export interface BatchRow {
   mrp: number | null;
   rate: number | null;
   qty: number;
+  quarantined: boolean;
 }
 
 export interface ShelfItem {
@@ -252,3 +253,97 @@ export const GRN_LABEL: Record<GrnStatus, string> = {
   PENDING_APPROVAL: 'Waiting for owner',
   REJECTED: 'Rejected',
 };
+
+export interface Place {
+  id: number;
+  code: string;
+  name: string;
+}
+
+export type RequestStatus =
+  'REQUESTED' | 'ISSUED' | 'RECEIVED' | 'SHORT' | 'RESOLVED' | 'REJECTED' | 'CANCELLED';
+
+export interface StockRequest {
+  id: number;
+  requestNo: string;
+  place: string;
+  placeCode: string;
+  status: RequestStatus;
+  note: string | null;
+  answer: string | null;
+  receiverName: string | null;
+  requestedAt: string;
+  requestedBy: string;
+  issuedAt: string | null;
+  issuedBy: string | null;
+  receivedAt: string | null;
+  mine: boolean;
+  lines: { itemId: number; itemName: string; unit: string; askedQty: number }[];
+  issued: {
+    batchId: number;
+    itemName: string;
+    batchNo: string;
+    issuedQty: number;
+    receivedQty: number | null;
+  }[];
+}
+
+export const REQUEST_LABEL: Record<RequestStatus, string> = {
+  REQUESTED: 'Asked',
+  ISSUED: 'On the way',
+  RECEIVED: 'Received',
+  SHORT: 'Received short',
+  RESOLVED: 'Short resolved',
+  REJECTED: 'Refused',
+  CANCELLED: 'Cancelled',
+};
+
+export const REQUEST_TONE: Record<RequestStatus, BadgeTone> = {
+  REQUESTED: 'info',
+  ISSUED: 'warning',
+  RECEIVED: 'success',
+  SHORT: 'danger',
+  RESOLVED: 'neutral',
+  REJECTED: 'muted',
+  CANCELLED: 'muted',
+};
+
+const post = <T>(path: string, body?: unknown) =>
+  apiFetch<T>(
+    `/api/v1/store${path}`,
+    body === undefined ? { method: 'POST' } : { method: 'POST', body },
+  );
+
+export const fetchMyPlaces = () => apiFetch<Place[]>('/api/v1/store/my-places');
+export const fetchMyRequests = () => apiFetch<StockRequest[]>('/api/v1/store/requests');
+export const fetchInbox = () => apiFetch<StockRequest[]>('/api/v1/store/requests/inbox');
+export const askStore = (place: string, lines: { itemId: number; qty: number }[], note: string) =>
+  post<StockRequest>('/requests', { place, lines, note });
+export const cancelRequest = (id: number) => post<StockRequest>(`/requests/${String(id)}/cancel`);
+export const issueRequest = (
+  id: number,
+  lines: { itemId: number; qty: number }[],
+  note: string,
+  receiver: string,
+) => post<StockRequest>(`/requests/${String(id)}/issue`, { lines, note, receiver });
+export const refuseRequest = (id: number, note: string) =>
+  post<StockRequest>(`/requests/${String(id)}/refuse`, { note });
+export const receiveRequest = (id: number, lines: { batchId: number; qty: number }[]) =>
+  post<StockRequest>(`/requests/${String(id)}/receive`, { lines });
+export const resolveShort = (id: number, found: boolean, note: string) =>
+  post<StockRequest>(`/requests/${String(id)}/resolve`, { found, note });
+export const fetchPlaceShelf = (place: string) =>
+  apiFetch<Shelf>(`/api/v1/store/places/${place}/shelf`);
+export const recordPlaceUse = (
+  place: string,
+  body: { batchId: number; qty: number; kind: string; note: string },
+) => post<Shelf>(`/places/${place}/use`, body);
+export const returnPlaceStock = (
+  place: string,
+  body: { batchId: number; qty: number; note: string },
+) => post<Shelf>(`/places/${place}/return`, body);
+export const batchAction = (
+  batchId: number,
+  action: 'quarantine' | 'release' | 'write-off' | 'supplier-return',
+  body?: { reason?: string; qty?: number },
+) => post<Shelf>(`/batches/${String(batchId)}/${action}`, body);

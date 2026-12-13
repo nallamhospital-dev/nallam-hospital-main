@@ -16,7 +16,17 @@ public enum StoreError implements ErrorCode {
   BATCH(HttpStatus.UNPROCESSABLE_CONTENT, "Line %s: %s."),
   REASON(HttpStatus.UNPROCESSABLE_CONTENT, "Choose a reason and describe what happened."),
   SAME_QTY(HttpStatus.UNPROCESSABLE_CONTENT, "The counted quantity is the same as the system's."),
-  PLACE(HttpStatus.FORBIDDEN, "You cannot correct stock at this place.");
+  PLACE(HttpStatus.FORBIDDEN, "You cannot correct stock at this place."),
+  NOT_YOUR_PLACE(HttpStatus.FORBIDDEN, "You can ask for and use stock only for your own place."),
+  REQUEST_LINE(HttpStatus.UNPROCESSABLE_CONTENT, "Line %s: %s."),
+  REQUEST_STATE(HttpStatus.CONFLICT, "This request is %s."),
+  NOTE_NEEDED(
+      HttpStatus.UNPROCESSABLE_CONTENT, "Say why less is given or why the request is refused."),
+  RECEIVER(HttpStatus.UNPROCESSABLE_CONTENT, "Enter the name of the person who took the stock."),
+  NOT_ENOUGH(HttpStatus.UNPROCESSABLE_CONTENT, "Only %s of %s is in the store (fit to send)."),
+  USE(HttpStatus.UNPROCESSABLE_CONTENT, "%s."),
+  BATCH_ACTION(HttpStatus.UNPROCESSABLE_CONTENT, "%s."),
+  CHANGED(HttpStatus.CONFLICT, "This changed a moment ago. Reload and try again.");
 
   private final HttpStatus status;
   private final String messageTemplate;

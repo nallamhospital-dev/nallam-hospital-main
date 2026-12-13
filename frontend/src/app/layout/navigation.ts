@@ -1,4 +1,8 @@
 import {
+  Barcode,
+  Boxes,
+  CalendarX,
+  ClipboardList,
   ArrowRightLeft,
   ClipboardCheck,
   PackageCheck,
@@ -108,6 +112,14 @@ export const NAVIGATION: readonly NavSection[] = [
         anyOf: ['inventory.view'],
       },
       {
+        id: 'requests',
+        label: 'Stock Requests',
+        icon: ClipboardList,
+        to: '/requests',
+        anyOf: ['stock.request', 'stock.issue'],
+      },
+      { id: 'my-stock', label: 'My Stock', icon: Boxes, to: '/my-stock', anyOf: ['stock.request'] },
+      {
         id: 'grn-new',
         label: 'Receive Stock',
         icon: PackagePlus,
@@ -128,6 +140,20 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: ArrowRightLeft,
         to: '/transfers',
         anyOf: ['store.transfer'],
+      },
+      {
+        id: 'batches',
+        label: 'Expiry & Batches',
+        icon: CalendarX,
+        to: '/batches',
+        anyOf: ['batch.view'],
+      },
+      {
+        id: 'labels',
+        label: 'Barcode Labels',
+        icon: Barcode,
+        to: '/labels',
+        anyOf: ['labels.print'],
       },
       {
         id: 'adjustments',

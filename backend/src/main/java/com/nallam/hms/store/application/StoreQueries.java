@@ -91,7 +91,8 @@ public class StoreQueries {
                               b.expiryDate(),
                               b.mrp(),
                               b.purchaseRate(),
-                              b.qty()))
+                              b.qty(),
+                              b.quarantined()))
                   .toList()));
     }
     return new StoreViews.Shelf(place.name(), items);

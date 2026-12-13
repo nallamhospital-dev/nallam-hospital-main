@@ -22,7 +22,11 @@ import { ReceiptPage } from '@/features/payments/pages/ReceiptPage';
 import { MyShiftPage } from '@/features/shifts/pages/MyShiftPage';
 import { ShiftRegisterPage } from '@/features/shifts/pages/ShiftRegisterPage';
 import { ShiftReportPage } from '@/features/shifts/pages/ShiftReportPage';
+import { BatchesPage } from '@/features/store/pages/BatchesPage';
 import { CorrectionsPage } from '@/features/store/pages/CorrectionsPage';
+import { LabelsPage } from '@/features/store/pages/LabelsPage';
+import { MyStockPage } from '@/features/store/pages/MyStockPage';
+import { RequestsPage } from '@/features/store/pages/RequestsPage';
 import { GrnPage } from '@/features/store/pages/GrnPage';
 import { ReceiveStockPage } from '@/features/store/pages/ReceiveStockPage';
 import { ReceivedStockPage } from '@/features/store/pages/ReceivedStockPage';
@@ -74,6 +78,26 @@ export const router = createBrowserRouter([
         children: [
           { path: '/store/stock', element: <StoreStockPage />, handle: meta('Store Stock') },
         ],
+      },
+      {
+        element: <RequirePermission anyOf={['stock.request', 'stock.issue']} />,
+        children: [
+          { path: '/requests', element: <RequestsPage />, handle: meta('Stock Requests') },
+        ],
+      },
+      {
+        element: <RequirePermission code="stock.request" />,
+        children: [{ path: '/my-stock', element: <MyStockPage />, handle: meta('My Stock') }],
+      },
+      {
+        element: <RequirePermission code="batch.view" />,
+        children: [
+          { path: '/batches', element: <BatchesPage />, handle: meta('Expiry & Batches') },
+        ],
+      },
+      {
+        element: <RequirePermission code="labels.print" />,
+        children: [{ path: '/labels', element: <LabelsPage />, handle: meta('Barcode Labels') }],
       },
       {
         element: <RequirePermission code="grn.create" />,

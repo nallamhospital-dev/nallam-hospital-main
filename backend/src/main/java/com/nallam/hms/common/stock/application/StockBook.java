@@ -1,5 +1,6 @@
 package com.nallam.hms.common.stock.application;
 
+import com.nallam.hms.common.stock.api.MovementType;
 import com.nallam.hms.common.stock.api.StockLedger;
 import com.nallam.hms.common.stock.domain.StockError;
 import com.nallam.hms.common.stock.domain.StockRules;
@@ -23,6 +24,14 @@ import org.springframework.transaction.annotation.Transactional;
 class StockBook implements StockLedger {
 
   private static final Logger log = LoggerFactory.getLogger(StockBook.class);
+
+  /** Movements that hand a batch on to someone; write-offs and returns of it stay allowed. */
+  private static final java.util.Set<MovementType> BLOCKED_WHEN_QUARANTINED =
+      java.util.EnumSet.of(
+          MovementType.TRANSFER_OUT,
+          MovementType.SALE,
+          MovementType.IP_ISSUE,
+          MovementType.PLACE_USE);
 
   private final StockStore store;
   private final BusinessDateService businessDate;
@@ -51,6 +60,9 @@ class StockBook implements StockLedger {
     if (item != m.itemId()) {
       throw new BusinessRuleException(StockError.BATCH_OF_OTHER_ITEM);
     }
+    if (BLOCKED_WHEN_QUARANTINED.contains(m.type()) && store.quarantined(m.batchId())) {
+      throw new BusinessRuleException(StockError.QUARANTINED);
+    }
     BigDecimal balance = store.lockBalance(m.batchId(), m.locationId(), m.itemId());
     BigDecimal after = StockRules.apply(balance, change);
     long id =
@@ -63,6 +75,12 @@ class StockBook implements StockLedger {
   @Transactional(readOnly = true)
   public List<Balance> balancesAt(long locationId) {
     return store.balancesAt(locationId);
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void setQuarantine(long batchId, boolean quarantined) {
+    store.setQuarantine(batchId, quarantined);
   }
 
   @Override

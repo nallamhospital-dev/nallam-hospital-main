@@ -46,7 +46,8 @@ public interface StockLedger {
       LocalDate expiryDate,
       BigDecimal mrp,
       BigDecimal purchaseRate,
-      BigDecimal qty) {}
+      BigDecimal qty,
+      boolean quarantined) {}
 
   record HistoryFilter(
       LocalDate from, LocalDate to, Long locationId, Long itemId, MovementType type) {}
@@ -71,6 +72,9 @@ public interface StockLedger {
 
   /** Every batch with stock above zero at the place. */
   List<Balance> balancesAt(long locationId);
+
+  /** A quarantined batch is never sent, sold or issued (K09 §7); stock stays where it is. */
+  void setQuarantine(long batchId, boolean quarantined);
 
   /** Batch numbers by id, for documents that list batches that may be empty now. */
   java.util.Map<Long, String> batchNumbers(java.util.Collection<Long> batchIds);

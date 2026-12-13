@@ -60,7 +60,8 @@ public final class StoreViews {
       LocalDate expiryDate,
       BigDecimal mrp,
       BigDecimal rate,
-      BigDecimal qty) {}
+      BigDecimal qty,
+      boolean quarantined) {}
 
   /** One item on a shelf with its flags (K09 §8). */
   public record ShelfItem(
@@ -129,6 +130,35 @@ public final class StoreViews {
       String by) {}
 
   public record HistoryPage(List<HistoryRow> rows, long total, int page, int size) {}
+
+  public record RequestLine(long itemId, String itemName, String unit, BigDecimal askedQty) {}
+
+  public record IssueLine(
+      long batchId,
+      String itemName,
+      String batchNo,
+      BigDecimal issuedQty,
+      BigDecimal receivedQty) {}
+
+  public record RequestView(
+      long id,
+      String requestNo,
+      String place,
+      String placeCode,
+      String status,
+      String note,
+      String answer,
+      String receiverName,
+      LocalDateTime requestedAt,
+      String requestedBy,
+      LocalDateTime issuedAt,
+      String issuedBy,
+      LocalDateTime receivedAt,
+      boolean mine,
+      List<RequestLine> lines,
+      List<IssueLine> issued) {}
+
+  public record Place(long id, String code, String name) {}
 
   public record Option(long id, String code, String name, String type, String unit) {}
 }

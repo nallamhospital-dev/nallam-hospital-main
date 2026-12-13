@@ -4,6 +4,9 @@ import com.nallam.hms.platform.api.error.ErrorCode;
 import org.springframework.http.HttpStatus;
 
 public enum MasterError implements ErrorCode {
+  PLACE_STAFF(
+      HttpStatus.UNPROCESSABLE_CONTENT,
+      "Only people who may ask for stock can be staff of a place."),
   NOT_FOUND(HttpStatus.NOT_FOUND, "This record no longer exists. Reload the list."),
   CHANGED(
       HttpStatus.CONFLICT,

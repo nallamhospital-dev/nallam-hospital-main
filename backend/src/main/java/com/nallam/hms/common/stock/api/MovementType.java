@@ -11,5 +11,7 @@ public enum MovementType {
   IP_RETURN,
   LAB_USE,
   ADJUSTMENT,
-  EXPIRY
+  EXPIRY,
+  PLACE_USE,
+  SUPPLIER_RETURN
 }

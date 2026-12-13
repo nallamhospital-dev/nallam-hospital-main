@@ -159,7 +159,8 @@ public class StockStore {
   public List<StockLedger.Balance> balancesAt(long locationId) {
     return jdbc.sql(
             """
-            SELECT s.item_id, b.id, b.batch_no, b.expiry_date, b.mrp, b.purchase_rate, s.qty
+            SELECT s.item_id, b.id, b.batch_no, b.expiry_date, b.mrp, b.purchase_rate, s.qty,
+              b.quarantined
             FROM stock_balances s JOIN batches b ON b.id = s.batch_id
             WHERE s.location_id = :l AND s.qty > 0
             ORDER BY s.item_id, b.expiry_date, b.id
@@ -174,8 +175,24 @@ public class StockStore {
                     rs.getObject(4, LocalDate.class),
                     rs.getBigDecimal(5),
                     rs.getBigDecimal(6),
-                    rs.getBigDecimal(7)))
+                    rs.getBigDecimal(7),
+                    rs.getBoolean(8)))
         .list();
+  }
+
+  public void setQuarantine(long batchId, boolean quarantined) {
+    jdbc.sql("UPDATE batches SET quarantined = :q WHERE id = :b")
+        .param("q", quarantined)
+        .param("b", batchId)
+        .update();
+  }
+
+  public boolean quarantined(long batchId) {
+    return jdbc.sql("SELECT quarantined FROM batches WHERE id = :b")
+        .param("b", batchId)
+        .query(Boolean.class)
+        .optional()
+        .orElse(false);
   }
 
   public java.util.Map<Long, String> batchNumbers(java.util.Collection<Long> ids) {
@@ -270,7 +287,7 @@ public class StockStore {
             """
             SELECT b.id, b.batch_no, b.expiry_date, s.qty FROM stock_balances s
             JOIN batches b ON b.id = s.batch_id
-            WHERE s.item_id = :i AND s.location_id = :l AND s.qty > 0
+            WHERE s.item_id = :i AND s.location_id = :l AND s.qty > 0 AND b.quarantined = FALSE
             """)
         .param("i", itemId)
         .param("l", locationId)

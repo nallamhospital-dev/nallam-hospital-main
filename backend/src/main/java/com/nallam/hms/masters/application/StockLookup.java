@@ -13,9 +13,18 @@ import org.springframework.transaction.annotation.Transactional;
 class StockLookup implements StockCatalog {
 
   private final CatalogStore store;
+  private final com.nallam.hms.masters.infrastructure.PlaceStaffStore staff;
 
-  StockLookup(CatalogStore store) {
+  StockLookup(CatalogStore store, com.nallam.hms.masters.infrastructure.PlaceStaffStore staff) {
     this.store = store;
+    this.staff = staff;
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<PlaceRef> placesOf(long userId) {
+    List<Long> ids = staff.placesOf(userId);
+    return places().stream().filter(p -> ids.contains(p.id())).toList();
   }
 
   @Override
