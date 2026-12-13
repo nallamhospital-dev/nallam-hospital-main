@@ -180,6 +180,19 @@ public class StockStore {
         .list();
   }
 
+  public java.util.Map<Long, BigDecimal> outflow(long locationId, LocalDate from, LocalDate to) {
+    java.util.Map<Long, BigDecimal> out = new java.util.HashMap<>();
+    jdbc.sql(
+            "SELECT item_id, SUM(qty_out) FROM stock_movements WHERE location_id = :l"
+                + " AND business_date BETWEEN :from AND :to AND qty_out > 0 GROUP BY item_id")
+        .param("l", locationId)
+        .param("from", from)
+        .param("to", to)
+        .query((rs, row) -> out.put(rs.getLong(1), rs.getBigDecimal(2)))
+        .list();
+    return out;
+  }
+
   public void setQuarantine(long batchId, boolean quarantined) {
     jdbc.sql("UPDATE batches SET quarantined = :q WHERE id = :b")
         .param("q", quarantined)

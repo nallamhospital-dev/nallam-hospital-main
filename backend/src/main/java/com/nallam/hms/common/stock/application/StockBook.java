@@ -78,6 +78,12 @@ class StockBook implements StockLedger {
   }
 
   @Override
+  @Transactional(readOnly = true)
+  public java.util.Map<Long, BigDecimal> outflow(long locationId, LocalDate from, LocalDate to) {
+    return store.outflow(locationId, from, to);
+  }
+
+  @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public void setQuarantine(long batchId, boolean quarantined) {
     store.setQuarantine(batchId, quarantined);

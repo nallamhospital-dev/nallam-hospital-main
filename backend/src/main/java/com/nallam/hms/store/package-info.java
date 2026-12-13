@@ -9,6 +9,7 @@
       "platform :: audit",
       "platform :: businessdate",
       "platform :: error",
+      "platform :: files",
       "platform :: notifications",
       "platform :: numbers",
       "platform :: security",

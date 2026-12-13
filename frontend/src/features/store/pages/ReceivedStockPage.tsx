@@ -1,13 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PackageOpen, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { formatDate, formatDateTime, formatRupees } from '@/shared/lib/format';
 import { Badge } from '@/shared/ui/Badge';
+import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Spinner } from '@/shared/ui/Spinner';
-import { fetchGrns, GRN_LABEL, GRN_TONE, STORE_KEY, ymd } from '../api';
+import { discardDraft, fetchDrafts, fetchGrns, GRN_LABEL, GRN_TONE, STORE_KEY, ymd } from '../api';
 
 /** Received Stock (demo grn.js renderList): every supplier bill taken in. */
 export function ReceivedStockPage() {
@@ -17,6 +18,14 @@ export function ReceivedStockPage() {
   const query = useQuery({
     queryKey: [...STORE_KEY, 'grns', from, to],
     queryFn: () => fetchGrns(from, to),
+  });
+  const queryClient = useQueryClient();
+  const drafts = useQuery({ queryKey: [...STORE_KEY, 'drafts'], queryFn: fetchDrafts });
+  const drop = useMutation({
+    mutationFn: discardDraft,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: [...STORE_KEY, 'drafts'] });
+    },
   });
   return (
     <>
@@ -29,6 +38,44 @@ export function ReceivedStockPage() {
           </Link>
         }
       />
+      {drafts.data?.length ? (
+        <section className="card mb-2">
+          <header className="card-head">
+            <h2>My drafts</h2>
+            <span className="inv-cnt">{drafts.data.length}</span>
+          </header>
+          <div className="table-scroll">
+            <table className="table dense">
+              <tbody>
+                {drafts.data.map((d) => (
+                  <tr key={d.id}>
+                    <td>{d.title}</td>
+                    <td className="small">Saved {formatDateTime(d.updatedAt)}</td>
+                    <td className="ta-right">
+                      <Link
+                        className="btn btn-secondary btn-sm"
+                        to={`/grn/new?draft=${String(d.id)}`}
+                      >
+                        Continue
+                      </Link>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        busy={drop.isPending}
+                        onClick={() => {
+                          drop.mutate(d.id);
+                        }}
+                      >
+                        Discard
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
       <section className="inv-workbench card">
         <div className="toolbar inv-toolbar">
           <input

@@ -21,6 +21,10 @@ public enum BillError implements ErrorCode {
   NOT_CANCELLABLE(HttpStatus.CONFLICT, "This bill is %s, so it cannot be cancelled."),
   NO_REFUND_DUE(HttpStatus.CONFLICT, "No refund is due on this bill."),
   REFUND_AMOUNT(HttpStatus.UNPROCESSABLE_CONTENT, "The refund must be exactly %s."),
+  CREDIT(HttpStatus.UNPROCESSABLE_CONTENT, "Choose credit or emergency and give a reason."),
+  CREDIT_STATE(
+      HttpStatus.CONFLICT, "Only an unpaid balance of an open bill can go on credit, once."),
+  BAD_RANGE(HttpStatus.UNPROCESSABLE_CONTENT, "Choose a period of at most 92 days."),
   CHANGED(HttpStatus.CONFLICT, "This bill changed a moment ago. Reload and try again.");
 
   private final HttpStatus status;

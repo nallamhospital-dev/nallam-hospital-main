@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Settings → Stock Places → staff of each place (D-046). */
+/** Settings → Stock Places → staff of each place (D-047). */
 @RestController
 @RequestMapping("/api/v1/masters/stock-locations")
 class PlaceStaffController {

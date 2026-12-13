@@ -45,6 +45,9 @@ export const aBill = (over: Partial<Bill> = {}): Bill => ({
   balance: 0,
   status: 'PAID',
   cancelReason: null,
+  creditType: null,
+  creditReason: null,
+  creditStatus: null,
   payments: [
     {
       receiptNo: 'RCT-2026-000142',

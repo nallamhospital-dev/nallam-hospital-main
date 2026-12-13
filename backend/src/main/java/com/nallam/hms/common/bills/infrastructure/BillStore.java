@@ -243,6 +243,100 @@ public class BillStore {
         == 1;
   }
 
+  public record Credit(String type, String reason, String status, Long approvalId) {}
+
+  /** Bills that still need the counter: money to take, refunds to pay, decisions waiting. */
+  public List<Header> open() {
+    return jdbc.sql(
+            "SELECT "
+                + COLUMNS
+                + " FROM bills WHERE status IN ('UNPAID', 'PARTIALLY_PAID', 'REFUND_DUE',"
+                + " 'DISCOUNT_PENDING', 'CANCEL_PENDING') ORDER BY id LIMIT 500")
+        .query(BillStore::header)
+        .list();
+  }
+
+  public record Summary(
+      long bills,
+      BigDecimal gross,
+      BigDecimal discount,
+      BigDecimal payable,
+      BigDecimal paid,
+      BigDecimal outstanding,
+      long cancelled,
+      long onCredit) {}
+
+  public Summary summary(LocalDate from, LocalDate to, Long createdBy) {
+    return jdbc.sql(
+            "SELECT COUNT(*), COALESCE(SUM(gross), 0), COALESCE(SUM(discount), 0),"
+                + " COALESCE(SUM(CASE WHEN status = 'CANCELLED' THEN 0 ELSE payable END), 0),"
+                + " COALESCE(SUM(paid - refunded), 0),"
+                + " COALESCE(SUM(CASE WHEN status IN ('UNPAID', 'PARTIALLY_PAID') THEN payable - paid ELSE 0 END), 0),"
+                + " SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END),"
+                + " SUM(CASE WHEN credit_type IS NOT NULL THEN 1 ELSE 0 END)"
+                + " FROM bills WHERE business_date BETWEEN :from AND :to"
+                + (createdBy == null ? "" : " AND created_by = :u"))
+        .param("from", from)
+        .param("to", to)
+        .params(createdBy == null ? java.util.Map.of() : java.util.Map.of("u", createdBy))
+        .query(
+            (rs, row) ->
+                new Summary(
+                    rs.getLong(1),
+                    rs.getBigDecimal(2),
+                    rs.getBigDecimal(3),
+                    rs.getBigDecimal(4),
+                    rs.getBigDecimal(5),
+                    rs.getBigDecimal(6),
+                    rs.getLong(7),
+                    rs.getLong(8)))
+        .single();
+  }
+
+  public Credit credit(long id) {
+    return jdbc.sql(
+            "SELECT credit_type, credit_reason, credit_status, credit_approval_id FROM bills WHERE id = :id")
+        .param("id", id)
+        .query(
+            (rs, row) ->
+                new Credit(
+                    rs.getString(1),
+                    rs.getString(2),
+                    rs.getString(3),
+                    (Long) rs.getObject(4, Long.class)))
+        .single();
+  }
+
+  /** Only once per bill: a credit or emergency mark cannot be replaced. */
+  public boolean markCredit(long id, String type, String reason, String status) {
+    return jdbc.sql(
+                "UPDATE bills SET credit_type = :t, credit_reason = :r, credit_status = :s,"
+                    + " version = version + 1 WHERE id = :id AND credit_type IS NULL")
+            .param("t", type)
+            .param("r", reason)
+            .param("s", status)
+            .param("id", id)
+            .update()
+        == 1;
+  }
+
+  public void setCreditApproval(long id, long approvalId) {
+    jdbc.sql("UPDATE bills SET credit_approval_id = :a WHERE id = :id")
+        .param("a", approvalId)
+        .param("id", id)
+        .update();
+  }
+
+  public boolean decideCredit(long id, String status) {
+    return jdbc.sql(
+                "UPDATE bills SET credit_status = :s, version = version + 1"
+                    + " WHERE id = :id AND credit_status = 'PENDING'")
+            .param("s", status)
+            .param("id", id)
+            .update()
+        == 1;
+  }
+
   public List<Header> register(Filter f, int page, int size) {
     return where(
             jdbc.sql(

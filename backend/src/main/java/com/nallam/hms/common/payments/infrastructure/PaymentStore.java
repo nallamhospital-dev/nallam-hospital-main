@@ -116,6 +116,44 @@ public class PaymentStore {
         .list();
   }
 
+  /** One row per day, counter, mode, source and cashier: the day-closing and collection views. */
+  public record Total(
+      java.time.LocalDate day,
+      String counter,
+      String mode,
+      String source,
+      long userId,
+      BigDecimal in,
+      BigDecimal out,
+      long receipts) {}
+
+  public List<Total> totals(java.time.LocalDate from, java.time.LocalDate to, Long userId) {
+    return jdbc.sql(
+            "SELECT business_date, counter, mode, source, user_id,"
+                + " SUM(CASE WHEN kind = 'REFUND' THEN 0 ELSE amount END),"
+                + " SUM(CASE WHEN kind = 'REFUND' THEN amount ELSE 0 END),"
+                + " COUNT(DISTINCT receipt_no)"
+                + " FROM payments WHERE business_date BETWEEN :from AND :to"
+                + (userId == null ? "" : " AND user_id = :u")
+                + " GROUP BY business_date, counter, mode, source, user_id"
+                + " ORDER BY business_date, counter, mode")
+        .param("from", from)
+        .param("to", to)
+        .params(userId == null ? java.util.Map.of() : java.util.Map.of("u", userId))
+        .query(
+            (rs, row) ->
+                new Total(
+                    rs.getObject(1, java.time.LocalDate.class),
+                    rs.getString(2),
+                    rs.getString(3),
+                    rs.getString(4),
+                    rs.getLong(5),
+                    rs.getBigDecimal(6),
+                    rs.getBigDecimal(7),
+                    rs.getLong(8)))
+        .list();
+  }
+
   public List<Line> forShift(long shiftId) {
     return jdbc.sql("SELECT " + COLUMNS + " FROM payments WHERE shift_id = :s ORDER BY id")
         .param("s", shiftId)

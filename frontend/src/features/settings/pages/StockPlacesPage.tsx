@@ -13,7 +13,7 @@ import { messageOf } from '../errors';
 
 /**
  * Settings → Stock places: the fixed places of K01 §5 (docs/modules/03-masters.md) and who works at
- * each one (D-046).
+ * each one (D-047).
  */
 export function StockPlacesPage() {
   const query = useQuery({

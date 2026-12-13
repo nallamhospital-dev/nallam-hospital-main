@@ -1,4 +1,7 @@
 import {
+  ChartColumn,
+  Landmark,
+  ScrollText,
   Barcode,
   Boxes,
   CalendarX,
@@ -92,11 +95,25 @@ export const NAVIGATION: readonly NavSection[] = [
         anyOf: ['hbill.create', 'billing.walkin'],
       },
       {
+        id: 'billing-desk',
+        label: 'Billing Desk',
+        icon: ClipboardList,
+        to: '/billing/desk',
+        anyOf: ['hbill.collect', 'op.bill'],
+      },
+      {
         id: 'bills',
         label: 'Bill Register',
         icon: FileText,
         to: '/billing/bills',
         anyOf: ['hbill.view', 'billing.view'],
+      },
+      {
+        id: 'day-closing',
+        label: 'Day Closing',
+        icon: Landmark,
+        to: '/billing/closing',
+        anyOf: ['reports.view', 'shift.report', 'hospital.closing', 'op.bill'],
       },
       { id: 'shift', label: 'My Shift', icon: Timer, to: '/shifts', anyOf: ['shift.own'] },
     ],
@@ -110,6 +127,13 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: Warehouse,
         to: '/store/stock',
         anyOf: ['inventory.view'],
+      },
+      {
+        id: 'store-log',
+        label: 'Store Log',
+        icon: ScrollText,
+        to: '/store/log',
+        anyOf: ['store.transfer'],
       },
       {
         id: 'requests',
@@ -161,6 +185,13 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: ClipboardCheck,
         to: '/adjustments',
         anyOf: ['adjustment.view'],
+      },
+      {
+        id: 'insights',
+        label: 'Stock Insights',
+        icon: ChartColumn,
+        to: '/store/insights',
+        anyOf: ['store.transfer'],
       },
       {
         id: 'movements',

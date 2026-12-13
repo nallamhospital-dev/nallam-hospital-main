@@ -24,6 +24,8 @@ import com.nallam.hms.platform.api.businessdate.BusinessDateService;
 import com.nallam.hms.platform.api.error.BusinessRuleException;
 import com.nallam.hms.platform.api.error.ConflictException;
 import com.nallam.hms.platform.api.error.NotFoundException;
+import com.nallam.hms.platform.api.notifications.Notice;
+import com.nallam.hms.platform.api.notifications.NotificationService;
 import com.nallam.hms.platform.api.numbers.NumberKey;
 import com.nallam.hms.platform.api.numbers.NumberService;
 import com.nallam.hms.platform.api.security.CurrentUser;
@@ -88,6 +90,7 @@ public class HospitalBilling {
   private final AuditTrail audit;
   private final CurrentUser currentUser;
   private final UserNames userNames;
+  private final NotificationService notifications;
   private final Clock clock;
 
   HospitalBilling(
@@ -103,6 +106,7 @@ public class HospitalBilling {
       AuditTrail audit,
       CurrentUser currentUser,
       UserNames userNames,
+      NotificationService notifications,
       Clock clock) {
     this.store = store;
     this.paymentRows = paymentRows;
@@ -116,6 +120,7 @@ public class HospitalBilling {
     this.audit = audit;
     this.currentUser = currentUser;
     this.userNames = userNames;
+    this.notifications = notifications;
     this.clock = clock;
   }
 
@@ -289,6 +294,16 @@ public class HospitalBilling {
   /** The owner's answer; runs inside the decision's transaction, so both commit together. */
   @EventListener
   public void onDecision(ApprovalDecided d) {
+    if (REF_TYPE.equals(d.refType()) && d.type() == ApprovalType.CREDIT) {
+      if (store.decideCredit(d.refId(), d.approved() ? "APPROVED" : "REJECTED")) {
+        audit.record(
+            d.approved() ? "BILL_CREDIT_APPROVED" : "BILL_CREDIT_REJECTED",
+            "BILL",
+            Long.toString(d.refId()),
+            Map.of("approvalId", d.requestId()));
+      }
+      return;
+    }
     if (!REF_TYPE.equals(d.refType())
         || d.type() != ApprovalType.HOSPITAL_DISCOUNT
             && d.type() != ApprovalType.HOSPITAL_BILL_CANCEL) {
@@ -344,9 +359,91 @@ public class HospitalBilling {
         Map.of("billNo", h.billNo(), "status", to.name()));
   }
 
+  /**
+   * K07 §3: the unpaid balance stands as CREDIT (the owner approves, Approvals) or EMERGENCY (the
+   * owner is told at once). The money is still collected later from the bill.
+   */
+  @Transactional
+  public BillViews.Bill markCredit(long billId, String type, String reasonText) {
+    String reason = tidy(reasonText);
+    if (reason == null || !"CREDIT".equals(type) && !"EMERGENCY".equals(type)) {
+      throw new BusinessRuleException(BillError.CREDIT);
+    }
+    Header h = store.lock(billId).orElseThrow(NotFoundException::new);
+    if (!h.status().takesPayment() || h.payable().compareTo(h.paid()) <= 0) {
+      throw new ConflictException(BillError.CREDIT_STATE);
+    }
+    boolean emergency = "EMERGENCY".equals(type);
+    if (!store.markCredit(billId, type, reason, emergency ? "EMERGENCY" : "PENDING")) {
+      throw new ConflictException(BillError.CREDIT_STATE);
+    }
+    BigDecimal due = h.payable().subtract(h.paid());
+    audit.record(
+        emergency ? "BILL_EMERGENCY_CREDIT" : "BILL_CREDIT_REQUESTED",
+        "BILL",
+        Long.toString(billId),
+        Map.of("billNo", h.billNo(), "due", due.toPlainString()));
+    if (emergency) {
+      notifications.send(
+          new Notice(
+              "BILL_EMERGENCY",
+              Notice.Severity.WARNING,
+              "Emergency credit",
+              h.billNo() + " left unpaid as emergency (Rs " + due.toPlainString() + "): " + reason,
+              Set.of("SUPER_ADMIN"),
+              null,
+              "BILL",
+              Long.toString(billId),
+              currentUser.id()));
+    } else {
+      ApprovalService.Requested r =
+          approvals.request(
+              new ApprovalService.NewRequest(
+                  ApprovalType.CREDIT,
+                  REF_TYPE,
+                  billId,
+                  h.billNo(),
+                  h.patientId(),
+                  due,
+                  null,
+                  reason,
+                  Map.of("Patient", h.patientName(), "Bill amount", h.payable().toPlainString())));
+      store.setCreditApproval(billId, r.requestId());
+    }
+    return view(billId);
+  }
+
+  /** The Billing Desk (K07 §7): every bill with something left to do, oldest first. */
+  @Transactional(readOnly = true)
+  public List<BillViews.Row> desk() {
+    List<Header> rows = store.open();
+    Map<Long, String> names =
+        rows.isEmpty()
+            ? Map.of()
+            : userNames.of(rows.stream().map(Header::createdBy).distinct().toList());
+    return rows.stream()
+        .map(
+            h ->
+                new BillViews.Row(
+                    h.id(),
+                    h.billNo(),
+                    h.kind(),
+                    h.patientUhid(),
+                    h.patientName(),
+                    h.patientMobile(),
+                    h.payable(),
+                    h.paid(),
+                    balance(h),
+                    h.status(),
+                    h.createdAt(),
+                    names.getOrDefault(h.createdBy(), "")))
+        .toList();
+  }
+
   @Transactional(readOnly = true)
   public BillViews.Bill view(long billId) {
     Header h = store.find(billId).orElseThrow(NotFoundException::new);
+    BillStore.Credit credit = store.credit(billId);
     List<PaymentStore.Line> rows = paymentRows.forBill(billId);
     Map<Long, String> names =
         userNames.of(
@@ -389,6 +486,9 @@ public class HospitalBilling {
         balance(h),
         h.status(),
         h.cancelReason(),
+        credit.type(),
+        credit.reason(),
+        credit.status(),
         rows.stream()
             .map(
                 p ->

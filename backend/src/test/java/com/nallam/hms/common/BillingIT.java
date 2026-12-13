@@ -324,4 +324,77 @@ class BillingIT {
         .andExpect(status().isForbidden());
     lab.browser().get("/api/v1/print-profile").andExpect(status().isOk());
   }
+
+  @Test
+  void anUnpaidBillGoesOnCreditWithTheOwnersYesAndTheDayClosingAddsUp() throws Exception {
+    Person reception = person("RECEPTION");
+    Person owner = person("SUPER_ADMIN");
+    long patientId = patient(reception);
+    long svc = service("Credit test " + System.nanoTime(), "PROCEDURE", "500.00");
+    reception
+        .browser()
+        .post("/api/v1/shifts", Map.of("slotName", "Morning", "count", Map.of(500, 2)))
+        .andExpect(status().isCreated());
+    ResultActions made =
+        reception
+            .browser()
+            .post(
+                "/api/v1/bills",
+                bill(
+                    patientId,
+                    List.of(Map.of("tariffId", svc, "qty", 1)),
+                    null,
+                    null,
+                    List.of(cash("200"))))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.status").value("PARTIALLY_PAID"));
+    int billId = read(made, "$.id");
+
+    List<Integer> desk = read(reception.browser().get("/api/v1/bills/desk"), "$[*].id");
+    assertThat(desk).contains(billId);
+    reception
+        .browser()
+        .post("/api/v1/bills/" + billId + "/credit", Map.of("type", "CREDIT"))
+        .andExpect(status().isUnprocessableContent());
+    reception
+        .browser()
+        .post(
+            "/api/v1/bills/" + billId + "/credit",
+            Map.of("type", "CREDIT", "reason", "Pays on Friday"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.creditStatus").value("PENDING"));
+    reception
+        .browser()
+        .post("/api/v1/bills/" + billId + "/credit", Map.of("type", "EMERGENCY", "reason", "again"))
+        .andExpect(status().isConflict());
+    ResultActions inbox = owner.browser().get("/api/v1/approvals");
+    List<Integer> ids =
+        read(inbox, "$.items[?(@.refId == " + billId + " && @.type == 'CREDIT')].id");
+    owner
+        .browser()
+        .post("/api/v1/approvals/" + ids.getFirst() + "/approve", Map.of("version", 0))
+        .andExpect(status().isNoContent());
+    reception
+        .browser()
+        .get("/api/v1/bills/" + billId)
+        .andExpect(jsonPath("$.creditStatus").value("APPROVED"));
+
+    String today = LocalDate.now(clock).toString();
+    reception
+        .browser()
+        .get("/api/v1/reports/collections?from=" + today + "&to=" + today)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.everyone").value(false))
+        .andExpect(jsonPath("$.total.net").value(200.0))
+        .andExpect(jsonPath("$.bills.bills").value(1));
+    owner
+        .browser()
+        .get("/api/v1/reports/collections?from=" + today + "&to=" + today)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.everyone").value(true));
+    owner
+        .browser()
+        .get("/api/v1/reports/collections?from=2026-01-01&to=2026-12-31")
+        .andExpect(status().isUnprocessableContent());
+  }
 }

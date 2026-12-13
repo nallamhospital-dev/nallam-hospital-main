@@ -1,17 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, Check, PackageCheck, Search, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  FileUp,
+  PackageCheck,
+  Save,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import { useToast } from '@/shared/hooks/useToast';
 import { formatRupees } from '@/shared/lib/format';
 import { Alert } from '@/shared/ui/Alert';
 import { Button } from '@/shared/ui/Button';
 import { PageHeader } from '@/shared/ui/PageHeader';
+import { Spinner } from '@/shared/ui/Spinner';
 import {
+  discardDraft,
+  fetchDrafts,
   fetchSuppliers,
+  parseBillCsv,
   problem,
   receiveGrn,
+  saveDraft,
   searchItems,
   STORE_KEY,
   ymd,
@@ -38,17 +52,50 @@ const STEPS = [
 
 const num = (v: string) => Number(v) || 0;
 
+interface Saved {
+  supplierId?: string;
+  invoiceNo?: string;
+  invoiceDate?: string;
+  docsNote?: string;
+  rows?: Row[];
+}
+
 /** Receive Stock (demo grn.js renderWizard): bill, items, then check and post in three steps. */
 export function ReceiveStockPage() {
+  const [params] = useSearchParams();
+  const wanted = params.get('draft');
+  const drafts = useQuery({
+    queryKey: [...STORE_KEY, 'drafts'],
+    queryFn: fetchDrafts,
+    enabled: wanted != null,
+  });
+  if (wanted == null) return <GrnWizard draftId={null} saved={{}} />;
+  if (!drafts.data)
+    return drafts.isError ? (
+      <Alert tone="danger">The draft could not be loaded.</Alert>
+    ) : (
+      <Spinner dark />
+    );
+  const d = drafts.data.find((x) => String(x.id) === wanted);
+  if (!d) return <Alert tone="warning">This draft no longer exists.</Alert>;
+  return <GrnWizard key={d.id} draftId={d.id} saved={JSON.parse(d.payload) as Saved} />;
+}
+
+function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; saved: Saved }) {
   const navigate = useNavigate();
   const toast = useToast();
   const queryClient = useQueryClient();
+  const [draftId, setDraftId] = useState<number | null>(startDraft);
+  const [unmatched, setUnmatched] = useState<string[]>([]);
+  const [importing, setImporting] = useState(false);
   const [step, setStep] = useState(1);
-  const [supplierId, setSupplierId] = useState('');
-  const [invoiceNo, setInvoiceNo] = useState('');
-  const [invoiceDate, setInvoiceDate] = useState(() => ymd(new Date()));
-  const [docsNote, setDocsNote] = useState('Invoice copy received with the delivery');
-  const [rows, setRows] = useState<Row[]>([]);
+  const [supplierId, setSupplierId] = useState(saved.supplierId ?? '');
+  const [invoiceNo, setInvoiceNo] = useState(saved.invoiceNo ?? '');
+  const [invoiceDate, setInvoiceDate] = useState(() => saved.invoiceDate ?? ymd(new Date()));
+  const [docsNote, setDocsNote] = useState(
+    saved.docsNote ?? 'Invoice copy received with the delivery',
+  );
+  const [rows, setRows] = useState<Row[]>(saved.rows ?? []);
   const [q, setQ] = useState('');
   const needle = useDebouncedValue(q.trim(), 200);
   const suppliers = useQuery({ queryKey: [...STORE_KEY, 'suppliers'], queryFn: fetchSuppliers });
@@ -57,6 +104,53 @@ export function ReceiveStockPage() {
     queryFn: ({ signal }) => searchItems(needle, signal),
     enabled: needle.length >= 2,
   });
+
+  const keep = useMutation({
+    mutationFn: () => {
+      const title = `${suppliers.data?.find((x) => String(x.id) === supplierId)?.name ?? 'Supplier'} · ${invoiceNo || 'no invoice no'}`;
+      return saveDraft(
+        draftId,
+        title,
+        JSON.stringify({ supplierId, invoiceNo, invoiceDate, docsNote, rows }),
+      );
+    },
+    onSuccess: (d) => {
+      setDraftId(d.id);
+      void queryClient.invalidateQueries({ queryKey: [...STORE_KEY, 'drafts'] });
+      toast('Draft saved. Find it under Received Stock → Drafts.', 'success');
+    },
+  });
+
+  const importCsv = async (file: File) => {
+    setImporting(true);
+    const parsed = parseBillCsv(await file.text());
+    const missing: string[] = [];
+    const found: Row[] = [];
+    for (const [k, r] of parsed.entries()) {
+      const hits = await searchItems(r.item);
+      const item = hits.find((h) => h.code?.toLowerCase() === r.item.toLowerCase()) ?? hits[0];
+      if (!item) {
+        missing.push(r.item);
+        continue;
+      }
+      found.push({
+        key: Date.now() + k,
+        item,
+        batchNo: r.batchNo,
+        mfgDate: r.mfgDate,
+        expiryDate: r.expiryDate,
+        invoiceQty: r.invoiceQty,
+        receivedQty: r.receivedQty,
+        rate: r.rate,
+        mrp: r.mrp,
+      });
+    }
+    setRows((xs) => [...xs, ...found]);
+    setUnmatched(
+      parsed.length ? missing : ['No header row with an item and a quantity column was found'],
+    );
+    setImporting(false);
+  };
 
   const post = useMutation({
     mutationFn: () =>
@@ -77,6 +171,7 @@ export function ReceiveStockPage() {
         })),
       }),
     onSuccess: (g) => {
+      if (draftId != null) void discardDraft(draftId);
       void queryClient.invalidateQueries({ queryKey: STORE_KEY });
       toast(
         g.status === 'POSTED'
@@ -211,6 +306,31 @@ export function ReceiveStockPage() {
             <span className="inv-cnt">{rows.length}</span>
           </header>
           <div className="card-body">
+            <div className="row mb-1">
+              <label className="btn btn-secondary">
+                <FileUp aria-hidden="true" />
+                {importing ? 'Reading…' : 'Import CSV'}
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="sr-only"
+                  aria-label="Import CSV"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void importCsv(f);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+              <span className="muted small">
+                Excel: save the supplier&apos;s sheet as CSV first.
+              </span>
+            </div>
+            {unmatched.length ? (
+              <Alert tone="warning">
+                Not matched to an item — add these by hand: {unmatched.join(', ')}
+              </Alert>
+            ) : null}
             <div className="search">
               <Search aria-hidden="true" />
               <input
@@ -382,7 +502,19 @@ export function ReceiveStockPage() {
         </section>
       ) : null}
       <div className="wizard-foot grn-wiz-foot">
-        <div className="row" />
+        <div className="row">
+          <Button
+            variant="secondary"
+            busy={keep.isPending}
+            disabled={supplierId === ''}
+            onClick={() => {
+              keep.mutate();
+            }}
+          >
+            <Save aria-hidden="true" />
+            Save draft
+          </Button>
+        </div>
         <div className="row">
           <Button
             variant="secondary"

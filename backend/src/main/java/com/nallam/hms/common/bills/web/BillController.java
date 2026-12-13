@@ -52,6 +52,8 @@ class BillController {
 
   record PayRequest(@NotNull @Size(min = 1, max = 4) List<@Valid @NotNull PartForm> payment) {}
 
+  record CreditRequest(@Size(max = 10) String type, @Size(max = 200) String reason) {}
+
   record CancelRequest(int version, @Size(max = 200) String reason) {}
 
   private final HospitalBilling billing;
@@ -81,6 +83,18 @@ class BillController {
             body.discount(),
             body.discountReason(),
             body.payment() == null ? null : body.payment().stream().map(PartForm::part).toList()));
+  }
+
+  @GetMapping("/desk")
+  @PreAuthorize("hasAnyAuthority('hbill.collect', 'op.bill')")
+  List<BillViews.Row> desk() {
+    return billing.desk();
+  }
+
+  @PostMapping("/{id}/credit")
+  @PreAuthorize("hasAnyAuthority('hbill.create', 'billing.walkin')")
+  BillViews.Bill credit(@PathVariable long id, @Valid @RequestBody CreditRequest body) {
+    return billing.markCredit(id, body.type(), body.reason());
   }
 
   @GetMapping("/{id}")

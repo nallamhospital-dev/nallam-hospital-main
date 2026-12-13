@@ -460,4 +460,53 @@ class StoreIT {
                 .single())
         .isEqualByComparingTo("5");
   }
+
+  @Test
+  void aDraftIsKeptForItsMakerAndDocumentsAttachWithoutTouchingStock() throws Exception {
+    Person store = person("STORE_INCHARGE");
+    Person other = person("STORE_INCHARGE");
+    ResultActions saved =
+        store
+            .browser()
+            .post(
+                "/api/v1/store/grn-drafts",
+                Map.of("title", "Hosur Pharma INV-9", "payload", "{\"rows\":[1,2]}"))
+            .andExpect(status().isCreated());
+    int draft = read(saved, "$.id");
+    store
+        .browser()
+        .put("/api/v1/store/grn-drafts/" + draft, Map.of("title", "x", "payload", "not json"))
+        .andExpect(status().isUnprocessableContent());
+    other.browser().delete("/api/v1/store/grn-drafts/" + draft).andExpect(status().isNotFound());
+    List<Integer> mine = read(store.browser().get("/api/v1/store/grn-drafts"), "$[*].id");
+    assertThat(mine).containsExactly(draft);
+    store.browser().delete("/api/v1/store/grn-drafts/" + draft).andExpect(status().isNoContent());
+
+    long med = item(store.user(), "MEDICINE", "0");
+    long sup = supplier(store.user(), "ACTIVE");
+    ResultActions posted =
+        store
+            .browser()
+            .post(
+                "/api/v1/store/grns",
+                grn(
+                    sup,
+                    "INV-" + unique(),
+                    List.of(
+                        line(med, "d1", LocalDate.now().plusYears(1).toString(), 10, 10, "1.00"))))
+            .andExpect(status().isCreated());
+    int grnId = read(posted, "$.id");
+    byte[] png = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0};
+    store
+        .browser()
+        .upload("/api/v1/store/grns/" + grnId + "/documents?kind=INVOICE", "invoice.png", png)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].kind").value("INVOICE"));
+    assertThat(qtyAt("CENTRAL_STORE", med)).isEqualByComparingTo("10");
+    store
+        .browser()
+        .get("/api/v1/store/insights")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.stockValue").exists());
+  }
 }

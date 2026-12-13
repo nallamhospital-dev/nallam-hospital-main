@@ -15,6 +15,8 @@ import { NetworkSettingsPage } from '@/features/settings/pages/NetworkSettingsPa
 import { SecuritySettingsPage } from '@/features/settings/pages/SecuritySettingsPage';
 import { ApprovalsPage } from '@/features/approvals/pages/ApprovalsPage';
 import { BillPage } from '@/features/billing/pages/BillPage';
+import { BillingDeskPage } from '@/features/billing/pages/BillingDeskPage';
+import { DayClosingPage } from '@/features/billing/pages/DayClosingPage';
 import { BillPrintPage } from '@/features/billing/pages/BillPrintPage';
 import { BillRegisterPage } from '@/features/billing/pages/BillRegisterPage';
 import { NewBillPage } from '@/features/billing/pages/NewBillPage';
@@ -24,6 +26,8 @@ import { ShiftRegisterPage } from '@/features/shifts/pages/ShiftRegisterPage';
 import { ShiftReportPage } from '@/features/shifts/pages/ShiftReportPage';
 import { BatchesPage } from '@/features/store/pages/BatchesPage';
 import { CorrectionsPage } from '@/features/store/pages/CorrectionsPage';
+import { InsightsPage } from '@/features/store/pages/InsightsPage';
+import { StoreLogPage } from '@/features/store/pages/StoreLogPage';
 import { LabelsPage } from '@/features/store/pages/LabelsPage';
 import { MyStockPage } from '@/features/store/pages/MyStockPage';
 import { RequestsPage } from '@/features/store/pages/RequestsPage';
@@ -88,6 +92,29 @@ export const router = createBrowserRouter([
       {
         element: <RequirePermission code="stock.request" />,
         children: [{ path: '/my-stock', element: <MyStockPage />, handle: meta('My Stock') }],
+      },
+      {
+        element: <RequirePermission code="store.transfer" />,
+        children: [
+          { path: '/store/log', element: <StoreLogPage />, handle: meta('Store Log') },
+          { path: '/store/insights', element: <InsightsPage />, handle: meta('Stock Insights') },
+        ],
+      },
+      {
+        element: <RequirePermission anyOf={['hbill.collect', 'op.bill']} />,
+        children: [
+          { path: '/billing/desk', element: <BillingDeskPage />, handle: meta('Billing Desk') },
+        ],
+      },
+      {
+        element: (
+          <RequirePermission
+            anyOf={['reports.view', 'shift.report', 'hospital.closing', 'op.bill']}
+          />
+        ),
+        children: [
+          { path: '/billing/closing', element: <DayClosingPage />, handle: meta('Day Closing') },
+        ],
       },
       {
         element: <RequirePermission code="batch.view" />,

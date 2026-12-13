@@ -19,6 +19,7 @@ import {
   billKey,
   cancelBill,
   fetchBill,
+  markCredit,
   payBill,
   refundBill,
   STATUS_LABEL,
@@ -26,7 +27,95 @@ import {
   type Bill,
 } from '../api';
 
-type Open = 'collect' | 'cancel' | 'refund' | null;
+type Open = 'collect' | 'cancel' | 'refund' | 'credit' | null;
+
+const CREDIT_LABEL: Record<string, string> = {
+  PENDING: 'Credit waiting for approval',
+  APPROVED: 'Credit approved',
+  REJECTED: 'Credit refused',
+  EMERGENCY: 'Emergency credit',
+};
+
+/** K07 §3: leave the balance unpaid as credit (owner approves) or emergency (owner is told). */
+function CreditModal({ bill, onClose }: { bill: Bill; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [type, setType] = useState<'CREDIT' | 'EMERGENCY'>('CREDIT');
+  const [reason, setReason] = useState('');
+  const m = useMutation({
+    mutationFn: () => markCredit(bill.id, type, reason),
+    onSuccess: (b) => {
+      queryClient.setQueryData(billKey(b.id), b);
+      void queryClient.invalidateQueries({ queryKey: BILLS_KEY });
+      toast(
+        type === 'CREDIT'
+          ? 'Credit sent for approval.'
+          : 'Emergency credit recorded; the owner is told.',
+        'info',
+      );
+      onClose();
+    },
+  });
+  return (
+    <Modal
+      title={`Leave ${formatRupees(bill.balance)} unpaid · ${bill.billNo}`}
+      subtitle="The balance can still be collected later from this bill."
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            busy={m.isPending}
+            onClick={() => {
+              m.mutate();
+            }}
+          >
+            Save
+          </Button>
+        </>
+      }
+    >
+      {problem(m.error) ? <Alert tone="danger">{problem(m.error)}</Alert> : null}
+      <div className="seg mb-1" role="group" aria-label="Kind">
+        {(
+          [
+            ['CREDIT', 'Credit (owner approves)'],
+            ['EMERGENCY', 'Emergency (owner is told)'],
+          ] as const
+        ).map(([v, l]) => (
+          <button
+            key={v}
+            type="button"
+            className={type === v ? 'seg-btn active' : 'seg-btn'}
+            aria-pressed={type === v}
+            onClick={() => {
+              setType(v);
+            }}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+      <div className="field">
+        <label htmlFor="credit-reason">
+          Reason <span className="req">*</span>
+        </label>
+        <input
+          id="credit-reason"
+          className="input"
+          maxLength={200}
+          value={reason}
+          onChange={(e) => {
+            setReason(e.target.value);
+          }}
+        />
+      </div>
+    </Modal>
+  );
+}
 
 const problem = (e: unknown) =>
   e instanceof ApiRequestError
@@ -189,6 +278,19 @@ export function BillPage() {
               Collect {formatRupees(b.balance)}
             </Button>
           ) : null}
+          {b.balance > 0 &&
+          !b.creditType &&
+          canCancel &&
+          (b.status === 'UNPAID' || b.status === 'PARTIALLY_PAID') ? (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setOpen('credit');
+              }}
+            >
+              Leave unpaid
+            </Button>
+          ) : null}
           {b.status === 'REFUND_DUE' && canCollect ? (
             <Button
               variant="primary"
@@ -221,6 +323,11 @@ export function BillPage() {
           </Link>
         </div>
       </div>
+      {b.creditStatus ? (
+        <Alert tone={b.creditStatus === 'REJECTED' ? 'danger' : 'warning'}>
+          {CREDIT_LABEL[b.creditStatus]} · “{b.creditReason ?? ''}”
+        </Alert>
+      ) : null}
       {b.status === 'DISCOUNT_PENDING' || b.status === 'CANCEL_PENDING' ? (
         <div className="alert alert-info mb-2">
           <Hourglass aria-hidden="true" />
@@ -370,6 +477,14 @@ export function BillPage() {
             setOpen(null);
           }}
           run={(pay) => refundBill(b.id, [partOf({ ...pay, tendered: '' }, refundDue)])}
+        />
+      ) : null}
+      {open === 'credit' ? (
+        <CreditModal
+          bill={b}
+          onClose={() => {
+            setOpen(null);
+          }}
         />
       ) : null}
       {open === 'cancel' ? (

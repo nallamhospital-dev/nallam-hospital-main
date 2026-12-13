@@ -1,7 +1,7 @@
 /*
-  The sign-in pages use the demo's own login styles (styles/prototype, D-029). These rules cover only
-  what the demo does not have: the two-step set-up and recovery codes, and the card's place inside
-  the app when a signed-in user opens it from the menu.
+  The sign-in flow and card pages. Shared two-step setup and change-password styles live at the top
+  so in-app pages inherit the app theme tokens, while `.login.login-photo` locks its crisp light
+  card & deep-navy showcase palette regardless of theme toggle.
 */
 .login-card.login-card-wide {
   max-width: 560px;
@@ -55,6 +55,7 @@
 
 .login-main-full {
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .login-main.login-main-inapp {
@@ -63,267 +64,271 @@
   background: transparent;
 }
 
+/* Inside the app (change password from the menu) the card stays plain. */
+.login-main-inapp .login-card-copy {
+  display: none;
+}
+
 /*
-  The owner's sign-in design (D-042), copied from the owner's mock-up: the hospital's building fills
-  the page behind the brand side and runs under a light, curved panel that holds the card.
-  The photo's own left side is dark, so the text needs no extra shading.
+  =================================================================================================
+  Nallam Hospital Sign-In Showcase (D-042)
+  Full-viewport split composition at native 1:1 scale (no CSS zoom hacks).
+  Left: deep ocean-navy editorial brand column + frosted teal module tiles over the hospital photo.
+  Right: crisp vector wave backdrop + elevated white sign-in card.
+  =================================================================================================
 */
 .login.login-photo {
   --login-ink: #0b2d4a;
-  --login-teal: #14a3a3;
-  --login-tile: #129c9c;
-  --login-mist: #eef8fb;
-  --login-band: #cdeef4;
+  --login-ink-muted: #5a6c7d;
+  --login-teal: #0b9697;
+  --login-teal-deep: #087a83;
+  --login-border: #d5e0e8;
+  --login-surface: #ffffff;
+  --login-field-bg: #f8fbfd;
   position: relative;
-  grid-template-columns: minmax(0, 1.75fr) minmax(480px, 1fr);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(460px, 41vw, 720px);
+  min-height: 100vh;
+  min-height: 100dvh;
   overflow: hidden;
-  background:
-    url('../../assets/brand/nallam-building.webp') left -42vh center / auto 100% no-repeat,
-    #0b3b5e;
+  background: #04213b;
 }
 
+/* Full-bleed hospital photography layer on the left/center */
+.login-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.login-scene-pic {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.login-scene-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+}
+
+/* Smooth directional ocean-navy scrim on the left ~35% so white copy & tiles stay ultra-legible */
+.login-scene-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(3, 28, 50, 0.92) 0%,
+      rgba(4, 34, 60, 0.82) 19%,
+      rgba(6, 44, 76, 0.52) 30%,
+      rgba(6, 44, 76, 0) 42%
+    ),
+    linear-gradient(180deg, rgba(3, 25, 45, 0.25) 0%, transparent 22%, rgba(3, 25, 45, 0.28) 100%);
+}
+
+/* Left editorial & modules column */
 .login-photo .login-brand {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 36px;
-  padding: 7.5vh 4.5vw 5vh;
+  justify-content: space-between;
+  gap: clamp(20px, 3vh, 36px);
+  padding: clamp(24px, 4.4vh, 44px) clamp(24px, 3.2vw, 52px) clamp(22px, 3.4vh, 36px);
+  background: transparent;
   color: #fff;
-  background: linear-gradient(
-    90deg,
-    rgba(8, 40, 66, 0.7) 0%,
-    rgba(8, 40, 66, 0.55) 24%,
-    rgba(8, 40, 66, 0) 40%
-  );
 }
 
 .login-photo .login-brand::after {
   display: none;
 }
 
+.login-photo .login-brand-top {
+  flex: none;
+}
+
 .login-photo .brand-lg .brand-badge {
-  width: 54px;
-  height: 54px;
-  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
 }
 
 .login-photo .brand-lg .brand-name {
-  font-size: 26px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.35);
 }
 
 .login-photo .login-hero {
-  max-width: 470px;
-  margin-top: 4vh;
+  max-width: 392px;
+  margin: auto 0;
 }
 
 .login-photo .login-hero h1 {
   margin: 0;
-  font-size: clamp(40px, 3.6vw, 60px);
+  font-size: clamp(28px, 2.75vw, 42px);
+  font-weight: 700;
   line-height: 1.08;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   color: #fff;
+  text-shadow: 0 2px 16px rgba(2, 18, 34, 0.35);
 }
 
 .login-photo .login-hero > .login-hero-sub {
-  margin: 10px 0 0;
-  font-size: clamp(20px, 1.75vw, 28px);
+  margin: 6px 0 0;
+  font-size: clamp(16px, 1.35vw, 21px);
   font-weight: 500;
   line-height: 1.3;
-  color: #fff;
+  color: rgba(240, 248, 255, 0.94);
+  text-shadow: 0 1px 10px rgba(2, 18, 34, 0.3);
 }
 
 .login-hero-rule {
   display: block;
-  width: 76px;
-  height: 6px;
-  margin: 26px 0;
-  border-radius: 3px;
-  background: #2ad1c8;
+  width: 58px;
+  height: 4px;
+  margin: clamp(14px, 2.2vh, 22px) 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #32e2d6 0%, #10b6b2 100%);
+  box-shadow: 0 2px 10px rgba(42, 209, 200, 0.35);
 }
 
-.login-photo .login-hero > p {
+.login-photo .login-hero > .login-hero-desc {
   margin: 0;
-  max-width: 420px;
-  font-size: clamp(14px, 1.05vw, 17px);
-  line-height: 1.6;
-  color: #fff;
+  max-width: 356px;
+  font-size: clamp(13px, 0.95vw, 15px);
+  line-height: 1.55;
+  color: rgba(226, 240, 250, 0.92);
 }
 
 .login-modules {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 132px));
-  gap: 24px 10px;
-  margin: 36px 0 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 2vh, 20px) 10px;
+  margin: clamp(20px, 3vh, 30px) 0 0;
   padding: 0;
   list-style: none;
+  max-width: 368px;
 }
 
 .login-modules li {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
   text-align: center;
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.3;
-  color: #fff;
-}
-
-.login-modules small {
-  display: block;
-  font-size: 14px;
-  color: #fff;
 }
 
 .login-module-ic {
   display: grid;
   place-items: center;
-  width: 62px;
-  height: 62px;
+  width: 50px;
+  height: 50px;
   border-radius: 12px;
-  background: var(--login-tile);
+  background: linear-gradient(155deg, rgba(22, 182, 178, 0.78) 0%, rgba(10, 129, 138, 0.84) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   color: #fff;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(8px);
+  box-shadow:
+    0 8px 20px rgba(2, 22, 40, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
 }
 
 .login-module-ic svg {
-  width: 30px;
-  height: 30px;
+  width: 23px;
+  height: 23px;
+}
+
+.login-module-txt {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: rgba(244, 250, 255, 0.96);
+  text-shadow: 0 1px 6px rgba(2, 18, 34, 0.4);
+}
+
+.login-module-txt small {
+  display: block;
+  margin-top: 1px;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: rgba(214, 236, 246, 0.88);
 }
 
 .login-photo .login-foot {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 10px;
-  margin: auto 0 0;
-  font-size: 17px;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
   font-weight: 500;
-  color: #fff;
+  color: rgba(235, 245, 252, 0.94);
+  text-shadow: 0 1px 8px rgba(2, 18, 34, 0.45);
 }
 
 .login-photo .login-foot svg {
-  width: 24px;
-  height: 24px;
-  color: #2ad1c8;
+  width: 18px;
+  height: 18px;
+  color: #32e2d6;
+  flex: none;
 }
 
-/* The light side: a soft band and a white curve over the photo's right end, then the card. */
+/* Right curved panel & elevated login card */
 .login-photo .login-main {
   position: relative;
-  z-index: 1;
-  padding: 6vh 2.6vw 6vh 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: clamp(20px, 3.6vh, 40px) clamp(24px, 3.2vw, 52px) clamp(20px, 3.6vh, 40px)
+    clamp(16px, 2.2vw, 36px);
   background: transparent;
 }
 
-.login-photo .login-main::before,
-.login-photo .login-main::after {
-  content: '';
+.login-wave {
   position: absolute;
-  z-index: -1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: -120px;
+  width: calc(100% + 120px);
+  height: 100%;
   pointer-events: none;
+  z-index: 0;
 }
 
-.login-photo .login-main::before {
-  inset: 0 0 0 -90px;
-  background:
-    radial-gradient(
-      circle at 112% -8%,
-      transparent 0 34%,
-      var(--login-band) 34.2% 44%,
-      transparent 44.2%
-    ),
-    radial-gradient(circle at 118% 112%, var(--login-band) 0 30%, transparent 30.2%),
-    var(--login-mist);
-  clip-path: ellipse(100% 144% at 100% 100%);
-}
-
-.login-photo .login-main::after {
-  inset: 0 0 0 -130px;
-  background: rgba(255, 255, 255, 0.55);
-  clip-path: ellipse(100% 142% at 100% 100%);
-  z-index: -2;
+.login-card-wrap {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 416px;
+  display: flex;
+  justify-content: center;
 }
 
 .login-photo .login-card {
-  max-width: 540px;
-  padding: 40px 38px 28px;
-  gap: 16px;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(15, 44, 68, 0.06);
-  border-top: 1px solid rgba(15, 44, 68, 0.06);
-  border-radius: 26px;
-  box-shadow: 0 30px 70px rgba(11, 45, 74, 0.16);
-}
-
-.login-photo .login-head h2,
-.login-photo .login-card h2 {
-  font-size: 34px;
+  width: 100%;
+  max-width: 416px;
+  padding: 32px 32px 24px;
+  gap: 14px;
+  background: rgba(255, 255, 255, 0.98);
   color: var(--login-ink);
+  border: 1px solid rgba(11, 45, 74, 0.08);
+  border-radius: 22px;
+  box-shadow:
+    0 24px 60px rgba(7, 36, 62, 0.14),
+    0 4px 16px rgba(7, 36, 62, 0.05);
 }
 
-.login-photo .login-head .muted {
-  font-size: 15px;
-}
-
-.login-photo .login-card .field > label,
-.login-photo .login-card label {
-  font-size: 14.5px;
-  font-weight: 600;
-  color: var(--login-ink);
-}
-
-.login-photo .login-card .input-icon .input {
-  height: 48px;
-  border-radius: 12px;
-  font-size: 15px;
-  background: #fbfdfe;
-}
-
-.login-photo .login-card .link {
-  font-weight: 600;
-  color: var(--login-teal);
-}
-
-.login-photo .login-card .btn-lg {
-  height: 60px;
-  border-radius: 12px;
-  font-size: 19px;
-  font-weight: 700;
-  background: linear-gradient(90deg, var(--login-teal) 0%, var(--login-ink) 100%);
-  border-color: transparent;
-}
-
-.login-photo .login-card .btn-lg svg {
-  width: 22px;
-  height: 22px;
-}
-
-.login-photo .login-secure {
-  margin: 0;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: #e8f5fb;
-  font-size: 14.5px;
-  color: var(--login-ink);
-}
-
-.login-photo .login-secure svg {
-  width: 18px;
-  height: 18px;
-  color: var(--login-ink);
-}
-
-.login-card-copy {
-  margin: 4px 0 0;
-  text-align: center;
-  font-size: 14px;
-  color: var(--h-ink-2);
-}
-
-/* The logo opens every sign-in card, as in the owner's design; inside the app it stays hidden. */
+/* Logo inside sign-in card */
 .login-photo .login-mobile-brand,
 .login-main-full .login-mobile-brand {
   display: flex;
@@ -332,82 +337,289 @@
 }
 
 .login-photo .login-mobile-brand .brand-lockup {
-  height: 74px;
+  height: 56px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
 }
 
-/* Inside the app (change password from the menu) the card stays plain. */
-.login-main-inapp .login-card-copy {
-  display: none;
+.login-photo .login-head h2 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: var(--login-ink);
 }
 
-/*
-  The owner asked for the whole sign-in page 20% smaller on computer screens. zoom scales every size
-  at once; the page then needs 125% of the screen's height to still fill it.
-*/
-@media (min-width: 1025px) {
-  .login.login-photo {
-    zoom: 0.8;
-    min-height: 125vh;
-    background-position:
-      left -52.5vh center,
-      0 0;
+.login-photo .login-head .muted {
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: var(--login-ink-muted);
+}
+
+.login-photo .login-card .field {
+  gap: 6px;
+}
+
+.login-photo .login-card .field > label,
+.login-photo .login-card label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--login-ink);
+}
+
+.login-photo .login-card .input-icon > svg {
+  left: 13px;
+  width: 16px;
+  height: 16px;
+  color: #6b7f90;
+  transition: color 0.15s ease;
+}
+
+.login-photo .login-card .input-icon:focus-within > svg {
+  color: var(--login-teal);
+}
+
+.login-photo .login-card .input-icon .input {
+  height: 44px;
+  padding-left: 40px;
+  padding-right: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--login-border);
+  background: var(--login-field-bg);
+  color: #132c43;
+  font-size: 14px;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.login-photo .login-card .input-icon .input::placeholder {
+  color: #8798a7;
+}
+
+.login-photo .login-card .input-icon .input:hover:not(:focus) {
+  border-color: #b7cad7;
+}
+
+.login-photo .login-card .input-icon .input:focus {
+  background: #ffffff;
+  border-color: var(--login-teal);
+  box-shadow: 0 0 0 3px rgba(11, 150, 151, 0.14);
+}
+
+.login-photo .login-card .has-error .input-icon .input {
+  border-color: #d64541;
+  background: #fffafa;
+}
+
+.login-photo .login-card .has-error .input-icon .input:focus {
+  box-shadow: 0 0 0 3px rgba(214, 69, 65, 0.14);
+}
+
+.login-photo .login-card .input-suffix {
+  right: 6px;
+  color: #6b7f90;
+  border-radius: 8px;
+}
+
+.login-photo .login-card .input-suffix:hover {
+  background: rgba(11, 45, 74, 0.06);
+  color: var(--login-ink);
+}
+
+.login-photo .login-card .link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--login-teal-deep);
+}
+
+.login-photo .login-card .link:hover {
+  color: var(--login-teal);
+}
+
+.login-photo .login-card .btn-lg {
+  height: 46px;
+  border-radius: 10px;
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  color: #ffffff;
+  background: linear-gradient(90deg, #0ba49e 0%, #085a79 56%, #072947 100%);
+  border-color: transparent;
+  box-shadow: 0 8px 20px rgba(8, 52, 82, 0.22);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.18s ease,
+    filter 0.18s ease;
+}
+
+.login-photo .login-card .btn-lg:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 26px rgba(8, 52, 82, 0.28);
+  color: #ffffff;
+}
+
+.login-photo .login-card .btn-lg:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 6px 14px rgba(8, 52, 82, 0.22);
+}
+
+.login-photo .login-card .btn-lg svg {
+  width: 18px;
+  height: 18px;
+}
+
+.login-photo .login-card .alert {
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.login-photo .login-secure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 2px 0 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #ecf6fc;
+  border: 1px solid #d7ebf7;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #153755;
+  text-align: center;
+}
+
+.login-photo .login-secure svg {
+  width: 15px;
+  height: 15px;
+  color: #153755;
+  flex: none;
+}
+
+.login-card-copy {
+  margin: 2px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: #6b7d8d;
+}
+
+/* Keep the sign-in image crisp even when user previously switched the app to dark mode */
+html[data-theme='dark'] .login-photo .login-scene-img {
+  opacity: 1;
+}
+
+html[data-theme='dark'] .login-photo .login-card {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(11, 45, 74, 0.08);
+  color: var(--login-ink);
+}
+
+html[data-theme='dark'] .login-photo .login-card .alert-danger {
+  background: #fbebeb;
+  color: #b7271d;
+  border-color: #f2cfcd;
+}
+
+html[data-theme='dark'] .login-photo .login-card .alert-info {
+  background: #eaf3fa;
+  color: #1a58a8;
+  border-color: #cfe2f2;
+}
+
+/* Compact laptop height (e.g. 1280x720 / 1366x768) */
+@media (max-height: 780px) and (min-width: 1025px) {
+  .login-photo .login-brand {
+    padding: 22px clamp(24px, 3vw, 44px) 18px;
+    gap: 14px;
   }
-}
 
-@media (max-height: 820px) {
+  .login-hero-rule {
+    margin: 12px 0;
+  }
+
+  .login-modules {
+    margin-top: 16px;
+    gap: 12px 8px;
+  }
+
+  .login-module-ic {
+    width: 46px;
+    height: 46px;
+  }
+
   .login-photo .login-card {
-    padding: 28px 34px 22px;
+    padding: 26px 28px 20px;
     gap: 12px;
   }
 
   .login-photo .login-mobile-brand .brand-lockup {
-    height: 60px;
-  }
-
-  .login-photo .login-modules {
-    margin-top: 24px;
-    gap: 16px 10px;
-  }
-
-  .login-photo .login-hero-rule {
-    margin: 18px 0;
+    height: 50px;
   }
 }
 
-/* Phones and tablets: no side panel, so the building sits behind the card. */
+/* Tablets and phones: clean centered card over the hospital photo */
 @media (max-width: 1024px) {
   .login.login-photo {
     grid-template-columns: 1fr;
-    background:
-      linear-gradient(180deg, rgba(8, 40, 66, 0.35), rgba(8, 40, 66, 0.7)),
-      url('../../assets/brand/nallam-building-sm.webp') center / cover no-repeat,
-      #0b3b5e;
+  }
+
+  .login-photo .login-scene-scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(5, 29, 51, 0.42) 0%,
+      rgba(5, 29, 51, 0.62) 55%,
+      rgba(4, 22, 40, 0.78) 100%
+    );
   }
 
   .login-photo .login-brand {
     display: none;
   }
 
-  .login-photo .login-main {
-    zoom: 0.8;
-    min-height: 125vh;
-  }
-
-  .login-photo .login-main {
-    padding: 24px 16px;
-  }
-
-  .login-photo .login-main::before,
-  .login-photo .login-main::after {
+  .login-wave {
     display: none;
   }
 
+  .login-photo .login-main {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 28px 16px;
+  }
+
   .login-photo .login-card {
+    max-width: 420px;
     padding: 28px 22px 22px;
     border-radius: 20px;
+    box-shadow: 0 24px 60px rgba(3, 18, 34, 0.36);
   }
 
   .login-photo .login-mobile-brand .brand-lockup {
-    height: 56px;
+    height: 50px;
+  }
+}
+
+@media (max-width: 480px) {
+  .login-photo .login-main {
+    padding: 20px 14px;
+  }
+
+  .login-photo .login-card {
+    padding: 24px 18px 20px;
+    border-radius: 18px;
+    gap: 12px;
+  }
+
+  .login-photo .login-head h2 {
+    font-size: 23px;
+  }
+
+  .login-photo .login-card .input-icon .input {
+    font-size: 16px;
   }
 }

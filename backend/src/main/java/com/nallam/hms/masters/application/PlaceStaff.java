@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Place staff (D-046): the Super Admin says who works at each place, so a ward asks for and uses
+ * Place staff (D-047): the Super Admin says who works at each place, so a ward asks for and uses
  * stock only for its own shelf (K09 §4). The store and the pharmacy are run by their roles.
  */
 @Service

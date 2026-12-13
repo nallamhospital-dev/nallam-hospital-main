@@ -1,4 +1,4 @@
-import { apiFetch } from '@/shared/api/http';
+import { apiFetch, apiUpload } from '@/shared/api/http';
 import type { BadgeTone } from '@/shared/ui/Badge';
 
 export interface Option {
@@ -347,3 +347,128 @@ export const batchAction = (
   action: 'quarantine' | 'release' | 'write-off' | 'supplier-return',
   body?: { reason?: string; qty?: number },
 ) => post<Shelf>(`/batches/${String(batchId)}/${action}`, body);
+
+export interface GrnDraft {
+  id: number;
+  title: string;
+  payload: string;
+  updatedAt: string;
+}
+
+export interface GrnDoc {
+  fileId: number;
+  kind: 'INVOICE' | 'PHOTO';
+  name: string;
+  uploadedAt: string;
+  by: string;
+}
+
+export interface Insights {
+  stockValue: number;
+  byType: { key: string; value: number; batches: number }[];
+  expiringValue: number;
+  expiredValue: number;
+  fastMoving: { itemId: number; name: string; unit: string; out30: number; inStore: number }[];
+  notMoving: { itemId: number; name: string; unit: string; out30: number; inStore: number }[];
+}
+
+export const fetchDrafts = () => apiFetch<GrnDraft[]>('/api/v1/store/grn-drafts');
+export const saveDraft = (id: number | null, title: string, payload: string) =>
+  id == null
+    ? apiFetch<GrnDraft>('/api/v1/store/grn-drafts', { method: 'POST', body: { title, payload } })
+    : apiFetch<GrnDraft>(`/api/v1/store/grn-drafts/${String(id)}`, {
+        method: 'PUT',
+        body: { title, payload },
+      });
+export const discardDraft = (id: number) =>
+  apiFetch<undefined>(`/api/v1/store/grn-drafts/${String(id)}`, { method: 'DELETE' });
+export const fetchDocs = (grnId: string) =>
+  apiFetch<GrnDoc[]>(`/api/v1/store/grns/${grnId}/documents`);
+export const uploadDoc = (grnId: string, kind: 'INVOICE' | 'PHOTO', file: File) =>
+  apiUpload<GrnDoc[]>(`/api/v1/store/grns/${grnId}/documents?kind=${kind}`, file);
+export const docUrl = (grnId: string, fileId: number) =>
+  `/api/v1/store/grns/${grnId}/documents/${String(fileId)}`;
+export const fetchInsights = () => apiFetch<Insights>('/api/v1/store/insights');
+
+/**
+ * Reads a supplier bill saved as CSV: a header row (it may sit under the firm's name) with
+ * columns named like code/item, batch, mfg, expiry, qty, received, rate, mrp; a totals row is
+ * skipped. Dates may be dd-mm-yyyy, dd/mm/yyyy or yyyy-mm-dd.
+ */
+export interface CsvRow {
+  item: string;
+  batchNo: string;
+  mfgDate: string;
+  expiryDate: string;
+  invoiceQty: string;
+  receivedQty: string;
+  rate: string;
+  mrp: string;
+}
+
+function cells(line: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let quoted = false;
+  for (const ch of line) {
+    if (ch === '"') quoted = !quoted;
+    else if (ch === ',' && !quoted) {
+      out.push(cur.trim());
+      cur = '';
+    } else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function isoDate(v: string): string {
+  const s = v.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = /^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/.exec(s);
+  if (!m) return '';
+  const [, d = '', mo = '', y = ''] = m;
+  const year = y.length === 2 ? `20${y}` : y;
+  return `${year}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
+}
+
+export function parseBillCsv(text: string): CsvRow[] {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
+  const want: Record<keyof CsvRow, RegExp> = {
+    item: /^(code|item|item code|item name|product|particulars|description|name)$/i,
+    batchNo: /^(batch|batch no|batch no\.|batchno)$/i,
+    mfgDate: /^(mfg|mfg date|manufacture date)$/i,
+    expiryDate: /^(exp|expiry|expiry date|exp date)$/i,
+    invoiceQty: /^(qty|quantity|invoice qty|billed qty)$/i,
+    receivedQty: /^(received|received qty|recd qty)$/i,
+    rate: /^(rate|purchase rate|ptr|price)$/i,
+    mrp: /^(mrp)$/i,
+  };
+  const headerAt = lines.findIndex((l) => {
+    const c = cells(l);
+    return c.some((x) => want.item.test(x)) && c.some((x) => want.invoiceQty.test(x));
+  });
+  if (headerAt < 0) return [];
+  const head = cells(lines[headerAt] ?? '');
+  const col = (k: keyof CsvRow) => head.findIndex((h) => want[k].test(h));
+  const idx = Object.fromEntries(
+    (Object.keys(want) as (keyof CsvRow)[]).map((k) => [k, col(k)]),
+  ) as Record<keyof CsvRow, number>;
+  const get = (c: string[], k: keyof CsvRow) => (idx[k] >= 0 ? (c[idx[k]] ?? '') : '');
+  return lines
+    .slice(headerAt + 1)
+    .map(cells)
+    .filter((c) => get(c, 'item') !== '' && !/^(total|grand total)/i.test(get(c, 'item')))
+    .map((c) => {
+      const qty = get(c, 'invoiceQty');
+      return {
+        item: get(c, 'item'),
+        batchNo: get(c, 'batchNo'),
+        mfgDate: isoDate(get(c, 'mfgDate')),
+        expiryDate: isoDate(get(c, 'expiryDate')),
+        invoiceQty: qty,
+        receivedQty: get(c, 'receivedQty') || qty,
+        rate: get(c, 'rate'),
+        mrp: get(c, 'mrp'),
+      };
+    });
+}

@@ -3,6 +3,7 @@ package com.nallam.hms.store.web;
 import com.nallam.hms.common.stock.api.MovementType;
 import com.nallam.hms.store.application.Corrections;
 import com.nallam.hms.store.application.Receiving;
+import com.nallam.hms.store.application.StockInsights;
 import com.nallam.hms.store.application.StoreQueries;
 import com.nallam.hms.store.application.StoreViews;
 import com.nallam.hms.store.application.Transfers;
@@ -64,8 +65,15 @@ class StoreController {
   private final Corrections corrections;
   private final StoreQueries queries;
 
+  private final StockInsights stockInsights;
+
   StoreController(
-      Receiving receiving, Transfers transfers, Corrections corrections, StoreQueries queries) {
+      Receiving receiving,
+      Transfers transfers,
+      Corrections corrections,
+      StoreQueries queries,
+      StockInsights stockInsights) {
+    this.stockInsights = stockInsights;
     this.receiving = receiving;
     this.transfers = transfers;
     this.corrections = corrections;
@@ -165,6 +173,12 @@ class StoreController {
   List<StoreViews.AdjustmentRow> corrections(
       @RequestParam(required = false) @Size(max = 10) String status) {
     return corrections.list(status);
+  }
+
+  @GetMapping("/insights")
+  @PreAuthorize("hasAuthority('inventory.view') and hasAuthority('store.transfer')")
+  StockInsights.Insights insights() {
+    return stockInsights.store();
   }
 
   @GetMapping("/history")

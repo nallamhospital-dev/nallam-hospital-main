@@ -52,6 +52,9 @@ export interface Bill {
   balance: number;
   status: BillStatus;
   cancelReason: string | null;
+  creditType: 'CREDIT' | 'EMERGENCY' | null;
+  creditReason: string | null;
+  creditStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EMERGENCY' | null;
   payments: BillPayment[];
   createdAt: string;
   createdBy: string;
@@ -180,3 +183,48 @@ export function groupLines(lines: BillLine[]): { name: string; lines: BillLine[]
   }
   return out;
 }
+
+export const fetchDesk = () => apiFetch<BillRow[]>('/api/v1/bills/desk');
+
+export const markCredit = (id: number, type: 'CREDIT' | 'EMERGENCY', reason: string) =>
+  apiFetch<Bill>(`/api/v1/bills/${String(id)}/credit`, { method: 'POST', body: { type, reason } });
+
+export interface Amounts {
+  in: number;
+  out: number;
+  net: number;
+  receipts: number;
+}
+
+export interface ReportLine {
+  key: string;
+  label: string;
+  amounts: Amounts;
+}
+
+export interface CollectionsReport {
+  from: string;
+  to: string;
+  everyone: boolean;
+  total: Amounts;
+  byMode: ReportLine[];
+  byCounter: ReportLine[];
+  bySource: ReportLine[];
+  byCashier: ReportLine[];
+  byDay: { day: string; total: Amounts; byMode: ReportLine[] }[];
+  bills: {
+    bills: number;
+    gross: number;
+    discount: number;
+    payable: number;
+    paid: number;
+    outstanding: number;
+    cancelled: number;
+    onCredit: number;
+  };
+}
+
+export const fetchCollections = (from: string, to: string) =>
+  apiFetch<CollectionsReport>(
+    `/api/v1/reports/collections?${new URLSearchParams({ from, to }).toString()}`,
+  );

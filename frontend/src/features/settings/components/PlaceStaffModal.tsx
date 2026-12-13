@@ -15,7 +15,7 @@ interface Person {
 
 const base = (id: number) => `/api/v1/masters/stock-locations/${String(id)}/staff`;
 
-/** Who works at a place (D-046): they ask the store for stock and record its use. */
+/** Who works at a place (D-047): they ask the store for stock and record its use. */
 export function PlaceStaffModal({
   place,
   onClose,

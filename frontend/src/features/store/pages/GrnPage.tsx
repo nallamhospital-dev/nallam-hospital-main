@@ -1,17 +1,37 @@
-import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, FileUp, Printer } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { formatDate, formatDateTime, formatRupees } from '@/shared/lib/format';
 import { Alert } from '@/shared/ui/Alert';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Spinner } from '@/shared/ui/Spinner';
-import { fetchGrn, GRN_LABEL, GRN_TONE, STORE_KEY } from '../api';
+import {
+  docUrl,
+  fetchDocs,
+  fetchGrn,
+  GRN_LABEL,
+  GRN_TONE,
+  problem,
+  STORE_KEY,
+  uploadDoc,
+} from '../api';
 
 /** One received bill (demo grn.js renderDetails). Posted bills are locked. */
 export function GrnPage() {
   const { id = '' } = useParams();
   const query = useQuery({ queryKey: [...STORE_KEY, 'grn', id], queryFn: () => fetchGrn(id) });
+  const queryClient = useQueryClient();
+  const docsKey = [...STORE_KEY, 'grn-docs', id];
+  const docs = useQuery({ queryKey: docsKey, queryFn: () => fetchDocs(id) });
+  const [kind, setKind] = useState<'INVOICE' | 'PHOTO'>('INVOICE');
+  const upload = useMutation({
+    mutationFn: (file: File) => uploadDoc(id, kind, file),
+    onSuccess: (list) => {
+      queryClient.setQueryData(docsKey, list);
+    },
+  });
   if (query.isError) return <Alert tone="danger">The bill could not be loaded.</Alert>;
   if (!query.data) return <Spinner dark />;
   const g = query.data;
@@ -90,6 +110,62 @@ export function GrnPage() {
               </tr>
             </tbody>
           </table>
+        </div>
+      </section>
+      <section className="card mt-2 no-print">
+        <header className="card-head">
+          <h2>Invoice and delivery photos</h2>
+          <span className="inv-cnt">{docs.data?.length ?? 0}</span>
+        </header>
+        <div className="card-body">
+          {problem(upload.error) ? <Alert tone="danger">{problem(upload.error)}</Alert> : null}
+          <div className="row mb-1">
+            <select
+              className="input"
+              aria-label="Document kind"
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value as 'INVOICE' | 'PHOTO');
+              }}
+            >
+              <option value="INVOICE">Invoice copy</option>
+              <option value="PHOTO">Delivery photo</option>
+            </select>
+            <label className="btn btn-secondary">
+              <FileUp aria-hidden="true" />
+              {upload.isPending ? 'Uploading…' : 'Upload PDF / JPG / PNG'}
+              <input
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png"
+                className="sr-only"
+                aria-label="Upload document"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) upload.mutate(f);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          </div>
+          {docs.data?.length ? (
+            <ul className="pick-list">
+              {docs.data.map((d) => (
+                <li key={d.fileId}>
+                  <a href={docUrl(id, d.fileId)} target="_blank" rel="noreferrer">
+                    {d.kind === 'INVOICE' ? 'Invoice' : 'Photo'} · {d.name}
+                  </a>
+                  <span className="muted small">
+                    {' '}
+                    · {formatDateTime(d.uploadedAt)} · {d.by}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted small">
+              Nothing uploaded yet. Uploading later never changes stock.
+            </p>
+          )}
         </div>
       </section>
       <p className="muted small mt-1">

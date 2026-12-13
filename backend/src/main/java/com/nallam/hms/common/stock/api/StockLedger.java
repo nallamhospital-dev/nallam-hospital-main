@@ -76,6 +76,9 @@ public interface StockLedger {
   /** A quarantined batch is never sent, sold or issued (K09 §7); stock stays where it is. */
   void setQuarantine(long batchId, boolean quarantined);
 
+  /** Quantity that left the place per item in the period (any movement out). */
+  java.util.Map<Long, BigDecimal> outflow(long locationId, LocalDate from, LocalDate to);
+
   /** Batch numbers by id, for documents that list batches that may be empty now. */
   java.util.Map<Long, String> batchNumbers(java.util.Collection<Long> batchIds);
 
