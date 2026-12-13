@@ -9,6 +9,7 @@ public enum BillError implements ErrorCode {
   BAD_LINE(HttpStatus.UNPROCESSABLE_CONTENT, "Line %s: %s."),
   UNKNOWN_PATIENT(HttpStatus.UNPROCESSABLE_CONTENT, "No such patient."),
   OUTSIDE_DOCTOR(HttpStatus.UNPROCESSABLE_CONTENT, "Enter the outside doctor's name."),
+  NO_DISCOUNT(HttpStatus.UNPROCESSABLE_CONTENT, "Discounts are given on IP bills only."),
   BAD_DISCOUNT(
       HttpStatus.UNPROCESSABLE_CONTENT, "The discount must be between 0 and the bill total."),
   DISCOUNT_REASON(HttpStatus.UNPROCESSABLE_CONTENT, "Give a reason for the discount."),

@@ -23,8 +23,25 @@ describe('BillPrintPage', () => {
     expect(screen.getByText(/Rupees Five Hundred Only/)).toBeInTheDocument();
     expect(screen.getByText('Healthcare services are exempt from GST.')).toBeInTheDocument();
     expect(screen.getByText(/Cash Rs 500.00/)).toBeInTheDocument();
+    expect(screen.queryByText('Discount')).not.toBeInTheDocument();
+    expect(screen.queryByText('Discount :')).not.toBeInTheDocument();
     await vi.waitFor(() => {
       expect(print).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('still prints the discount line of a bill saved with one before D-050', async () => {
+    fakeServer({
+      'GET /api/v1/auth/me': { status: 200, body: aUser({ permissions: ['hbill.view'] }) },
+      'GET /api/v1/bills/7': {
+        status: 200,
+        body: aBill({ discount: 50, discountReason: 'Senior citizen', net: 450, payable: 450 }),
+      },
+      'GET /api/v1/print-profile': profile,
+    });
+    renderRoutes([{ path: '/billing/print/:id', element: <BillPrintPage /> }], '/billing/print/7');
+    expect(await screen.findByText(/\(Senior citizen\)/)).toBeInTheDocument();
+    expect(screen.getByText('Discount')).toBeInTheDocument();
+    expect(screen.getByText('Discount :')).toBeInTheDocument();
   });
 });

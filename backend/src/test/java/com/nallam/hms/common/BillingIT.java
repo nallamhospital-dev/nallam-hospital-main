@@ -161,15 +161,15 @@ class BillingIT {
                 bill(
                     patientId,
                     List.of(Map.of("tariffId", ecg, "qty", 1), Map.of("tariffId", inj, "qty", 2)),
-                    "50",
-                    "Senior citizen",
-                    List.of(cash("450"))))
+                    null,
+                    null,
+                    List.of(cash("500"))))
             .andExpect(status().isCreated())
             .andExpect(
                 jsonPath("$.billNo")
                     .value(org.hamcrest.Matchers.matchesPattern("HB-\\d{4}-\\d{5}")))
             .andExpect(jsonPath("$.gross").value(500.0))
-            .andExpect(jsonPath("$.payable").value(450.0))
+            .andExpect(jsonPath("$.payable").value(500.0))
             .andExpect(jsonPath("$.status").value("PAID"))
             .andExpect(jsonPath("$.lines.length()").value(2))
             .andExpect(jsonPath("$.payments[0].receiptNo").exists());
@@ -189,7 +189,7 @@ class BillingIT {
         .andExpect(jsonPath("$.status").value("CANCEL_PENDING"));
     reception
         .browser()
-        .post("/api/v1/bills/" + billId + "/refund", Map.of("payment", List.of(cash("450"))))
+        .post("/api/v1/bills/" + billId + "/refund", Map.of("payment", List.of(cash("500"))))
         .andExpect(status().isConflict());
 
     ResultActions inbox = owner.browser().get("/api/v1/approvals").andExpect(status().isOk());
@@ -206,15 +206,15 @@ class BillingIT {
 
     reception
         .browser()
-        .post("/api/v1/bills/" + billId + "/refund", Map.of("payment", List.of(cash("400"))))
+        .post("/api/v1/bills/" + billId + "/refund", Map.of("payment", List.of(cash("450"))))
         .andExpect(status().isUnprocessableContent())
         .andExpect(jsonPath("$.code").value("REFUND_AMOUNT"));
     reception
         .browser()
-        .post("/api/v1/bills/" + billId + "/refund", Map.of("payment", List.of(cash("450"))))
+        .post("/api/v1/bills/" + billId + "/refund", Map.of("payment", List.of(cash("500"))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("CANCELLED"))
-        .andExpect(jsonPath("$.refunded").value(450.0))
+        .andExpect(jsonPath("$.refunded").value(500.0))
         .andExpect(jsonPath("$.payments.length()").value(2));
 
     String today = LocalDate.now(clock).toString();
@@ -226,29 +226,85 @@ class BillingIT {
   }
 
   @Test
-  void aDiscountAboveTheLimitWaitsForTheOwnerAndARejectionBillsTheFullPrice() throws Exception {
+  void aHospitalBillRefusesAnyDiscountSavesNothingAndAsksNobody() throws Exception {
+    Person reception = person("RECEPTION");
+    long patientId = patient(reception);
+    long xray = service("Xray test " + System.nanoTime(), "INVESTIGATION", "1000.00");
+    List<Map<String, Object>> lines = List.of(Map.of("tariffId", xray, "qty", 1));
+    reception
+        .browser()
+        .post("/api/v1/shifts", Map.of("slotName", "Morning", "count", Map.of(500, 2)))
+        .andExpect(status().isCreated());
+
+    for (String discount : List.of("50", "300", "0.01", "-10")) {
+      reception
+          .browser()
+          .post("/api/v1/bills", bill(patientId, lines, discount, "Staff family", null))
+          .andExpect(status().isUnprocessableContent())
+          .andExpect(jsonPath("$.code").value("NO_DISCOUNT"))
+          .andExpect(jsonPath("$.message").value("Discounts are given on IP bills only."));
+    }
+    reception
+        .browser()
+        .post("/api/v1/bills", bill(patientId, lines, "100", "Staff family", List.of(cash("900"))))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("NO_DISCOUNT"));
+    assertThat(countFor("bills", patientId)).isZero();
+    assertThat(countFor("approval_requests", patientId)).isZero();
+    assertThat(countFor("payments", patientId)).isZero();
+
+    reception
+        .browser()
+        .post("/api/v1/bills", bill(patientId, lines, "0", null, List.of(cash("1000"))))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.gross").value(1000.0))
+        .andExpect(jsonPath("$.discount").value(0.0))
+        .andExpect(jsonPath("$.payable").value(1000.0))
+        .andExpect(jsonPath("$.status").value("PAID"));
+    assertThat(countFor("approval_requests", patientId)).isZero();
+  }
+
+  /** Bills saved before D-050 may still wait on a discount; the owner's answer must still land. */
+  @Test
+  void aDiscountSavedBeforeTheRuleChangeStillTakesTheOwnersAnswer() throws Exception {
     Person reception = person("RECEPTION");
     Person owner = person("SUPER_ADMIN");
     long patientId = patient(reception);
     long xray = service("Xray test " + System.nanoTime(), "INVESTIGATION", "1000.00");
-    List<Map<String, Object>> lines = List.of(Map.of("tariffId", xray, "qty", 1));
-
-    reception
-        .browser()
-        .post("/api/v1/bills", bill(patientId, lines, "300", "Staff family", List.of(cash("700"))))
-        .andExpect(status().isUnprocessableContent())
-        .andExpect(jsonPath("$.code").value("DISCOUNT_WAITING"));
     ResultActions made =
         reception
             .browser()
-            .post("/api/v1/bills", bill(patientId, lines, "300", "Staff family", null))
-            .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.status").value("DISCOUNT_PENDING"));
+            .post(
+                "/api/v1/bills",
+                bill(patientId, List.of(Map.of("tariffId", xray, "qty", 1)), null, null, null))
+            .andExpect(status().isCreated());
     int billId = read(made, "$.id");
+    jdbc.sql(
+            "INSERT INTO approval_requests (type, ref_type, ref_id, ref_label, patient_id, amount,"
+                + " pct, reason, status, requested_by, requested_at) VALUES ('HOSPITAL_DISCOUNT',"
+                + " 'BILL', :bill, 'old bill', :patient, 300, 30, 'Staff family', 'PENDING', :by,"
+                + " NOW(3))")
+        .param("bill", billId)
+        .param("patient", patientId)
+        .param("by", reception.user().getId())
+        .update();
+    long requestId =
+        jdbc.sql("SELECT id FROM approval_requests WHERE ref_type = 'BILL' AND ref_id = :bill")
+            .param("bill", billId)
+            .query(Long.class)
+            .single();
+    jdbc.sql(
+            "UPDATE bills SET discount = 300, discount_reason = 'Staff family', net = 700,"
+                + " payable = 700, status = 'DISCOUNT_PENDING', approval_id = :req WHERE id = :bill")
+        .param("req", requestId)
+        .param("bill", billId)
+        .update();
+    reception
+        .browser()
+        .get("/api/v1/bills/" + billId)
+        .andExpect(jsonPath("$.discount").value(300.0))
+        .andExpect(jsonPath("$.status").value("DISCOUNT_PENDING"));
 
-    ResultActions inbox = owner.browser().get("/api/v1/approvals");
-    int requestId =
-        ((List<Integer>) read(inbox, "$.items[?(@.refId == " + billId + ")].id")).getFirst();
     owner
         .browser()
         .post(
@@ -261,6 +317,13 @@ class BillingIT {
         .andExpect(jsonPath("$.status").value("UNPAID"))
         .andExpect(jsonPath("$.discount").value(0.0))
         .andExpect(jsonPath("$.payable").value(1000.0));
+  }
+
+  private long countFor(String table, long patientId) {
+    return jdbc.sql("SELECT COUNT(*) FROM " + table + " WHERE patient_id = :p")
+        .param("p", patientId)
+        .query(Long.class)
+        .single();
   }
 
   @Test

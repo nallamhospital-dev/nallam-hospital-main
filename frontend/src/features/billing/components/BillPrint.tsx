@@ -72,10 +72,12 @@ export function BillPrint({ bill: b, printedBy }: { bill: Bill; printedBy: strin
       <PrintTotals
         notes={
           <>
-            <p>
-              <b>Discount</b> - {printMoney(b.discount)}
-              {b.discountReason ? ` (${b.discountReason})` : ''}
-            </p>
+            {b.discount ? (
+              <p>
+                <b>Discount</b> - {printMoney(b.discount)}
+                {b.discountReason ? ` (${b.discountReason})` : ''}
+              </p>
+            ) : null}
             {modes ? (
               <p>
                 <b>Payment Mode</b> - {modes}
@@ -93,7 +95,7 @@ export function BillPrint({ bill: b, printedBy }: { bill: Bill; printedBy: strin
         }
         totals={[
           ['Total', b.gross],
-          ['Discount', b.discount],
+          ...(b.discount ? [['Discount', b.discount] as const] : []),
           ['Net Amount', b.net],
           ['Round Off', b.roundOff],
           ['Paid', b.paid],
