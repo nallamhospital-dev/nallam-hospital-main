@@ -22,6 +22,13 @@ import { ReceiptPage } from '@/features/payments/pages/ReceiptPage';
 import { MyShiftPage } from '@/features/shifts/pages/MyShiftPage';
 import { ShiftRegisterPage } from '@/features/shifts/pages/ShiftRegisterPage';
 import { ShiftReportPage } from '@/features/shifts/pages/ShiftReportPage';
+import { CorrectionsPage } from '@/features/store/pages/CorrectionsPage';
+import { GrnPage } from '@/features/store/pages/GrnPage';
+import { ReceiveStockPage } from '@/features/store/pages/ReceiveStockPage';
+import { ReceivedStockPage } from '@/features/store/pages/ReceivedStockPage';
+import { StockHistoryPage } from '@/features/store/pages/StockHistoryPage';
+import { StoreStockPage } from '@/features/store/pages/StoreStockPage';
+import { TransfersPage } from '@/features/store/pages/TransfersPage';
 import { RequireAuth } from './auth/RequireAuth';
 import { ClinicalMastersPage } from '@/features/masters/pages/ClinicalMastersPage';
 import { ItemListPage } from '@/features/masters/pages/ItemListPage';
@@ -61,6 +68,43 @@ export const router = createBrowserRouter([
       {
         element: <RequirePermission code="alerts.view" />,
         children: [{ path: '/alerts', element: <AlertsPage />, handle: meta('Alerts') }],
+      },
+      {
+        element: <RequirePermission code="inventory.view" />,
+        children: [
+          { path: '/store/stock', element: <StoreStockPage />, handle: meta('Store Stock') },
+        ],
+      },
+      {
+        element: <RequirePermission code="grn.create" />,
+        children: [
+          { path: '/grn/new', element: <ReceiveStockPage />, handle: meta('Receive Stock') },
+        ],
+      },
+      {
+        element: <RequirePermission code="grn.view" />,
+        children: [
+          { path: '/grn', element: <ReceivedStockPage />, handle: meta('Received Stock') },
+          { path: '/grn/:id', element: <GrnPage />, handle: meta('Received Stock') },
+        ],
+      },
+      {
+        element: <RequirePermission code="store.transfer" />,
+        children: [
+          { path: '/transfers', element: <TransfersPage />, handle: meta('Store → Pharmacy') },
+        ],
+      },
+      {
+        element: <RequirePermission code="adjustment.view" />,
+        children: [
+          { path: '/adjustments', element: <CorrectionsPage />, handle: meta('Stock Corrections') },
+        ],
+      },
+      {
+        element: <RequirePermission code="movement.view" />,
+        children: [
+          { path: '/movements', element: <StockHistoryPage />, handle: meta('Stock History') },
+        ],
       },
       {
         element: <RequirePermission anyOf={['hbill.create', 'billing.walkin']} />,

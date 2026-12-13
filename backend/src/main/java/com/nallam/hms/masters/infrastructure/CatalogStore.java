@@ -3,6 +3,7 @@ package com.nallam.hms.masters.infrastructure;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -150,6 +151,34 @@ public class CatalogStore {
             .param("version", version)
             .update()
         == 1;
+  }
+
+  public List<Item> itemsByIds(Collection<Long> ids) {
+    if (ids.isEmpty()) {
+      return List.of();
+    }
+    return jdbc.sql("SELECT " + ITEM_COLUMNS + " FROM items WHERE id IN (:ids)")
+        .param("ids", ids)
+        .query(CatalogStore::item)
+        .list();
+  }
+
+  /** Active non-lab items; {@code q} null lists all of them (store screens). */
+  public List<Item> searchStockItems(String q, int limit) {
+    String where = " WHERE active = TRUE AND item_type <> 'LAB'";
+    var spec =
+        q == null || q.isBlank()
+            ? jdbc.sql(
+                "SELECT " + ITEM_COLUMNS + " FROM items" + where + " ORDER BY brand_name LIMIT :n")
+            : jdbc.sql(
+                    "SELECT "
+                        + ITEM_COLUMNS
+                        + " FROM items"
+                        + where
+                        + " AND (code LIKE :q ESCAPE '!' OR brand_name LIKE :q ESCAPE '!'"
+                        + " OR generic_name LIKE :q ESCAPE '!') ORDER BY brand_name LIMIT :n")
+                .param("q", "%" + escape(q.strip()) + "%");
+    return spec.param("n", limit).query(CatalogStore::item).list();
   }
 
   public Optional<Item> item(long id) {

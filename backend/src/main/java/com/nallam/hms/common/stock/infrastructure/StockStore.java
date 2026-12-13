@@ -1,6 +1,7 @@
 package com.nallam.hms.common.stock.infrastructure;
 
 import com.nallam.hms.common.stock.api.MovementType;
+import com.nallam.hms.common.stock.api.StockLedger;
 import com.nallam.hms.common.stock.api.StockLedger.BatchStock;
 import com.nallam.hms.common.stock.api.StockLedger.Move;
 import com.nallam.hms.common.stock.api.StockLedger.Movement;
@@ -153,6 +154,115 @@ public class StockStore {
         .param("l", locationId)
         .query(BigDecimal.class)
         .single();
+  }
+
+  public List<StockLedger.Balance> balancesAt(long locationId) {
+    return jdbc.sql(
+            """
+            SELECT s.item_id, b.id, b.batch_no, b.expiry_date, b.mrp, b.purchase_rate, s.qty
+            FROM stock_balances s JOIN batches b ON b.id = s.batch_id
+            WHERE s.location_id = :l AND s.qty > 0
+            ORDER BY s.item_id, b.expiry_date, b.id
+            """)
+        .param("l", locationId)
+        .query(
+            (rs, row) ->
+                new StockLedger.Balance(
+                    rs.getLong(1),
+                    rs.getLong(2),
+                    rs.getString(3),
+                    rs.getObject(4, LocalDate.class),
+                    rs.getBigDecimal(5),
+                    rs.getBigDecimal(6),
+                    rs.getBigDecimal(7)))
+        .list();
+  }
+
+  public java.util.Map<Long, String> batchNumbers(java.util.Collection<Long> ids) {
+    java.util.Map<Long, String> out = new java.util.HashMap<>();
+    if (ids.isEmpty()) {
+      return out;
+    }
+    jdbc.sql("SELECT id, batch_no FROM batches WHERE id IN (:ids)")
+        .param("ids", ids)
+        .query((rs, row) -> out.put(rs.getLong(1), rs.getString(2)))
+        .list();
+    return out;
+  }
+
+  public BigDecimal balance(long batchId, long locationId) {
+    return jdbc.sql("SELECT qty FROM stock_balances WHERE batch_id = :b AND location_id = :l")
+        .param("b", batchId)
+        .param("l", locationId)
+        .query(BigDecimal.class)
+        .optional()
+        .orElse(BigDecimal.ZERO);
+  }
+
+  public List<StockLedger.HistoryLine> history(StockLedger.HistoryFilter f, int page, int size) {
+    return where(
+            jdbc.sql(
+                "SELECT m.id, m.at, m.item_id, m.batch_id, b.batch_no, m.location_id, m.type,"
+                    + " m.qty_in, m.qty_out, m.balance_after, m.ref_type, m.ref_id, m.user_id, m.reason"
+                    + " FROM stock_movements m JOIN batches b ON b.id = m.batch_id"
+                    + clause(f)
+                    + " ORDER BY m.id DESC LIMIT :n OFFSET :o"),
+            f)
+        .param("n", size)
+        .param("o", (long) page * size)
+        .query(
+            (rs, row) ->
+                new StockLedger.HistoryLine(
+                    rs.getLong(1),
+                    rs.getObject(2, LocalDateTime.class),
+                    rs.getLong(3),
+                    rs.getLong(4),
+                    rs.getString(5),
+                    rs.getLong(6),
+                    MovementType.valueOf(rs.getString(7)),
+                    rs.getBigDecimal(8),
+                    rs.getBigDecimal(9),
+                    rs.getBigDecimal(10),
+                    rs.getString(11),
+                    (Long) rs.getObject(12, Long.class),
+                    rs.getLong(13),
+                    rs.getString(14)))
+        .list();
+  }
+
+  public long historyCount(StockLedger.HistoryFilter f) {
+    return where(jdbc.sql("SELECT COUNT(*) FROM stock_movements m" + clause(f)), f)
+        .query(Long.class)
+        .single();
+  }
+
+  private static String clause(StockLedger.HistoryFilter f) {
+    StringBuilder w = new StringBuilder(" WHERE m.business_date BETWEEN :from AND :to");
+    if (f.locationId() != null) {
+      w.append(" AND m.location_id = :place");
+    }
+    if (f.itemId() != null) {
+      w.append(" AND m.item_id = :item");
+    }
+    if (f.type() != null) {
+      w.append(" AND m.type = :type");
+    }
+    return w.toString();
+  }
+
+  private static JdbcClient.StatementSpec where(
+      JdbcClient.StatementSpec spec, StockLedger.HistoryFilter f) {
+    spec = spec.param("from", f.from()).param("to", f.to());
+    if (f.locationId() != null) {
+      spec = spec.param("place", f.locationId());
+    }
+    if (f.itemId() != null) {
+      spec = spec.param("item", f.itemId());
+    }
+    if (f.type() != null) {
+      spec = spec.param("type", f.type().name());
+    }
+    return spec;
   }
 
   public List<BatchStock> batchesAt(long itemId, long locationId) {

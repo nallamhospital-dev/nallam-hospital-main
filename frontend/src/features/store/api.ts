@@ -1,0 +1,254 @@
+import { apiFetch } from '@/shared/api/http';
+import type { BadgeTone } from '@/shared/ui/Badge';
+
+export interface Option {
+  id: number;
+  code: string | null;
+  name: string;
+  type: string;
+  unit: string;
+}
+
+export interface GrnLine {
+  lineNo: number;
+  itemId: number;
+  itemName: string;
+  unit: string;
+  batchNo: string;
+  mfgDate: string | null;
+  expiryDate: string | null;
+  invoiceQty: number;
+  receivedQty: number;
+  rate: number;
+  mrp: number | null;
+  gstPct: number;
+  amount: number;
+}
+
+export type GrnStatus = 'PENDING_APPROVAL' | 'POSTED' | 'REJECTED';
+
+export interface Grn {
+  id: number;
+  grnNo: string;
+  supplier: string;
+  invoiceNo: string;
+  invoiceDate: string;
+  docsNote: string | null;
+  subtotal: number;
+  tax: number;
+  total: number;
+  exceptions: string | null;
+  status: GrnStatus;
+  createdAt: string;
+  createdBy: string;
+  postedAt: string | null;
+  lines: GrnLine[];
+}
+
+export interface GrnRow {
+  id: number;
+  grnNo: string;
+  supplier: string;
+  invoiceNo: string;
+  invoiceDate: string;
+  total: number;
+  status: GrnStatus;
+  exceptions: string | null;
+  createdAt: string;
+  createdBy: string;
+}
+
+export interface NewGrnLine {
+  itemId: number;
+  batchNo: string;
+  mfgDate: string | null;
+  expiryDate: string | null;
+  invoiceQty: string;
+  receivedQty: string;
+  rate: string;
+  mrp: string | null;
+}
+
+export interface BatchRow {
+  batchId: number;
+  batchNo: string;
+  expiryDate: string | null;
+  mrp: number | null;
+  rate: number | null;
+  qty: number;
+}
+
+export interface ShelfItem {
+  itemId: number;
+  code: string | null;
+  name: string;
+  type: 'MEDICINE' | 'CONSUMABLE' | 'GENERAL' | 'LAB';
+  unit: string;
+  qty: number;
+  reorderLevel: number;
+  nearestExpiry: string | null;
+  low: boolean;
+  out: boolean;
+  expiring: boolean;
+  expired: boolean;
+  batches: BatchRow[];
+}
+
+export interface Shelf {
+  place: string;
+  items: ShelfItem[];
+}
+
+export interface RefillSuggestion {
+  itemId: number;
+  name: string;
+  unit: string;
+  pharmacyQty: number;
+  reorderLevel: number;
+  storeQty: number;
+}
+
+export interface TransferRow {
+  id: number;
+  transferNo: string;
+  from: string;
+  to: string;
+  note: string | null;
+  at: string;
+  by: string;
+  lines: { itemName: string; batchNo: string; qty: number }[];
+}
+
+export interface AdjustmentRow {
+  id: number;
+  adjNo: string;
+  place: string;
+  itemName: string;
+  batchNo: string;
+  systemQty: number;
+  physicalQty: number;
+  reason: string;
+  description: string;
+  highValue: boolean;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  requestedAt: string;
+  requestedBy: string;
+}
+
+export interface HistoryRow {
+  id: number;
+  at: string;
+  itemName: string;
+  batchNo: string;
+  place: string;
+  type: string;
+  qtyIn: number;
+  qtyOut: number;
+  balanceAfter: number;
+  ref: string | null;
+  by: string;
+}
+
+export interface HistoryPage {
+  rows: HistoryRow[];
+  total: number;
+  page: number;
+  size: number;
+}
+
+export const STORE_KEY = ['store'] as const;
+
+export const ymd = (d: Date) =>
+  `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+export const searchItems = (q: string, signal?: AbortSignal) =>
+  apiFetch<Option[]>(
+    `/api/v1/store/items?${new URLSearchParams({ q }).toString()}`,
+    signal ? { signal } : {},
+  );
+export const fetchSuppliers = () => apiFetch<Option[]>('/api/v1/store/suppliers');
+export const receiveGrn = (body: {
+  supplierId: number;
+  invoiceNo: string;
+  invoiceDate: string;
+  docsNote: string;
+  lines: NewGrnLine[];
+}) => apiFetch<Grn>('/api/v1/store/grns', { method: 'POST', body });
+export const fetchGrns = (from: string, to: string) =>
+  apiFetch<GrnRow[]>(`/api/v1/store/grns?${new URLSearchParams({ from, to }).toString()}`);
+export const fetchGrn = (id: string) =>
+  apiFetch<Grn>(`/api/v1/store/grns/${encodeURIComponent(id)}`);
+export const fetchShelf = (place: 'CENTRAL_STORE' | 'PHARMACY') =>
+  apiFetch<Shelf>(`/api/v1/store/shelf/${place}`);
+export const fetchSuggestions = () =>
+  apiFetch<RefillSuggestion[]>('/api/v1/store/transfers/suggestions');
+export const sendToPharmacy = (lines: { batchId: number; qty: number }[], note: string) =>
+  apiFetch<TransferRow>('/api/v1/store/transfers', { method: 'POST', body: { lines, note } });
+export const fetchTransfers = (from: string, to: string) =>
+  apiFetch<TransferRow[]>(
+    `/api/v1/store/transfers?${new URLSearchParams({ from, to }).toString()}`,
+  );
+export const raiseCorrection = (body: {
+  place: string;
+  batchId: number;
+  physicalQty: number;
+  reason: string;
+  description: string;
+}) => apiFetch<AdjustmentRow>('/api/v1/store/corrections', { method: 'POST', body });
+export const fetchCorrections = () => apiFetch<AdjustmentRow[]>('/api/v1/store/corrections');
+export const fetchHistory = (p: {
+  from: string;
+  to: string;
+  place: string;
+  type: string;
+  page: number;
+}) => {
+  const q = new URLSearchParams({ from: p.from, to: p.to, page: String(p.page) });
+  if (p.place) q.set('place', p.place);
+  if (p.type) q.set('type', p.type);
+  return apiFetch<HistoryPage>(`/api/v1/store/history?${q.toString()}`);
+};
+
+export const TYPE_LABEL: Record<string, string> = {
+  MEDICINE: 'Medicines',
+  CONSUMABLE: 'Consumables',
+  GENERAL: 'General items',
+  LAB: 'Lab items',
+};
+
+export const MOVE_LABEL: Record<string, string> = {
+  GRN: 'From supplier',
+  TRANSFER_OUT: 'Sent out',
+  TRANSFER_IN: 'Received',
+  SALE: 'Sale',
+  RETURN: 'Return',
+  IP_ISSUE: 'IP issue',
+  IP_RETURN: 'IP return',
+  LAB_USE: 'Lab use',
+  ADJUSTMENT: 'Correction',
+  EXPIRY: 'Expired write-off',
+};
+
+export const REASONS: [string, string][] = [
+  ['COUNT_MISMATCH', 'Count mismatch'],
+  ['DAMAGED', 'Damaged'],
+  ['LOST', 'Lost / missing'],
+  ['FOUND', 'Found extra'],
+  ['EXPIRED_FOUND', 'Expired found on shelf'],
+  ['ENTRY_ERROR', 'Entry error'],
+  ['OTHER', 'Other'],
+];
+
+export const problem = (e: unknown) =>
+  e instanceof Error ? e.message : e ? 'The server could not be reached. Try again.' : null;
+
+export const GRN_TONE: Record<GrnStatus, BadgeTone> = {
+  POSTED: 'success',
+  PENDING_APPROVAL: 'warning',
+  REJECTED: 'danger',
+};
+export const GRN_LABEL: Record<GrnStatus, string> = {
+  POSTED: 'Posted',
+  PENDING_APPROVAL: 'Waiting for owner',
+  REJECTED: 'Rejected',
+};

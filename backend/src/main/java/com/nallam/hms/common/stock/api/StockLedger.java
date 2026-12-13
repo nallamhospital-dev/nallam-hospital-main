@@ -38,7 +38,50 @@ public interface StockLedger {
 
   record BatchStock(long batchId, String batchNo, LocalDate expiryDate, BigDecimal qty) {}
 
+  /** A batch with stock at a place, with its prices (Store Stock, transfers, corrections). */
+  record Balance(
+      long itemId,
+      long batchId,
+      String batchNo,
+      LocalDate expiryDate,
+      BigDecimal mrp,
+      BigDecimal purchaseRate,
+      BigDecimal qty) {}
+
+  record HistoryFilter(
+      LocalDate from, LocalDate to, Long locationId, Long itemId, MovementType type) {}
+
+  record HistoryLine(
+      long id,
+      LocalDateTime at,
+      long itemId,
+      long batchId,
+      String batchNo,
+      long locationId,
+      MovementType type,
+      BigDecimal qtyIn,
+      BigDecimal qtyOut,
+      BigDecimal balanceAfter,
+      String refType,
+      Long refId,
+      long userId,
+      String reason) {}
+
   Movement move(Move move);
+
+  /** Every batch with stock above zero at the place. */
+  List<Balance> balancesAt(long locationId);
+
+  /** Batch numbers by id, for documents that list batches that may be empty now. */
+  java.util.Map<Long, String> batchNumbers(java.util.Collection<Long> batchIds);
+
+  /** One batch at one place; zero when it never had stock there. */
+  BigDecimal balance(long batchId, long locationId);
+
+  /** Newest first, at most {@code size} rows. */
+  List<HistoryLine> history(HistoryFilter filter, int page, int size);
+
+  long historyCount(HistoryFilter filter);
 
   /** Sum over every batch of the item at the place. */
   BigDecimal available(long itemId, long locationId);

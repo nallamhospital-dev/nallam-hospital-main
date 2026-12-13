@@ -14,7 +14,7 @@
       "platform :: security",
       "platform :: settings",
       "patient :: patient",
-      "masters :: tariff"
+      "masters :: catalog"
     })
 package com.nallam.hms.common;
 

@@ -61,6 +61,36 @@ class StockBook implements StockLedger {
 
   @Override
   @Transactional(readOnly = true)
+  public List<Balance> balancesAt(long locationId) {
+    return store.balancesAt(locationId);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public java.util.Map<Long, String> batchNumbers(java.util.Collection<Long> batchIds) {
+    return store.batchNumbers(batchIds);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public BigDecimal balance(long batchId, long locationId) {
+    return store.balance(batchId, locationId);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<HistoryLine> history(HistoryFilter filter, int page, int size) {
+    return store.history(filter, Math.max(0, page), Math.clamp(size, 1, 200));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public long historyCount(HistoryFilter filter) {
+    return store.historyCount(filter);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
   public BigDecimal available(long itemId, long locationId) {
     return store.available(itemId, locationId);
   }

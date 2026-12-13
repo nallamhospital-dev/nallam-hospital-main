@@ -1,0 +1,134 @@
+package com.nallam.hms.store.application;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/** What the store screens read. */
+public final class StoreViews {
+
+  private StoreViews() {}
+
+  public record GrnLine(
+      int lineNo,
+      long itemId,
+      String itemName,
+      String unit,
+      String batchNo,
+      LocalDate mfgDate,
+      LocalDate expiryDate,
+      BigDecimal invoiceQty,
+      BigDecimal receivedQty,
+      BigDecimal rate,
+      BigDecimal mrp,
+      BigDecimal gstPct,
+      BigDecimal amount) {}
+
+  public record Grn(
+      long id,
+      String grnNo,
+      String supplier,
+      String invoiceNo,
+      LocalDate invoiceDate,
+      String docsNote,
+      BigDecimal subtotal,
+      BigDecimal tax,
+      BigDecimal total,
+      String exceptions,
+      String status,
+      LocalDateTime createdAt,
+      String createdBy,
+      LocalDateTime postedAt,
+      List<GrnLine> lines) {}
+
+  public record GrnRow(
+      long id,
+      String grnNo,
+      String supplier,
+      String invoiceNo,
+      LocalDate invoiceDate,
+      BigDecimal total,
+      String status,
+      String exceptions,
+      LocalDateTime createdAt,
+      String createdBy) {}
+
+  public record BatchRow(
+      long batchId,
+      String batchNo,
+      LocalDate expiryDate,
+      BigDecimal mrp,
+      BigDecimal rate,
+      BigDecimal qty) {}
+
+  /** One item on a shelf with its flags (K09 §8). */
+  public record ShelfItem(
+      long itemId,
+      String code,
+      String name,
+      String type,
+      String unit,
+      BigDecimal qty,
+      BigDecimal reorderLevel,
+      LocalDate nearestExpiry,
+      boolean low,
+      boolean out,
+      boolean expiring,
+      boolean expired,
+      List<BatchRow> batches) {}
+
+  public record Shelf(String place, List<ShelfItem> items) {}
+
+  public record RefillSuggestion(
+      long itemId,
+      String name,
+      String unit,
+      BigDecimal pharmacyQty,
+      BigDecimal reorderLevel,
+      BigDecimal storeQty) {}
+
+  public record TransferRow(
+      long id,
+      String transferNo,
+      String from,
+      String to,
+      String note,
+      LocalDateTime at,
+      String by,
+      List<TransferLine> lines) {}
+
+  public record TransferLine(String itemName, String batchNo, BigDecimal qty) {}
+
+  public record AdjustmentRow(
+      long id,
+      String adjNo,
+      String place,
+      String itemName,
+      String batchNo,
+      BigDecimal systemQty,
+      BigDecimal physicalQty,
+      String reason,
+      String description,
+      boolean highValue,
+      String status,
+      LocalDateTime requestedAt,
+      String requestedBy) {}
+
+  public record HistoryRow(
+      long id,
+      LocalDateTime at,
+      String itemName,
+      String batchNo,
+      String place,
+      String type,
+      BigDecimal qtyIn,
+      BigDecimal qtyOut,
+      BigDecimal balanceAfter,
+      String ref,
+      String by) {}
+
+  public record HistoryPage(List<HistoryRow> rows, long total, int page, int size) {}
+
+  public record Option(long id, String code, String name, String type, String unit) {}
+}
