@@ -14,6 +14,7 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { Input } from '@/shared/ui/Input';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Spinner } from '@/shared/ui/Spinner';
+import { SettingRow } from '@/shared/ui/SettingRow';
 import { Switch } from '@/shared/ui/Switch';
 import {
   addNetwork,
@@ -123,25 +124,25 @@ function NetworkAccess({ overview }: { overview: NetworkOverview }) {
           applies them.
         </Alert>
       ) : null}
-      <div className="row mb-2 net-switches">
-        <Switch
+      <div className="setting-rows">
+        <SettingRow
+          title="Restrict staff and managers to these addresses"
+          description="Sign-in works only from the connections marked Allowed below."
           checked={switches.restrictStaff}
           disabled={saveSwitches.isPending}
           onChange={(on) => {
             saveSwitches.mutate({ ...switches, restrictStaff: on });
           }}
-        >
-          Restrict staff and managers to these addresses
-        </Switch>
-        <Switch
+        />
+        <SettingRow
+          title="Owner can sign in from anywhere"
+          description="Lets the owner check the hospital from home or while travelling."
           checked={switches.ownerAnywhere}
           disabled={saveSwitches.isPending}
           onChange={(on) => {
             saveSwitches.mutate({ ...switches, ownerAnywhere: on });
           }}
-        >
-          Owner can sign in from anywhere
-        </Switch>
+        />
       </div>
       {switches.restrictStaff ? null : (
         <Alert tone="warning">

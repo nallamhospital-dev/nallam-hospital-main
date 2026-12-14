@@ -20,6 +20,21 @@ import { DayClosingPage } from '@/features/billing/pages/DayClosingPage';
 import { BillPrintPage } from '@/features/billing/pages/BillPrintPage';
 import { BillRegisterPage } from '@/features/billing/pages/BillRegisterPage';
 import { NewBillPage } from '@/features/billing/pages/NewBillPage';
+import { DoctorQueuePage } from '@/features/op/pages/DoctorQueuePage';
+import { NewVisitPage } from '@/features/op/pages/NewVisitPage';
+import { OpDeskPage } from '@/features/op/pages/OpDeskPage';
+import { OpRegisterPage } from '@/features/op/pages/OpRegisterPage';
+import { OpSheetPrintPage } from '@/features/op/pages/OpSheetPrintPage';
+import { TokenDisplayPage } from '@/features/op/pages/TokenDisplayPage';
+import { VisitPage } from '@/features/op/pages/VisitPage';
+import { VitalsQueuePage } from '@/features/op/pages/VitalsQueuePage';
+import { PharmacyInsightsPage } from '@/features/pharmacy/pages/PharmacyInsightsPage';
+import { PharmacySalePage } from '@/features/pharmacy/pages/PharmacySalePage';
+import { ReturnsPage } from '@/features/pharmacy/pages/ReturnsPage';
+import { SalePage } from '@/features/pharmacy/pages/SalePage';
+import { SalePrintPage } from '@/features/pharmacy/pages/SalePrintPage';
+import { SalesRegisterPage } from '@/features/pharmacy/pages/SalesRegisterPage';
+import { StockCountPage } from '@/features/pharmacy/pages/StockCountPage';
 import { ReceiptPage } from '@/features/payments/pages/ReceiptPage';
 import { MyShiftPage } from '@/features/shifts/pages/MyShiftPage';
 import { ShiftRegisterPage } from '@/features/shifts/pages/ShiftRegisterPage';
@@ -167,6 +182,88 @@ export const router = createBrowserRouter([
           { path: '/billing/bills', element: <BillRegisterPage />, handle: meta('Bill Register') },
           { path: '/billing/bills/:id', element: <BillPage />, handle: meta('Bill') },
           { path: '/billing/print/:id', element: <BillPrintPage />, handle: meta('Print bill') },
+        ],
+      },
+      {
+        element: <RequirePermission code="op.view" />,
+        children: [
+          { path: '/op', element: <OpDeskPage />, handle: meta('OP Desk') },
+          { path: '/op/visits', element: <OpRegisterPage />, handle: meta('OP Register') },
+          { path: '/op/display', element: <TokenDisplayPage />, handle: meta('Token Screen') },
+        ],
+      },
+      {
+        element: <RequirePermission code="op.register" />,
+        children: [{ path: '/op/new', element: <NewVisitPage />, handle: meta('New OP Visit') }],
+      },
+      {
+        element: <RequirePermission code="op.vitals" />,
+        children: [
+          { path: '/op/vitals', element: <VitalsQueuePage />, handle: meta('Vitals Queue') },
+        ],
+      },
+      {
+        element: <RequirePermission code="op.consult" />,
+        children: [
+          { path: '/op/queue', element: <DoctorQueuePage />, handle: meta('Doctor Queue') },
+        ],
+      },
+      {
+        element: <RequirePermission anyOf={['op.view', 'op.register', 'op.consult']} />,
+        children: [
+          { path: '/op/visits/:id', element: <VisitPage />, handle: meta('OP Visit') },
+          {
+            path: '/op/visits/:id/print',
+            element: <OpSheetPrintPage />,
+            handle: meta('Print OP sheet'),
+          },
+        ],
+      },
+      {
+        element: <RequirePermission code="pharmacy.bill" />,
+        children: [
+          { path: '/pharmacy/bill', element: <PharmacySalePage />, handle: meta('Pharmacy Sale') },
+          { path: '/pharmacy/returns', element: <ReturnsPage />, handle: meta('Sales Returns') },
+        ],
+      },
+      {
+        element: (
+          <RequirePermission
+            anyOf={['pharmacy.bill', 'pharmacy.history', 'pharmacy.return.approve']}
+          />
+        ),
+        children: [
+          {
+            path: '/pharmacy/bills',
+            element: <SalesRegisterPage />,
+            handle: meta('Pharmacy Bills'),
+          },
+          { path: '/pharmacy/bills/:id', element: <SalePage />, handle: meta('Pharmacy Bill') },
+          {
+            path: '/pharmacy/print/:id',
+            element: <SalePrintPage />,
+            handle: meta('Print pharmacy bill'),
+          },
+        ],
+      },
+      {
+        element: <RequirePermission anyOf={['stockcount.do', 'stockcount.review']} />,
+        children: [
+          {
+            path: '/pharmacy/count',
+            element: <StockCountPage />,
+            handle: meta('Daily Stock Count'),
+          },
+        ],
+      },
+      {
+        element: <RequirePermission anyOf={['pharmacy.dashboard', 'reports.view']} />,
+        children: [
+          {
+            path: '/pharmacy/insights',
+            element: <PharmacyInsightsPage />,
+            handle: meta('Sales Insights'),
+          },
         ],
       },
       {

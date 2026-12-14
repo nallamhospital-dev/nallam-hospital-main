@@ -186,6 +186,13 @@ public class BillStore {
         .list();
   }
 
+  public void setDoctor(long id, long doctorId) {
+    jdbc.sql("UPDATE bills SET doctor_id = :d WHERE id = :id")
+        .param("d", doctorId)
+        .param("id", id)
+        .update();
+  }
+
   public void setApproval(long id, long approvalId) {
     jdbc.sql("UPDATE bills SET approval_id = :a WHERE id = :id")
         .param("a", approvalId)
