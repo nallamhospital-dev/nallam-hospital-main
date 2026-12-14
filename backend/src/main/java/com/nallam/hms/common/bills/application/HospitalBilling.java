@@ -552,8 +552,8 @@ public class HospitalBilling {
   }
 
   private PaymentService.Purpose purpose(Header h, PaymentKind kind) {
-    return new PaymentService.Purpose(
-        kind, PaymentSource.HB, h.patientId(), h.id(), null, REF_TYPE, h.id());
+    PaymentSource source = h.kind() == BillKind.HOSPITAL ? PaymentSource.HB : PaymentSource.OP;
+    return new PaymentService.Purpose(kind, source, h.patientId(), h.id(), null, REF_TYPE, h.id());
   }
 
   private List<BillStore.Line> lines(List<NewLine> in) {

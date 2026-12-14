@@ -1,4 +1,7 @@
 import alertsArt from '@/assets/art/mod-alerts.svg';
+import clinicalArt from '@/assets/art/hero-clinical.jpg';
+import pharmacyArt from '@/assets/art/hero-pharmacy.jpg';
+import opQueueArt from '@/assets/art/mod-op-queue.jpg';
 import analyticsArt from '@/assets/art/mod-analytics.svg';
 import inventoryArt from '@/assets/art/mod-inventory.jpg';
 import labelsArt from '@/assets/art/mod-labels.svg';
@@ -25,6 +28,11 @@ const BANNERS: readonly (readonly [RegExp, BannerSpec | null])[] = [
   ],
   [/^\/(shifts|receipts)/, { art: shiftsArt, tag: 'Shifts & Closing' }],
   [/^\/billing/, { art: shiftsArt, tag: 'Central Billing' }],
+  [/^\/op\/display/, null],
+  [/^\/op\/(queue|visits)/, { art: opQueueArt, tag: 'Outpatient Consultation' }],
+  [/^\/op/, { art: clinicalArt, tag: 'Outpatient Desk' }],
+  [/^\/pharmacy\/insights/, { art: analyticsArt, tag: 'Sales Insights' }],
+  [/^\/pharmacy/, { art: pharmacyArt, tag: 'Pharmacy Desk' }],
   [/^\/(management|reports|dashboard)/, { art: analyticsArt, tag: 'Executive Insights' }],
   [/^\/(alerts|approvals)/, { art: alertsArt, tag: 'Attention & Approvals' }],
   [

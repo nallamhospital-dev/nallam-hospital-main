@@ -17,6 +17,7 @@ import './styles/prototype/clinical.css';
 import './styles/prototype/ui-components.css';
 import './styles/app.css';
 import './styles/print.css';
+import './styles/polish.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

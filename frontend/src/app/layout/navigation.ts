@@ -1,5 +1,12 @@
 import {
   ChartColumn,
+  HeartPulse,
+  ListOrdered,
+  ShoppingCart,
+  Stethoscope,
+  TrendingUp,
+  Undo2,
+  UserRoundPlus,
   Landmark,
   ScrollText,
   Barcode,
@@ -119,6 +126,73 @@ export const NAVIGATION: readonly NavSection[] = [
     ],
   },
   {
+    title: 'Outpatient (OP)',
+    items: [
+      { id: 'op-desk', label: 'OP Desk', icon: Stethoscope, to: '/op', anyOf: ['op.view'] },
+      {
+        id: 'op-new',
+        label: 'New OP Visit',
+        icon: UserRoundPlus,
+        to: '/op/new',
+        anyOf: ['op.register'],
+      },
+      {
+        id: 'op-vitals',
+        label: 'Vitals Queue',
+        icon: HeartPulse,
+        to: '/op/vitals',
+        anyOf: ['op.vitals'],
+      },
+      {
+        id: 'op-queue',
+        label: 'Doctor Queue',
+        icon: ListOrdered,
+        to: '/op/queue',
+        anyOf: ['op.consult'],
+      },
+      {
+        id: 'op-visits',
+        label: 'OP Register',
+        icon: ClipboardList,
+        to: '/op/visits',
+        anyOf: ['op.view'],
+      },
+    ],
+  },
+  {
+    title: 'Billing · Pharmacy',
+    items: [
+      {
+        id: 'ph-bill',
+        label: 'Pharmacy Sale',
+        icon: ShoppingCart,
+        to: '/pharmacy/bill',
+        anyOf: ['pharmacy.bill'],
+      },
+      {
+        id: 'ph-bills',
+        label: 'Pharmacy Bills',
+        icon: ReceiptText,
+        to: '/pharmacy/bills',
+        anyOf: ['pharmacy.bill', 'pharmacy.history', 'pharmacy.return.approve'],
+      },
+      {
+        id: 'ph-returns',
+        label: 'Sales Returns',
+        icon: Undo2,
+        to: '/pharmacy/returns',
+        anyOf: ['pharmacy.bill'],
+      },
+      {
+        id: 'ph-count',
+        label: 'Daily Stock Count',
+        icon: ClipboardCheck,
+        to: '/pharmacy/count',
+        anyOf: ['stockcount.do', 'stockcount.review'],
+      },
+    ],
+  },
+  {
     title: 'Stock',
     items: [
       {
@@ -185,6 +259,13 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: ClipboardCheck,
         to: '/adjustments',
         anyOf: ['adjustment.view'],
+      },
+      {
+        id: 'ph-dash',
+        label: 'Sales Insights',
+        icon: TrendingUp,
+        to: '/pharmacy/insights',
+        anyOf: ['pharmacy.dashboard', 'reports.view'],
       },
       {
         id: 'insights',
