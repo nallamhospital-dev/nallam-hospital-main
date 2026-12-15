@@ -11,6 +11,7 @@ import com.nallam.hms.common.orders.api.OrderService.NewOrder;
 import com.nallam.hms.common.orders.api.OrderService.OrderView;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -168,6 +169,70 @@ public class OrderStore {
         .param("o", orderId)
         .query((rs, row) -> ItemStatus.valueOf(rs.getString(1)))
         .list();
+  }
+
+  /** An item with its order's patient, locked for a billing or counter step (D-056). */
+  public record Held(
+      long id, long orderId, long patientId, ItemKind kind, Long tariffId, ItemStatus status) {}
+
+  public List<Held> lockItems(Collection<Long> ids) {
+    if (ids.isEmpty()) {
+      return List.of();
+    }
+    return jdbc.sql(
+            """
+            SELECT i.id, i.order_id, o.patient_id, i.item_kind, i.tariff_id, i.status
+            FROM order_items i JOIN orders o ON o.id = i.order_id
+            WHERE i.id IN (:ids) ORDER BY i.id FOR UPDATE
+            """)
+        .param("ids", ids)
+        .query(
+            (rs, row) ->
+                new Held(
+                    rs.getLong(1),
+                    rs.getLong(2),
+                    rs.getLong(3),
+                    ItemKind.valueOf(rs.getString(4)),
+                    (Long) rs.getObject(5, Long.class),
+                    ItemStatus.valueOf(rs.getString(6))))
+        .list();
+  }
+
+  public void linkToBillLine(long itemId, long billLineId) {
+    jdbc.sql("UPDATE order_items SET bill_line_id = :line WHERE id = :id AND bill_line_id IS NULL")
+        .param("line", billLineId)
+        .param("id", itemId)
+        .update();
+  }
+
+  /** The items charged on these bill lines that are in one of these states, oldest first. */
+  public List<Long> itemsOnBillLines(Collection<Long> billLineIds, Collection<ItemStatus> states) {
+    if (billLineIds.isEmpty() || states.isEmpty()) {
+      return List.of();
+    }
+    return jdbc.sql(
+            """
+            SELECT id FROM order_items
+            WHERE bill_line_id IN (:lines) AND status IN (:states) ORDER BY id
+            """)
+        .param("lines", billLineIds)
+        .param("states", states.stream().map(Enum::name).toList())
+        .query(Long.class)
+        .list();
+  }
+
+  public void setDoneNotes(long itemId, String notes) {
+    jdbc.sql("UPDATE order_items SET done_notes = :n WHERE id = :id")
+        .param("n", notes)
+        .param("id", itemId)
+        .update();
+  }
+
+  public void setWithdrawReason(long itemId, String reason) {
+    jdbc.sql("UPDATE order_items SET withdraw_reason = :r WHERE id = :id")
+        .param("r", reason)
+        .param("id", itemId)
+        .update();
   }
 
   public void setStatus(long orderId, OrderStatus status) {

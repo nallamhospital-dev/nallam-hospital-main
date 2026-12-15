@@ -89,4 +89,55 @@ describe('NewBillPage', () => {
     expect(post?.body).not.toHaveProperty('discountReason');
     expect(post?.body).not.toHaveProperty('payment');
   });
+
+  it('bills a doctor-advised service by reusing its request (D-056)', async () => {
+    const calls = fakeServer({
+      'GET /api/v1/auth/me': me,
+      'GET /api/v1/print-profile': profile,
+      'GET /api/v1/patients?page=0&q=Sam': patients,
+      'GET /api/v1/orders/advised?patientId=1': {
+        status: 200,
+        body: [
+          {
+            id: 42,
+            kind: 'SERVICE',
+            status: 'REQUESTED',
+            tariffId: 5,
+            code: 'SRV-ECG',
+            name: 'ECG',
+            category: 'INVESTIGATION',
+            rate: 300,
+            patientId: 1,
+            patientUhid: 'NH-UH-000123',
+            patientName: 'Sample Patient',
+            patientGender: 'M',
+            patientAge: 45,
+            doctor: 'Dr. Rao',
+            orderNo: 'ORD-000042',
+            orderedAt: '2026-12-16T09:00:00',
+            orderedBy: 'Kavya',
+            billId: null,
+            billNo: null,
+            access: 'Not billed',
+            accessTone: 'danger',
+            ready: false,
+            completedAt: null,
+            completedBy: null,
+            notes: null,
+          },
+        ],
+      },
+      'POST /api/v1/bills': { status: 201, body: aBill({ id: 9 }) },
+    });
+    renderRoutes(routes, '/billing/new');
+    await userEvent.type(await screen.findByLabelText('Find patient'), 'Sam');
+    await userEvent.click(await screen.findByRole('button', { name: /Sample Patient/ }));
+    expect(await screen.findByText(/Advised by the/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /ECG.*Add/ }));
+    expect(screen.queryByText(/Advised by the/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /Create bill, collect & print/ }));
+    expect(await screen.findByText('Print page')).toBeInTheDocument();
+    const post = calls.find((c) => c.method === 'POST' && c.path === '/api/v1/bills');
+    expect(post?.body).toMatchObject({ lines: [{ tariffId: 5, qty: 1, requestItems: [42] }] });
+  });
 });

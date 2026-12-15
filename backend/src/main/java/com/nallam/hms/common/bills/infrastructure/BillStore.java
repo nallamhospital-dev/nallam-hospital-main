@@ -186,6 +186,17 @@ public class BillStore {
         .list();
   }
 
+  /** Line number → bill_lines.id, so order items can point at the line that charges them. */
+  public java.util.Map<Integer, Long> lineIds(long billId) {
+    java.util.Map<Integer, Long> out = new java.util.HashMap<>();
+    jdbc.sql("SELECT line_no, id FROM bill_lines WHERE bill_id = :b")
+        .param("b", billId)
+        .query(
+            (org.springframework.jdbc.core.RowCallbackHandler)
+                rs -> out.put(rs.getInt(1), rs.getLong(2)));
+    return out;
+  }
+
   public void setDoctor(long id, long doctorId) {
     jdbc.sql("UPDATE bills SET doctor_id = :d WHERE id = :id")
         .param("d", doctorId)

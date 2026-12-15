@@ -3,7 +3,6 @@ package com.nallam.hms.op.application;
 import com.nallam.hms.common.bills.api.BillKind;
 import com.nallam.hms.common.bills.api.BillService;
 import com.nallam.hms.common.orders.api.OrderEnums.ItemKind;
-import com.nallam.hms.common.orders.api.OrderEnums.ItemStatus;
 import com.nallam.hms.common.orders.api.OrderEnums.Priority;
 import com.nallam.hms.common.orders.api.OrderEnums.Source;
 import com.nallam.hms.common.orders.api.OrderService;
@@ -208,7 +207,8 @@ public class CaseSheets {
                                   BigDecimal.ONE,
                                   null))
                       .toList()));
-      order.items().forEach(i -> orders.markItemStatus(i.id(), ItemStatus.BILLED));
+      long billId = bill.id();
+      order.items().forEach(i -> orders.billed(i.id(), billId, i.lineNo()));
       testOrder = order.id();
     }
     store.lockSheet(visitId, drugOrder, testOrder, testBill);

@@ -96,7 +96,7 @@ export interface NewBill {
   patientId: number;
   requestedBy: 'PATIENT' | 'OUTSIDE';
   outsideDoctor: string;
-  lines: { tariffId: number; qty: number }[];
+  lines: { tariffId: number; qty: number; requestItems?: number[] }[];
   payment: PaymentPart[] | null;
 }
 
