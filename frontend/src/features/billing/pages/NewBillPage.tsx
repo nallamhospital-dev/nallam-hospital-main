@@ -1,10 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileText, Receipt, Search, Syringe, Trash2, UserRound } from 'lucide-react';
+import { ClipboardPlus, FileText, Receipt, Search, Syringe, Trash2, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { PayPanel } from '@/features/payments/components/PayPanel';
 import { EMPTY_PAY, partOf, type PayState } from '@/features/payments/pay';
 import type { PatientRow } from '@/features/patient/api';
+import {
+  categoryLabel,
+  fetchAdvised,
+  SERVICES_KEY,
+  type ServiceItem,
+} from '@/features/services/api';
 import { ApiRequestError } from '@/shared/api/http';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import { useToast } from '@/shared/hooks/useToast';
@@ -18,6 +24,8 @@ import { PatientPicker } from '../components/PatientPicker';
 interface Item {
   option: TariffOption;
   qty: number;
+  /** Doctor-advised order items this line bills, so the bill reuses them (D-056). */
+  requestItems: number[];
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -46,6 +54,14 @@ export function NewBillPage() {
     staleTime: 60_000,
   });
 
+  const advised = useQuery({
+    queryKey: [...SERVICES_KEY, 'advised', patient?.id],
+    queryFn: () => fetchAdvised(patient?.id ?? 0),
+    enabled: patient !== null,
+  });
+  const taken = new Set(items.flatMap((i) => i.requestItems));
+  const waiting = (advised.data ?? []).filter((a) => !taken.has(a.id));
+
   const gross = round2(items.reduce((t, i) => t + i.option.rate * i.qty, 0));
   const payable = Math.round(gross);
 
@@ -56,7 +72,11 @@ export function NewBillPage() {
         patientId: patient.id,
         requestedBy: source,
         outsideDoctor: doctor,
-        lines: items.map((i) => ({ tariffId: i.option.id, qty: i.qty })),
+        lines: items.map((i) => ({
+          tariffId: i.option.id,
+          qty: i.qty,
+          ...(i.requestItems.length ? { requestItems: i.requestItems } : {}),
+        })),
         payment: collect && payable > 0 ? [partOf(pay, payable)] : null,
       });
     },
@@ -78,9 +98,30 @@ export function NewBillPage() {
       const found = xs.find((x) => x.option.id === o.id);
       return found
         ? xs.map((x) => (x.option.id === o.id ? { ...x, qty: Math.min(100, x.qty + 1) } : x))
-        : [...xs, { option: o, qty: 1 }];
+        : [...xs, { option: o, qty: 1, requestItems: [] }];
     });
     setQ('');
+  };
+
+  const addAdvised = (a: ServiceItem) => {
+    if (a.tariffId === null) return;
+    const option: TariffOption = {
+      id: a.tariffId,
+      code: a.code,
+      name: a.name,
+      group: categoryLabel(a.category),
+      rate: a.rate ?? 0,
+    };
+    setItems((xs) => {
+      const found = xs.find((x) => x.option.id === option.id);
+      if (!found) return [...xs, { option, qty: 1, requestItems: [a.id] }];
+      const requestItems = [...found.requestItems, a.id];
+      return xs.map((x) =>
+        x === found
+          ? { ...x, requestItems, qty: Math.min(100, Math.max(x.qty, requestItems.length)) }
+          : x,
+      );
+    });
   };
 
   return (
@@ -112,6 +153,7 @@ export function NewBillPage() {
                     size="sm"
                     onClick={() => {
                       setPatient(null);
+                      setItems((xs) => xs.map((x) => ({ ...x, requestItems: [] })));
                     }}
                   >
                     Change
@@ -122,6 +164,40 @@ export function NewBillPage() {
               )}
             </div>
           </section>
+          {waiting.length ? (
+            <section className="card">
+              <header className="card-head">
+                <div>
+                  <h2>
+                    <ClipboardPlus className="ic-inline" aria-hidden="true" /> Advised by the doctor
+                    — not billed yet
+                  </h2>
+                  <p className="muted small">Add them here so nothing is billed twice.</p>
+                </div>
+              </header>
+              <div className="card-body">
+                <ul className="pick-list">
+                  {waiting.map((a) => (
+                    <li key={a.id}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-block"
+                        onClick={() => {
+                          addAdvised(a);
+                        }}
+                      >
+                        <strong>{a.name}</strong>
+                        <span className="muted small">
+                          {' '}
+                          · {a.doctor ?? a.orderedBy} · {formatRupees(a.rate ?? 0)} · Add
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          ) : null}
           <section className="card">
             <header className="card-head">
               <div>
@@ -189,14 +265,18 @@ export function NewBillPage() {
                             <input
                               className="input input-sm"
                               type="number"
-                              min={1}
+                              min={Math.max(1, i.requestItems.length)}
                               max={100}
                               aria-label={`Quantity of ${i.option.name}`}
                               value={i.qty}
                               onChange={(e) => {
                                 const qty = Math.min(
                                   100,
-                                  Math.max(1, Math.floor(Number(e.target.value) || 1)),
+                                  Math.max(
+                                    1,
+                                    i.requestItems.length,
+                                    Math.floor(Number(e.target.value) || 1),
+                                  ),
                                 );
                                 setItems((xs) => xs.map((x, j) => (j === k ? { ...x, qty } : x)));
                               }}

@@ -28,7 +28,7 @@ const menuOf = (roleId: string) =>
     s.items.map((i) => i.label),
   );
 
-describe('each starting role sees only its own menus (Phases 1–6 done-when, Store slice 2)', () => {
+describe('each starting role sees only its own menus (Phases 1–7 done-when, Store slice 2)', () => {
   it.each([
     [
       'SUPER_ADMIN',
@@ -52,6 +52,7 @@ describe('each starting role sees only its own menus (Phases 1–6 done-when, St
         'Pharmacy Bills',
         'Sales Returns',
         'Daily Stock Count',
+        'Service Counter',
         'Store Stock',
         'Store Log',
         'Stock Requests',
@@ -68,6 +69,7 @@ describe('each starting role sees only its own menus (Phases 1–6 done-when, St
         'Stock History',
         'Suppliers',
         'Shift Register',
+        'Service Reconciliation',
         'User Accounts',
         'Settings',
         'Doctors, Beds & Tariff',
@@ -85,6 +87,7 @@ describe('each starting role sees only its own menus (Phases 1–6 done-when, St
         'Bill Register',
         'Pharmacy Bills',
         'Daily Stock Count',
+        'Service Counter',
         'Stock Requests',
         'My Stock',
         'Stock Corrections',
@@ -107,6 +110,7 @@ describe('each starting role sees only its own menus (Phases 1–6 done-when, St
         'OP Desk',
         'New OP Visit',
         'OP Register',
+        'Service Counter',
         'Stock Requests',
         'My Stock',
         'Help',
@@ -160,9 +164,18 @@ describe('each starting role sees only its own menus (Phases 1–6 done-when, St
         'Help',
       ],
     ],
-    ['LAB', ['Home', 'Alerts', 'Patients', 'Stock Requests', 'My Stock', 'Help']],
-    ['MRD', ['Home', 'Alerts', 'Patients', 'Stock Requests', 'My Stock', 'Help']],
-    ['SERVICE_COUNTER', ['Home', 'Alerts', 'Patients', 'Stock Requests', 'My Stock', 'Help']],
+    [
+      'LAB',
+      ['Home', 'Alerts', 'Patients', 'Service Counter', 'Stock Requests', 'My Stock', 'Help'],
+    ],
+    [
+      'MRD',
+      ['Home', 'Alerts', 'Patients', 'Service Counter', 'Stock Requests', 'My Stock', 'Help'],
+    ],
+    [
+      'SERVICE_COUNTER',
+      ['Home', 'Alerts', 'Patients', 'Service Counter', 'Stock Requests', 'My Stock', 'Help'],
+    ],
     ['DOCTOR', ['Home', 'Alerts', 'Patients', 'OP Desk', 'Doctor Queue', 'OP Register', 'Help']],
     [
       'NURSE',

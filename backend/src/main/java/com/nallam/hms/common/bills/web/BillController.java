@@ -39,7 +39,8 @@ class BillController {
     }
   }
 
-  record LineForm(long tariffId, @NotNull BigDecimal qty) {}
+  record LineForm(
+      long tariffId, @NotNull BigDecimal qty, @Size(max = 100) List<@NotNull Long> requestItems) {}
 
   record CreateRequest(
       long patientId,
@@ -78,7 +79,7 @@ class BillController {
             body.requestedBy(),
             body.outsideDoctor(),
             body.lines().stream()
-                .map(l -> new HospitalBilling.NewLine(l.tariffId(), l.qty()))
+                .map(l -> new HospitalBilling.NewLine(l.tariffId(), l.qty(), l.requestItems()))
                 .toList(),
             body.discount(),
             body.discountReason(),

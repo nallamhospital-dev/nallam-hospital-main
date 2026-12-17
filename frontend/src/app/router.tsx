@@ -28,6 +28,8 @@ import { OpSheetPrintPage } from '@/features/op/pages/OpSheetPrintPage';
 import { TokenDisplayPage } from '@/features/op/pages/TokenDisplayPage';
 import { VisitPage } from '@/features/op/pages/VisitPage';
 import { VitalsQueuePage } from '@/features/op/pages/VitalsQueuePage';
+import { ServiceCounterPage } from '@/features/services/pages/ServiceCounterPage';
+import { ServiceReconciliationPage } from '@/features/services/pages/ServiceReconciliationPage';
 import { PharmacyInsightsPage } from '@/features/pharmacy/pages/PharmacyInsightsPage';
 import { PharmacySalePage } from '@/features/pharmacy/pages/PharmacySalePage';
 import { ReturnsPage } from '@/features/pharmacy/pages/ReturnsPage';
@@ -182,6 +184,22 @@ export const router = createBrowserRouter([
           { path: '/billing/bills', element: <BillRegisterPage />, handle: meta('Bill Register') },
           { path: '/billing/bills/:id', element: <BillPage />, handle: meta('Bill') },
           { path: '/billing/print/:id', element: <BillPrintPage />, handle: meta('Print bill') },
+        ],
+      },
+      {
+        element: <RequirePermission code="orders.view" />,
+        children: [
+          { path: '/services', element: <ServiceCounterPage />, handle: meta('Service Counter') },
+        ],
+      },
+      {
+        element: <RequirePermission code="management.view" />,
+        children: [
+          {
+            path: '/services/reconciliation',
+            element: <ServiceReconciliationPage />,
+            handle: meta('Services: Requested vs Billed vs Done'),
+          },
         ],
       },
       {

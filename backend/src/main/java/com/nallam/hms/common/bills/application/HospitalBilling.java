@@ -9,12 +9,15 @@ import com.nallam.hms.common.bills.domain.BillRules;
 import com.nallam.hms.common.bills.domain.BillStatus;
 import com.nallam.hms.common.bills.infrastructure.BillStore;
 import com.nallam.hms.common.bills.infrastructure.BillStore.Header;
+import com.nallam.hms.common.orders.api.OrderEnums.Source;
 import com.nallam.hms.common.payments.api.PaymentKind;
 import com.nallam.hms.common.payments.api.PaymentService;
 import com.nallam.hms.common.payments.api.PaymentService.Part;
 import com.nallam.hms.common.payments.api.PaymentSource;
 import com.nallam.hms.common.payments.domain.PaymentRules;
 import com.nallam.hms.common.payments.infrastructure.PaymentStore;
+import com.nallam.hms.common.services.application.BillOrders;
+import com.nallam.hms.common.services.domain.ServiceRules;
 import com.nallam.hms.masters.api.TariffCatalog;
 import com.nallam.hms.masters.api.TariffCatalog.TariffRef;
 import com.nallam.hms.patient.api.PatientDirectory;
@@ -65,7 +68,17 @@ public class HospitalBilling {
   private static final int MAX_TEXT = 200;
   private static final Logger log = LoggerFactory.getLogger(HospitalBilling.class);
 
-  public record NewLine(long tariffId, BigDecimal qty) {}
+  /** {@code requestItems}: doctor-advised order items this line bills (D-056), may be empty. */
+  public record NewLine(long tariffId, BigDecimal qty, List<Long> requestItems) {
+
+    public NewLine {
+      requestItems = requestItems == null ? List.of() : List.copyOf(requestItems);
+    }
+
+    public NewLine(long tariffId, BigDecimal qty) {
+      this(tariffId, qty, List.of());
+    }
+  }
 
   /** {@code discount} stays in the request for older screens; anything but zero is refused. */
   public record NewBill(
@@ -89,6 +102,7 @@ public class HospitalBilling {
   private final CurrentUser currentUser;
   private final UserNames userNames;
   private final NotificationService notifications;
+  private final BillOrders billOrders;
   private final Clock clock;
 
   HospitalBilling(
@@ -104,6 +118,7 @@ public class HospitalBilling {
       CurrentUser currentUser,
       UserNames userNames,
       NotificationService notifications,
+      BillOrders billOrders,
       Clock clock) {
     this.store = store;
     this.paymentRows = paymentRows;
@@ -117,6 +132,7 @@ public class HospitalBilling {
     this.currentUser = currentUser;
     this.userNames = userNames;
     this.notifications = notifications;
+    this.billOrders = billOrders;
     this.clock = clock;
   }
 
@@ -141,7 +157,9 @@ public class HospitalBilling {
     if ("OUTSIDE".equals(requestedBy) && outside == null) {
       throw new BusinessRuleException(BillError.OUTSIDE_DOCTOR);
     }
-    List<BillStore.Line> lines = lines(in.lines());
+    List<BillOrders.Charged> charged = new ArrayList<>();
+    List<BillStore.Line> lines = lines(in.lines(), charged);
+    billOrders.checkRequests(patient.id(), charged);
     BillRules.Totals t =
         BillRules.totals(lines.stream().map(BillStore.Line::amount).toList(), BigDecimal.ZERO);
     boolean paysNow = in.payment() != null && !in.payment().isEmpty();
@@ -180,6 +198,11 @@ public class HospitalBilling {
             "lines", lines.size(),
             "gross", t.gross().toPlainString(),
             "payable", t.payable().toPlainString()));
+    billOrders.forNewBill(
+        id,
+        patient.id(),
+        "OUTSIDE".equals(requestedBy) ? Source.OUTSIDE_RX : Source.WALK_IN,
+        charged);
     if (paysNow) {
       collectInto(store.lock(id).orElseThrow(), in.payment());
     }
@@ -203,6 +226,9 @@ public class HospitalBilling {
     Header h = store.lock(billId).orElseThrow(NotFoundException::new);
     if (!h.status().canMoveTo(BillStatus.CANCEL_PENDING)) {
       throw new ConflictException(BillError.NOT_CANCELLABLE, label(h.status()));
+    }
+    if (billOrders.anyStarted(billId)) {
+      throw new ConflictException(BillError.SERVICE_DONE);
     }
     if (h.version() != version || !store.startCancel(h, reason)) {
       throw new ConflictException(BillError.CHANGED);
@@ -268,6 +294,9 @@ public class HospitalBilling {
   public void onDecision(ApprovalDecided d) {
     if (REF_TYPE.equals(d.refType()) && d.type() == ApprovalType.CREDIT) {
       if (store.decideCredit(d.refId(), d.approved() ? "APPROVED" : "REJECTED")) {
+        if (d.approved()) {
+          billOrders.release(d.refId());
+        }
         audit.record(
             d.approved() ? "BILL_CREDIT_APPROVED" : "BILL_CREDIT_REJECTED",
             "BILL",
@@ -324,6 +353,9 @@ public class HospitalBilling {
     if (!store.update(h, to, h.paid(), h.refunded())) {
       throw new ConflictException(BillError.CHANGED);
     }
+    if (approved) {
+      billOrders.cancel(h.id());
+    }
     audit.record(
         approved ? "BILL_CANCEL_APPROVED" : "BILL_CANCEL_REJECTED",
         "BILL",
@@ -356,6 +388,7 @@ public class HospitalBilling {
         Long.toString(billId),
         Map.of("billNo", h.billNo(), "due", due.toPlainString()));
     if (emergency) {
+      billOrders.release(billId);
       notifications.send(
           new Notice(
               "BILL_EMERGENCY",
@@ -541,6 +574,9 @@ public class HospitalBilling {
     if (!store.update(h, to, paid, h.refunded())) {
       throw new ConflictException(BillError.CHANGED);
     }
+    if (to == BillStatus.PAID) {
+      billOrders.release(h.id());
+    }
     audit.record(
         "BILL_PAID",
         "BILL",
@@ -556,7 +592,7 @@ public class HospitalBilling {
     return new PaymentService.Purpose(kind, source, h.patientId(), h.id(), null, REF_TYPE, h.id());
   }
 
-  private List<BillStore.Line> lines(List<NewLine> in) {
+  private List<BillStore.Line> lines(List<NewLine> in, List<BillOrders.Charged> charged) {
     BillRules.checkLineCount(in == null ? 0 : in.size());
     Set<Long> ids = new HashSet<>();
     in.forEach(l -> ids.add(l.tariffId()));
@@ -571,6 +607,11 @@ public class HospitalBilling {
             BillError.BAD_LINE, no, "this service cannot be billed here");
       }
       BillRules.checkQty(no, l.qty());
+      if (!ServiceRules.wholeUnits(l.qty())) {
+        throw new BusinessRuleException(
+            BillError.BAD_LINE, no, "a test or service is counted in whole units");
+      }
+      charged.add(new BillOrders.Charged(no, t.id(), t.category(), l.qty(), l.requestItems()));
       out.add(
           new BillStore.Line(
               no++,

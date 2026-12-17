@@ -3,6 +3,8 @@ import {
   HeartPulse,
   ListOrdered,
   ShoppingCart,
+  Syringe,
+  Scale,
   Stethoscope,
   TrendingUp,
   Undo2,
@@ -193,6 +195,18 @@ export const NAVIGATION: readonly NavSection[] = [
     ],
   },
   {
+    title: 'Services',
+    items: [
+      {
+        id: 'svc',
+        label: 'Service Counter',
+        icon: Syringe,
+        to: '/services',
+        anyOf: ['orders.view'],
+      },
+    ],
+  },
+  {
     title: 'Stock',
     items: [
       {
@@ -299,6 +313,13 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: CalendarClock,
         to: '/shifts/register',
         anyOf: ['shift.report'],
+      },
+      {
+        id: 'svc-recon',
+        label: 'Service Reconciliation',
+        icon: Scale,
+        to: '/services/reconciliation',
+        anyOf: ['management.view'],
       },
     ],
   },

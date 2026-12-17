@@ -67,4 +67,10 @@ public interface OrderService {
 
   /** Moves one line along its states (K18); the order completes when every line is finished. */
   OrderView markItemStatus(long itemId, ItemStatus to);
+
+  /**
+   * Moves a REQUESTED line to BILLED and ties it to the bill line that charges it, so paying or
+   * cancelling that bill moves the line too (D-056).
+   */
+  OrderView billed(long itemId, long billId, int billLineNo);
 }

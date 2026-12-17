@@ -1,5 +1,6 @@
 package com.nallam.hms.common.orders.application;
 
+import com.nallam.hms.common.bills.infrastructure.BillStore;
 import com.nallam.hms.common.orders.api.OrderCreated;
 import com.nallam.hms.common.orders.api.OrderEnums.ItemKind;
 import com.nallam.hms.common.orders.api.OrderEnums.ItemStatus;
@@ -39,6 +40,7 @@ class OrderDesk implements OrderService {
   private static final Logger log = LoggerFactory.getLogger(OrderDesk.class);
 
   private final OrderStore store;
+  private final BillStore bills;
   private final PatientDirectory patients;
   private final NumberService numbers;
   private final BusinessDateService businessDate;
@@ -49,6 +51,7 @@ class OrderDesk implements OrderService {
 
   OrderDesk(
       OrderStore store,
+      BillStore bills,
       PatientDirectory patients,
       NumberService numbers,
       BusinessDateService businessDate,
@@ -57,6 +60,7 @@ class OrderDesk implements OrderService {
       ApplicationEventPublisher events,
       Clock clock) {
     this.store = store;
+    this.bills = bills;
     this.patients = patients;
     this.numbers = numbers;
     this.businessDate = businessDate;
@@ -121,5 +125,17 @@ class OrderDesk implements OrderService {
         Map.of("itemId", itemId, "from", line.status().name(), "to", to.name()));
     log.info("Order line moved orderId={} itemId={} to={}", line.orderId(), itemId, to);
     return store.find(line.orderId()).orElseThrow();
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public OrderView billed(long itemId, long billId, int billLineNo) {
+    Long lineId = bills.lineIds(billId).get(billLineNo);
+    if (lineId == null) {
+      throw new NotFoundException();
+    }
+    OrderView order = markItemStatus(itemId, ItemStatus.BILLED);
+    store.linkToBillLine(itemId, lineId);
+    return order;
   }
 }

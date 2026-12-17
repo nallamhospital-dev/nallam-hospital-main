@@ -21,6 +21,9 @@ public enum BillError implements ErrorCode {
   CANCEL_REASON(HttpStatus.UNPROCESSABLE_CONTENT, "Give a reason for cancelling the bill."),
   NOT_CANCELLABLE(HttpStatus.CONFLICT, "This bill is %s, so it cannot be cancelled."),
   NO_REFUND_DUE(HttpStatus.CONFLICT, "No refund is due on this bill."),
+  SERVICE_DONE(
+      HttpStatus.CONFLICT,
+      "A service on this bill is already done, so the bill cannot be cancelled."),
   REFUND_AMOUNT(HttpStatus.UNPROCESSABLE_CONTENT, "The refund must be exactly %s."),
   CREDIT(HttpStatus.UNPROCESSABLE_CONTENT, "Choose credit or emergency and give a reason."),
   CREDIT_STATE(
