@@ -359,4 +359,110 @@ class MastersIT {
         .andExpect(jsonPath("$.length()").value(10))
         .andExpect(jsonPath("$[0].code").value("CENTRAL_STORE"));
   }
+
+  private static Map<String, Object> medicine(String brand, String strength, String generic) {
+    Map<String, Object> m = new HashMap<>();
+    m.put("itemType", "MEDICINE");
+    m.put("brandName", brand);
+    m.put("genericName", generic);
+    m.put("strength", strength);
+    m.put("form", "Tablet");
+    m.put("manufacturer", "Micro Labs");
+    m.put("unit", "Strip");
+    m.put("conversion", 1);
+    m.put("gstPct", 5);
+    m.put("reorderLevel", 20);
+    m.put("version", 0);
+    return m;
+  }
+
+  private int supplierId() throws Exception {
+    String gst = String.format("33%05dBILLNAMES", System.nanoTime() % 100000).substring(0, 15);
+    jdbc.sql(
+            "INSERT INTO suppliers (name, contact_person, phone, address, gst_number, status,"
+                + " created_at, created_by) SELECT 'Names Pharma', 'Ravi', '9876543210', 'Hosur',"
+                + " :g, 'ACTIVE', NOW(3), MIN(id) FROM users")
+        .param("g", gst)
+        .update();
+    return jdbc.sql("SELECT id FROM suppliers WHERE gst_number = :g")
+        .param("g", gst)
+        .query(Integer.class)
+        .single();
+  }
+
+  @Test
+  void aSuppliersBillIsMatchedNewMedicinesAreAddedTogetherAndChoicesAreRemembered()
+      throws Exception {
+    as("SUPER_ADMIN");
+    int supplier = supplierId();
+    Browser store = as("STORE_INCHARGE");
+    String brand = "Zq" + Long.toString(System.nanoTime(), 36).replaceAll("[0-9]", "x");
+
+    ResultActions added =
+        store
+            .post(
+                "/api/v1/masters/items/bulk",
+                Map.of(
+                    "items",
+                    List.of(
+                        medicine(brand + " 650", "650 mg", "Paracetamol"),
+                        medicine(brand + " 500", "500 mg", "Paracetamol"))))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.length()").value(2));
+    int first = read(added, "$[0].id");
+
+    store
+        .post(
+            "/api/v1/masters/items/bulk",
+            Map.of(
+                "items",
+                List.of(
+                    medicine(brand + " 250", "250 mg", "Paracetamol"),
+                    medicine(brand + " 650", "650 mg", "Paracetamol"))))
+        .andExpect(status().isConflict());
+    assertThat(
+            jdbc.sql("SELECT COUNT(*) FROM items WHERE brand_name = :b")
+                .param("b", brand + " 250")
+                .query(Integer.class)
+                .single())
+        .isZero();
+
+    Map<String, Object> ask =
+        Map.of(
+            "supplierId",
+            supplier,
+            "names",
+            List.of(
+                Map.of("name", brand.toUpperCase() + "-650 TAB 15'S"),
+                Map.of("name", brand + " 1000 Tablet"),
+                Map.of("name", "Nothing Like It 5")));
+    store
+        .post("/api/v1/masters/items/match", ask)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].how").value("NAME"))
+        .andExpect(jsonPath("$[0].item.id").value(first))
+        .andExpect(jsonPath("$[1].item").isEmpty())
+        .andExpect(jsonPath("$[1].suggestions.length()").value(2))
+        .andExpect(jsonPath("$[2].suggestions.length()").value(0));
+
+    store
+        .put(
+            "/api/v1/masters/suppliers/" + supplier + "/item-names",
+            Map.of("names", List.of(Map.of("name", "nothing like  it 5", "itemId", first))))
+        .andExpect(status().isNoContent());
+    store
+        .post("/api/v1/masters/items/match", ask)
+        .andExpect(jsonPath("$[2].how").value("REMEMBERED"))
+        .andExpect(jsonPath("$[2].item.id").value(first));
+
+    as("RECEPTION").post("/api/v1/masters/items/match", ask).andExpect(status().isForbidden());
+    as("RECEPTION")
+        .post("/api/v1/masters/items/bulk", Map.of("items", List.of(medicine("X", "1", "Y"))))
+        .andExpect(status().isForbidden());
+    as("RECEPTION")
+        .put(
+            "/api/v1/masters/suppliers/" + supplier + "/item-names",
+            Map.of("names", List.of(Map.of("name", "x", "itemId", first))))
+        .andExpect(status().isForbidden());
+  }
 }

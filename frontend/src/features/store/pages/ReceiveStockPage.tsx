@@ -1,17 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  FileUp,
-  PackageCheck,
-  Save,
-  Search,
-  Trash2,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, PackageCheck, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import { useToast } from '@/shared/hooks/useToast';
 import { formatRupees } from '@/shared/lib/format';
 import { Alert } from '@/shared/ui/Alert';
@@ -22,15 +12,19 @@ import {
   discardDraft,
   fetchDrafts,
   fetchSuppliers,
-  parseBillCsv,
+  matchNames,
   problem,
   receiveGrn,
   saveDraft,
-  searchItems,
   STORE_KEY,
   ymd,
   type Option,
 } from '../api';
+import { toLines, type Line } from '../billCheck';
+import { readBillFile } from '../billFile';
+import { BillDrop } from '../components/BillDrop';
+import { BillReview, type Reviewing } from '../components/BillReview';
+import { ItemFinder } from '../components/ItemFinder';
 
 interface Row {
   key: number;
@@ -86,8 +80,7 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
   const toast = useToast();
   const queryClient = useQueryClient();
   const [draftId, setDraftId] = useState<number | null>(startDraft);
-  const [unmatched, setUnmatched] = useState<string[]>([]);
-  const [importing, setImporting] = useState(false);
+  const [review, setReview] = useState<Reviewing | null>(null);
   const [step, setStep] = useState(1);
   const [supplierId, setSupplierId] = useState(saved.supplierId ?? '');
   const [invoiceNo, setInvoiceNo] = useState(saved.invoiceNo ?? '');
@@ -96,15 +89,7 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
     saved.docsNote ?? 'Invoice copy received with the delivery',
   );
   const [rows, setRows] = useState<Row[]>(saved.rows ?? []);
-  const [q, setQ] = useState('');
-  const needle = useDebouncedValue(q.trim(), 200);
   const suppliers = useQuery({ queryKey: [...STORE_KEY, 'suppliers'], queryFn: fetchSuppliers });
-  const items = useQuery({
-    queryKey: [...STORE_KEY, 'items', needle],
-    queryFn: ({ signal }) => searchItems(needle, signal),
-    enabled: needle.length >= 2,
-  });
-
   const keep = useMutation({
     mutationFn: () => {
       const title = `${suppliers.data?.find((x) => String(x.id) === supplierId)?.name ?? 'Supplier'} · ${invoiceNo || 'no invoice no'}`;
@@ -121,35 +106,45 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
     },
   });
 
-  const importCsv = async (file: File) => {
-    setImporting(true);
-    const parsed = parseBillCsv(await file.text());
-    const missing: string[] = [];
-    const found: Row[] = [];
-    for (const [k, r] of parsed.entries()) {
-      const hits = await searchItems(r.item);
-      const item = hits.find((h) => h.code?.toLowerCase() === r.item.toLowerCase()) ?? hits[0];
-      if (!item) {
-        missing.push(r.item);
-        continue;
-      }
-      found.push({
-        key: Date.now() + k,
-        item,
-        batchNo: r.batchNo,
-        mfgDate: r.mfgDate,
-        expiryDate: r.expiryDate,
-        invoiceQty: r.invoiceQty,
-        receivedQty: r.receivedQty,
-        rate: r.rate,
-        mrp: r.mrp,
-      });
-    }
-    setRows((xs) => [...xs, ...found]);
-    setUnmatched(
-      parsed.length ? missing : ['No header row with an item and a quantity column was found'],
+  const importBill = useMutation({
+    mutationFn: async (file: File): Promise<Reviewing> => {
+      const { rows: found, unread, lab } = await readBillFile(file);
+      const matches = await matchNames(
+        Number(supplierId),
+        found.map(({ name, code }) => ({ name, code })),
+      );
+      return { fileName: file.name, unread, lab, lines: toLines(found, matches) };
+    },
+    onSuccess: setReview,
+  });
+  const addLines = (lines: Line[]) => {
+    setRows((xs) => {
+      const next = Math.max(0, ...xs.map((x) => x.key)) + 1;
+      return [
+        ...xs,
+        ...lines.flatMap((l, i) =>
+          l.item
+            ? [
+                {
+                  key: next + i,
+                  item: l.item,
+                  batchNo: l.row.batchNo,
+                  mfgDate: l.row.mfgDate,
+                  expiryDate: l.row.expiryDate,
+                  invoiceQty: l.row.invoiceQty,
+                  receivedQty: l.row.receivedQty,
+                  rate: l.row.rate,
+                  mrp: l.row.mrp,
+                },
+              ]
+            : [],
+        ),
+      ];
+    });
+    toast(
+      `${String(lines.length)} ${lines.length === 1 ? 'item' : 'items'} added to the bill.`,
+      'success',
     );
-    setImporting(false);
   };
 
   const post = useMutation({
@@ -306,155 +301,120 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
             <span className="inv-cnt">{rows.length}</span>
           </header>
           <div className="card-body">
-            <div className="row mb-1">
-              <label className="btn btn-secondary">
-                <FileUp aria-hidden="true" />
-                {importing ? 'Reading…' : 'Import CSV'}
-                <input
-                  type="file"
-                  accept=".csv,text/csv"
-                  className="sr-only"
-                  aria-label="Import CSV"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void importCsv(f);
-                    e.target.value = '';
-                  }}
-                />
-              </label>
-              <span className="muted small">
-                Excel: save the supplier&apos;s sheet as CSV first.
-              </span>
-            </div>
-            {unmatched.length ? (
-              <Alert tone="warning">
-                Not matched to an item — add these by hand: {unmatched.join(', ')}
-              </Alert>
-            ) : null}
-            <div className="search">
-              <Search aria-hidden="true" />
-              <input
-                className="input"
-                type="search"
-                aria-label="Find item"
-                placeholder="Add item — type a name or code…"
-                value={q}
-                onChange={(e) => {
-                  setQ(e.target.value);
+            {review ? (
+              <BillReview
+                bill={review}
+                supplierId={Number(supplierId)}
+                onAdd={addLines}
+                onClose={() => {
+                  setReview(null);
                 }}
               />
-            </div>
-            {needle.length >= 2 && items.data ? (
-              <ul className="pick-list mt-1">
-                {items.data.slice(0, 8).map((o) => (
-                  <li key={o.id}>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-block"
-                      onClick={() => {
-                        setRows((xs) => [
-                          ...xs,
-                          {
-                            key: Date.now() + xs.length,
-                            item: o,
-                            batchNo: '',
-                            mfgDate: '',
-                            expiryDate: '',
-                            invoiceQty: '',
-                            receivedQty: '',
-                            rate: '',
-                            mrp: '',
-                          },
-                        ]);
-                        setQ('');
-                      }}
-                    >
-                      <strong>{o.name}</strong>
-                      <span className="muted small">
-                        {' '}
-                        · {o.type} · {o.unit}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <div className="table-scroll mt-1">
-              <table className="table dense">
-                <thead>
-                  <tr>
-                    <th>Item</th>
-                    <th>Batch</th>
-                    <th>Mfg</th>
-                    <th>Expiry</th>
-                    <th>Invoice qty</th>
-                    <th>Received</th>
-                    <th>Rate</th>
-                    <th>MRP</th>
-                    <th className="ta-right">Amount</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.length ? (
-                    rows.map((r) => (
-                      <tr key={r.key}>
-                        <td>
-                          {r.item.name}
-                          <div className="cell-sub">
-                            {r.item.type} · {r.item.unit}
-                          </div>
-                        </td>
-                        {(
-                          [
-                            ['batchNo', 'text', 'Batch'],
-                            ['mfgDate', 'date', 'Mfg date'],
-                            ['expiryDate', 'date', 'Expiry'],
-                            ['invoiceQty', 'number', 'Invoice qty'],
-                            ['receivedQty', 'number', 'Received qty'],
-                            ['rate', 'number', 'Rate'],
-                            ['mrp', 'number', 'MRP'],
-                          ] as const
-                        ).map(([field, type, label]) => (
-                          <td key={field}>
-                            <input
-                              className="input input-sm"
-                              type={type}
-                              aria-label={`${label} for ${r.item.name}`}
-                              value={r[field]}
-                              onChange={(e) => {
-                                update(r.key, { [field]: e.target.value });
-                              }}
-                            />
+            ) : (
+              <>
+                {importBill.error ? <Alert tone="danger">{problem(importBill.error)}</Alert> : null}
+                <BillDrop busy={importBill.isPending} onFile={importBill.mutate} />
+                <p className="bi-or small">Or add the items one by one:</p>
+                <ItemFinder
+                  label="Find item"
+                  placeholder="Add item — type a name or code…"
+                  onPick={(item) => {
+                    setRows((xs) => [
+                      ...xs,
+                      {
+                        key: Math.max(0, ...xs.map((x) => x.key)) + 1,
+                        item,
+                        batchNo: '',
+                        mfgDate: '',
+                        expiryDate: '',
+                        invoiceQty: '',
+                        receivedQty: '',
+                        rate: '',
+                        mrp: '',
+                      },
+                    ]);
+                  }}
+                />
+              </>
+            )}
+            {review && !rows.length ? null : (
+              <div className="table-scroll mt-1">
+                <table className="table dense">
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Batch</th>
+                      <th>Mfg</th>
+                      <th>Expiry</th>
+                      <th>Invoice qty</th>
+                      <th>Received</th>
+                      <th>Rate</th>
+                      <th>MRP</th>
+                      <th className="ta-right">Amount</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.length ? (
+                      rows.map((r) => (
+                        <tr key={r.key}>
+                          <td>
+                            {r.item.name}
+                            <div className="cell-sub">
+                              {r.item.type} · {r.item.unit}
+                            </div>
                           </td>
-                        ))}
-                        <td className="ta-right">
-                          {formatRupees(num(r.receivedQty) * num(r.rate))}
-                        </td>
-                        <td>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Remove ${r.item.name}`}
-                            onClick={() => {
-                              setRows((xs) => xs.filter((x) => x.key !== r.key));
-                            }}
-                          >
-                            <Trash2 aria-hidden="true" />
-                          </Button>
+                          {(
+                            [
+                              ['batchNo', 'text', 'Batch'],
+                              ['mfgDate', 'date', 'Mfg date'],
+                              ['expiryDate', 'date', 'Expiry'],
+                              ['invoiceQty', 'number', 'Invoice qty'],
+                              ['receivedQty', 'number', 'Received qty'],
+                              ['rate', 'number', 'Rate'],
+                              ['mrp', 'number', 'MRP'],
+                            ] as const
+                          ).map(([field, type, label]) => (
+                            <td key={field}>
+                              <input
+                                className="input input-sm"
+                                type={type}
+                                aria-label={`${label} for ${r.item.name}`}
+                                value={r[field]}
+                                onChange={(e) => {
+                                  update(r.key, { [field]: e.target.value });
+                                }}
+                              />
+                            </td>
+                          ))}
+                          <td className="ta-right">
+                            {formatRupees(num(r.receivedQty) * num(r.rate))}
+                          </td>
+                          <td>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Remove ${r.item.name}`}
+                              onClick={() => {
+                                setRows((xs) => xs.filter((x) => x.key !== r.key));
+                              }}
+                            >
+                              <Trash2 aria-hidden="true" />
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={10} className="muted small">
+                          No items yet — add from the search above.
                         </td>
                       </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan={10} className="muted small">
-                        No items yet — add from the search above.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </section>
       ) : null}
@@ -529,7 +489,7 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
           {step < 3 ? (
             <Button
               variant="primary"
-              disabled={step === 1 ? !billReady : rows.length === 0}
+              disabled={step === 1 ? !billReady : rows.length === 0 || review != null}
               onClick={() => {
                 setStep((s) => s + 1);
               }}

@@ -163,6 +163,44 @@ public class CatalogStore {
         .list();
   }
 
+  /** Every active non-lab item, without a limit: matching must see the whole list. */
+  public List<Item> activeStockItems() {
+    return jdbc.sql(
+            "SELECT "
+                + ITEM_COLUMNS
+                + " FROM items WHERE active = TRUE AND item_type <> 'LAB' ORDER BY id")
+        .query(CatalogStore::item)
+        .list();
+  }
+
+  public Map<String, Long> supplierItemNames(long supplierId) {
+    Map<String, Long> out = new LinkedHashMap<>();
+    jdbc.sql("SELECT name_key, item_id FROM supplier_item_names WHERE supplier_id = :s")
+        .param("s", supplierId)
+        .query((rs, n) -> out.put(rs.getString("name_key"), rs.getLong("item_id")))
+        .list();
+    return out;
+  }
+
+  public void rememberItemNames(
+      long supplierId, Map<String, Long> itemByName, LocalDateTime at, long by) {
+    itemByName.forEach(
+        (name, item) ->
+            jdbc.sql(
+                    """
+                    INSERT INTO supplier_item_names
+                      (supplier_id, name_key, item_id, updated_at, updated_by)
+                    VALUES (:s, :n, :i, :at, :by)
+                    ON DUPLICATE KEY UPDATE item_id = :i, updated_at = :at, updated_by = :by
+                    """)
+                .param("s", supplierId)
+                .param("n", name)
+                .param("i", item)
+                .param("at", at)
+                .param("by", by)
+                .update());
+  }
+
   /** Active non-lab items; {@code q} null lists all of them (store screens). */
   public List<Item> searchStockItems(String q, int limit) {
     String where = " WHERE active = TRUE AND item_type <> 'LAB'";
