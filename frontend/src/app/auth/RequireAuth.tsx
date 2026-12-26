@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { requiredStepPath } from '@/shared/api/auth';
-import { signOutReason } from '@/shared/hooks/signOut';
+import { signedOutOnRequest, signOutReason } from '@/shared/hooks/signOut';
 import { useCurrentUser } from '@/shared/hooks/useCurrentUser';
 import { AppShell } from '../layout/AppShell';
 import { IdleWatch } from './IdleWatch';
@@ -34,7 +34,11 @@ export function RequireAuth() {
     const reason = signOutReason();
     return (
       <Navigate
-        to={next === '/' ? '/login' : `/login?next=${encodeURIComponent(next)}`}
+        to={
+          next === '/' || signedOutOnRequest()
+            ? '/login'
+            : `/login?next=${encodeURIComponent(next)}`
+        }
         replace
         state={reason ? { reason } : null}
       />

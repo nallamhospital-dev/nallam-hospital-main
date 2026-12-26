@@ -19,6 +19,19 @@ class PatientRulesTest {
     assertThat(PatientRules.MOBILE.matcher(mobile).matches()).isEqualTo(ok);
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "1992-01-01, false, 34y",
+    "2026-04-10, false, 8 months",
+    "2026-11-10, false, 1 month",
+    "2026-11-30, false, 12 days",
+    "2026-12-12, false, 0 days",
+    "2026-01-01, true, under 1 year"
+  })
+  void aBabysAgeIsSaidInMonthsOrDays(LocalDate dob, boolean estimated, String said) {
+    assertThat(PatientRules.ageText(dob, estimated, TODAY)).isEqualTo(said);
+  }
+
   @Test
   void ageOnlyGivesFirstJanuaryMarkedEstimated() {
     PatientRules.BirthDate b = PatientRules.birthDate(null, 34, TODAY);

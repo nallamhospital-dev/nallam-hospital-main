@@ -129,6 +129,7 @@ function MoneyModal({
   label,
   amount,
   action,
+  refund = false,
   onClose,
   run,
 }: {
@@ -136,6 +137,7 @@ function MoneyModal({
   label: string;
   amount: number;
   action: string;
+  refund?: boolean;
   onClose: () => void;
   run: (pay: PayState) => Promise<Bill>;
 }) {
@@ -173,7 +175,7 @@ function MoneyModal({
       }
     >
       {problem(m.error) ? <Alert tone="danger">{problem(m.error)}</Alert> : null}
-      <PayPanel amount={amount} label={label} value={pay} onChange={setPay} />
+      <PayPanel amount={amount} label={label} value={pay} onChange={setPay} refund={refund} />
     </Modal>
   );
 }
@@ -473,6 +475,7 @@ export function BillPage() {
           label="Refund amount"
           amount={refundDue}
           action="Pay refund"
+          refund
           onClose={() => {
             setOpen(null);
           }}

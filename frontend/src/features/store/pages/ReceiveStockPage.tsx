@@ -3,12 +3,16 @@ import { ArrowLeft, ArrowRight, Check, PackageCheck, Save, Trash2 } from 'lucide
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useToast } from '@/shared/hooks/useToast';
-import { formatDate, formatRupees } from '@/shared/lib/format';
+import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
+import { useUnsavedGuard } from '@/shared/hooks/useUnsavedGuard';
+import { formatDate, formatRupees, today } from '@/shared/lib/format';
 import { Alert } from '@/shared/ui/Alert';
 import { Button } from '@/shared/ui/Button';
+import { LeaveDialog } from '@/shared/ui/LeaveDialog';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Spinner } from '@/shared/ui/Spinner';
 import {
+  checkInvoice,
   discardDraft,
   fetchDrafts,
   fetchPrices,
@@ -23,7 +27,7 @@ import {
 } from '../api';
 import { toLines, type Line } from '../billCheck';
 import { readBillFile } from '../billFile';
-import { billDiffers, billedTotal, priceChange, type PriceChange } from '../billMoney';
+import { billDiffers, billedTotal, priceChange, priceDoubt, type PriceChange } from '../billMoney';
 import { BillDrop } from '../components/BillDrop';
 import { BillReview, type Reviewing } from '../components/BillReview';
 import { ItemFinder } from '../components/ItemFinder';
@@ -107,23 +111,39 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
   const [step, setStep] = useState(1);
   const [supplierId, setSupplierId] = useState(saved.supplierId ?? '');
   const [invoiceNo, setInvoiceNo] = useState(saved.invoiceNo ?? '');
-  const [invoiceDate, setInvoiceDate] = useState(() => saved.invoiceDate ?? ymd(new Date()));
+  const [invoiceDate, setInvoiceDate] = useState(() => saved.invoiceDate ?? today());
   const [docsNote, setDocsNote] = useState(
     saved.docsNote ?? 'Invoice copy received with the delivery',
   );
   const [billTotal, setBillTotal] = useState(saved.billTotal ?? '');
   const [rows, setRows] = useState<Row[]>(saved.rows ?? []);
   const suppliers = useQuery({ queryKey: [...STORE_KEY, 'suppliers'], queryFn: fetchSuppliers });
+  const typedBill = JSON.stringify({
+    supplierId,
+    invoiceNo,
+    invoiceDate,
+    docsNote,
+    billTotal,
+    rows,
+  });
+  const [kept, setKept] = useState(typedBill);
+  const guard = useUnsavedGuard(typedBill !== kept || review != null);
+  const lateNo = useDebouncedValue(invoiceNo.trim(), 300);
+  const invoice = useQuery({
+    queryKey: [...STORE_KEY, 'invoice', supplierId, lateNo],
+    queryFn: () => checkInvoice(Number(supplierId), lateNo),
+    enabled: supplierId !== '' && lateNo !== '',
+  });
+  const alreadyIn = lateNo === invoiceNo.trim() && invoice.data?.received === true;
+  const futureDate = invoiceDate > today();
   const keep = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const title = `${suppliers.data?.find((x) => String(x.id) === supplierId)?.name ?? 'Supplier'} · ${invoiceNo || 'no invoice no'}`;
-      return saveDraft(
-        draftId,
-        title,
-        JSON.stringify({ supplierId, invoiceNo, invoiceDate, docsNote, billTotal, rows }),
-      );
+      const sent = typedBill;
+      return { draft: await saveDraft(draftId, title, sent), sent };
     },
-    onSuccess: (d) => {
+    onSuccess: ({ draft: d, sent }) => {
+      setKept(sent);
       setDraftId(d.id);
       void queryClient.invalidateQueries({ queryKey: [...STORE_KEY, 'drafts'] });
       toast('Draft saved. Find it under Received Stock → Drafts.', 'success');
@@ -212,6 +232,7 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
         })),
       }),
     onSuccess: (g) => {
+      guard.release();
       if (draftId != null) void discardDraft(draftId);
       void queryClient.invalidateQueries({ queryKey: STORE_KEY });
       toast(
@@ -231,16 +252,35 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
   const [soon] = useState(() => ymd(new Date(Date.now() + 30 * 86_400_000)));
   const warnings = rows.flatMap((r, i) => {
     const out: string[] = [];
-    if (r.expiryDate && r.expiryDate <= soon)
+    if (r.expiryDate && r.expiryDate <= today())
+      out.push(`Line ${String(i + 1)}: already expired on ${formatDate(r.expiryDate)}`);
+    else if (r.expiryDate && r.expiryDate <= soon)
       out.push(`Line ${String(i + 1)}: expires within 30 days`);
     const inv = num(r.invoiceQty);
     if (inv > 0 && Math.abs(num(r.receivedQty) - inv) / inv > 0.1)
       out.push(`Line ${String(i + 1)}: received differs from the invoice by more than 10%`);
     return out;
   });
+  const doubts = rows.flatMap((r, i) => {
+    const doubt = priceDoubt(r.rate, r.mrp);
+    return doubt
+      ? [
+          `Line ${String(i + 1)}, ${r.item.name}: ${
+            num(r.rate) === 0
+              ? 'the rate is ₹0'
+              : `MRP ${formatRupees(num(r.mrp))} is below the rate ${formatRupees(num(r.rate))}`
+          }`,
+        ]
+      : [];
+  });
   const supplier = suppliers.data?.find((s) => String(s.id) === supplierId);
   const billReady =
-    supplierId !== '' && invoiceNo.trim() !== '' && invoiceDate !== '' && docsNote.trim() !== '';
+    supplierId !== '' &&
+    invoiceNo.trim() !== '' &&
+    invoiceDate !== '' &&
+    docsNote.trim() !== '' &&
+    !alreadyIn &&
+    !futureDate;
 
   return (
     <>
@@ -263,6 +303,10 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
           </button>
         ))}
       </div>
+      <LeaveDialog
+        guard={guard}
+        message="This bill is not saved. Stay here and press Save draft to keep it."
+      />
       {problem(post.error) ? <Alert tone="danger">{problem(post.error)}</Alert> : null}
       {step === 1 ? (
         <section className="card">
@@ -297,13 +341,16 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
               </label>
               <input
                 id="grn-invoice"
-                className="input"
+                className={alreadyIn ? 'input is-invalid' : 'input'}
                 maxLength={40}
                 value={invoiceNo}
                 onChange={(e) => {
                   setInvoiceNo(e.target.value);
                 }}
               />
+              {alreadyIn ? (
+                <div className="field-error">This supplier&apos;s invoice is already received.</div>
+              ) : null}
             </div>
             <div className="field col-3">
               <label htmlFor="grn-date">
@@ -311,14 +358,17 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
               </label>
               <input
                 id="grn-date"
-                className="input"
+                className={futureDate ? 'input is-invalid' : 'input'}
                 type="date"
-                max={ymd(new Date())}
+                max={today()}
                 value={invoiceDate}
                 onChange={(e) => {
                   setInvoiceDate(e.target.value);
                 }}
               />
+              {futureDate ? (
+                <div className="field-error">The invoice date cannot be in the future.</div>
+              ) : null}
             </div>
             <div className="field col-12">
               <label htmlFor="grn-docs">
@@ -447,6 +497,9 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
                                 }}
                               />
                               {field === 'rate' ? <Was change={changeOf.get(r.key)} /> : null}
+                              {field === 'mrp' && priceDoubt(r.rate, r.mrp) ? (
+                                <div className="price-doubt">{priceDoubt(r.rate, r.mrp)}</div>
+                              ) : null}
                             </td>
                           ))}
                           <td className="ta-right">
@@ -575,6 +628,12 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
                   </table>
                 </div>
               </div>
+            ) : null}
+            {doubts.length ? (
+              <Alert tone="warning">
+                <strong>Please check {doubts.length === 1 ? 'this price' : 'these prices'}.</strong>{' '}
+                {doubts.join('; ')}. You can still post it.
+              </Alert>
             ) : null}
             {supplier?.type === 'INACTIVE' || warnings.length ? (
               <Alert tone="warning">

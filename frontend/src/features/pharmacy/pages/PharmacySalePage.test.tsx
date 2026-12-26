@@ -66,4 +66,20 @@ describe('PharmacySalePage', () => {
       payment: [{ mode: 'CASH', amount: '40.00' }],
     });
   });
+
+  it('says before the bill is made that the shift is not started', async () => {
+    fakeServer({
+      'GET /api/v1/auth/me': {
+        status: 200,
+        body: aUser({ permissions: ['pharmacy.bill', 'shift.own'] }),
+      },
+      'GET /api/v1/shifts/current': { status: 200, body: { shift: null, pendingHandover: null } },
+    });
+    renderRoutes(routes, '/pharmacy/bill');
+    expect(await screen.findByText('Your shift is not started.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Start your shift' })).toHaveAttribute(
+      'href',
+      '/shifts',
+    );
+  });
 });

@@ -11,6 +11,7 @@ public record PatientView(
     LocalDate dob,
     boolean dobEstimated,
     int ageYears,
+    String ageText,
     String mobile,
     String altMobile,
     String email,

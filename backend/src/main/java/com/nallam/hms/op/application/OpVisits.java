@@ -46,6 +46,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class OpVisits {
 
+  private static final int PATIENT_ROWS = 20;
   static final String FREE_HOURS = "op.freeReturnHours";
   static final String EMERGENCY_FEE = "op.emergencyFee";
   static final String SKIP_PLACES = "op.skipPlaces";
@@ -465,6 +466,19 @@ public class OpVisits {
     return views(store.history(patientId, 10).stream().filter(v -> v.id() != exceptId).toList());
   }
 
+  /** Newest first, for the patient profile. */
+  @Transactional(readOnly = true)
+  public List<OpViews.Visit> ofPatient(long patientId) {
+    return views(store.history(patientId, PATIENT_ROWS));
+  }
+
+  /** How many different patients came to OP this month; a cancelled visit is not a visit. */
+  @Transactional(readOnly = true)
+  public OpViews.Visited visitedThisMonth() {
+    LocalDate today = businessDate.today();
+    return new OpViews.Visited(store.patientsSeen(today.withDayOfMonth(1), today));
+  }
+
   List<OpViews.Visit> views(List<VisitStore.Visit> rows) {
     if (rows.isEmpty()) {
       return List.of();
@@ -498,7 +512,7 @@ public class OpVisits {
                   p == null ? "" : p.uhid(),
                   p == null ? "" : p.fullName(),
                   p == null ? "" : p.gender(),
-                  p == null ? 0 : p.ageYears(),
+                  p == null ? "" : p.ageText(),
                   p == null ? "" : p.mobile(),
                   p == null ? null : p.allergies(),
                   v.doctorId(),

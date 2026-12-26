@@ -367,3 +367,15 @@ export function visibleNavigation(permissions: readonly string[]): NavSection[] 
     items: section.items.filter((item) => !item.anyOf || item.anyOf.some((p) => held.has(p))),
   })).filter((section) => section.items.length > 0);
 }
+
+/**
+ * The one item the open page belongs to: the longest address that contains it, so /shifts/register
+ * marks Shift Register and not My Shift as well.
+ */
+export function activeItem(sections: readonly NavSection[], pathname: string): string | null {
+  const here = sections
+    .flatMap((s) => s.items)
+    .filter((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))
+    .sort((a, b) => b.to.length - a.to.length);
+  return here[0]?.id ?? null;
+}

@@ -97,4 +97,36 @@ describe('apiFetch', () => {
 
     await expect(apiFetch('/api/v1/auth/logout', { method: 'POST' })).resolves.toBeUndefined();
   });
+
+  it('sends two equal postings once, and a later one with a new key', async () => {
+    const fetched = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => Promise.resolve(jsonResponse(201, { id: 1 })));
+    const press = () => apiFetch('/api/v1/x', { method: 'POST', body: { a: 1 } });
+
+    const both = await Promise.all([press(), press()]);
+    expect(both).toEqual([{ id: 1 }, { id: 1 }]);
+    expect(fetched).toHaveBeenCalledTimes(1);
+    await press();
+    const keys = fetched.mock.calls.map(([, init]) =>
+      new Headers(init?.headers).get('Idempotency-Key'),
+    );
+    expect(keys[0]).toMatch(/^[0-9a-f]{32}$/);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it('keeps the key when the answer was lost, so the retry is not a second payment', async () => {
+    const fetched = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue(jsonResponse(201, { id: 1 }));
+    const press = () => apiFetch('/api/v1/y', { method: 'POST', body: { a: 1 } });
+
+    await press().catch(() => undefined);
+    await press();
+    const keys = fetched.mock.calls.map(([, init]) =>
+      new Headers(init?.headers).get('Idempotency-Key'),
+    );
+    expect(keys[1]).toBe(keys[0]);
+  });
 });

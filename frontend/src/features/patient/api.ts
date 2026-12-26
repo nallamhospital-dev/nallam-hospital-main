@@ -10,6 +10,8 @@ export interface Patient {
   dob: string;
   dobEstimated: boolean;
   ageYears: number;
+  /** As people say it: "34y", "8 months", "12 days". */
+  ageText: string;
   mobile: string;
   altMobile: string | null;
   email: string | null;
@@ -32,6 +34,8 @@ export interface PatientRow {
   fullName: string;
   gender: Gender;
   ageYears: number;
+  /** As people say it: "34y", "8 months", "12 days". */
+  ageText: string;
   mobile: string;
   address: string | null;
   city: string | null;

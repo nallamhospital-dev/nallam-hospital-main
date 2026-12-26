@@ -251,6 +251,9 @@ public class CaseSheets {
   }
 
   private void write(VisitStore.Visit v, SheetInput in) {
+    if (in.followUpDate() != null && in.followUpDate().isBefore(LocalDate.now(clock))) {
+      throw new BusinessRuleException(OpError.FOLLOW_UP);
+    }
     store.saveSheet(
         new VisitStore.Sheet(
             v.id(),

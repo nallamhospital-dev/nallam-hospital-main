@@ -20,6 +20,7 @@ public enum OpError implements ErrorCode {
   LOCKED(HttpStatus.CONFLICT, "The case sheet is completed and locked."),
   PRESCRIPTION(HttpStatus.UNPROCESSABLE_CONTENT, "Prescription line %s: %s."),
   INVESTIGATION(HttpStatus.UNPROCESSABLE_CONTENT, "Test line %s: %s."),
+  FOLLOW_UP(HttpStatus.UNPROCESSABLE_CONTENT, "The follow-up date cannot be in the past."),
   DIAGNOSIS(HttpStatus.UNPROCESSABLE_CONTENT, "Write the diagnosis before completing."),
   CHANGED(HttpStatus.CONFLICT, "This changed a moment ago. Reload and try again.");
 

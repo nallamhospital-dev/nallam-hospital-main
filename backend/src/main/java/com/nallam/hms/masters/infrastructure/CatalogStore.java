@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -201,22 +202,31 @@ public class CatalogStore {
                 .update());
   }
 
-  /** Active non-lab items; {@code q} null lists all of them (store screens). */
+  private static final int MAX_WORDS = 8;
+
+  /**
+   * Active non-lab items; {@code q} null lists all of them (store screens). Every word typed must
+   * be in the code, brand, generic name or strength, so "dolo 650 mg" finds brand Dolo, 650 mg.
+   */
   public List<Item> searchStockItems(String q, int limit) {
-    String where = " WHERE active = TRUE AND item_type <> 'LAB'";
-    var spec =
-        q == null || q.isBlank()
-            ? jdbc.sql(
-                "SELECT " + ITEM_COLUMNS + " FROM items" + where + " ORDER BY brand_name LIMIT :n")
-            : jdbc.sql(
-                    "SELECT "
-                        + ITEM_COLUMNS
-                        + " FROM items"
-                        + where
-                        + " AND (code LIKE :q ESCAPE '!' OR brand_name LIKE :q ESCAPE '!'"
-                        + " OR generic_name LIKE :q ESCAPE '!') ORDER BY brand_name LIMIT :n")
-                .param("q", "%" + escape(q.strip()) + "%");
-    return spec.param("n", limit).query(CatalogStore::item).list();
+    StringBuilder where = new StringBuilder(" WHERE active = TRUE AND item_type <> 'LAB'");
+    Map<String, Object> words = new HashMap<>();
+    if (q != null && !q.isBlank()) {
+      for (String word : q.strip().split("\\s+", MAX_WORDS)) {
+        String p = "w" + words.size();
+        words.put(p, "%" + escape(word) + "%");
+        where.append(
+            (" AND (code LIKE :w ESCAPE '!' OR brand_name LIKE :w ESCAPE '!'"
+                    + " OR generic_name LIKE :w ESCAPE '!' OR strength LIKE :w ESCAPE '!')")
+                .replace(":w", ":" + p));
+      }
+    }
+    return jdbc.sql(
+            "SELECT " + ITEM_COLUMNS + " FROM items" + where + " ORDER BY brand_name LIMIT :n")
+        .params(words)
+        .param("n", limit)
+        .query(CatalogStore::item)
+        .list();
   }
 
   public Optional<Item> item(long id) {

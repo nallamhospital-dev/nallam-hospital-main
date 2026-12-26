@@ -5,6 +5,7 @@ import com.nallam.hms.common.payments.api.PaymentService.Part;
 import com.nallam.hms.common.payments.application.Receipts;
 import com.nallam.hms.common.payments.application.RegistrationFees;
 import com.nallam.hms.patient.api.PatientForm;
+import com.nallam.hms.platform.api.idempotency.Idempotent;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -61,6 +62,7 @@ class PaymentsController {
    * Register Patient with the fee taken in the same transaction; the service checks cash rights.
    */
   @PostMapping("/api/v1/registrations")
+  @Idempotent
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasAuthority('patient.register')")
   RegistrationFees.Registered register(@Valid @RequestBody RegisterRequest body) {
@@ -71,6 +73,7 @@ class PaymentsController {
   }
 
   @PostMapping("/api/v1/patients/{id}/registration-fee")
+  @Idempotent
   @PreAuthorize("hasAnyAuthority('op.bill', 'ip.deposit', 'hospital.closing')")
   RegistrationFees.Registered collect(
       @PathVariable long id, @Valid @RequestBody CollectRequest body) {

@@ -3,6 +3,7 @@ package com.nallam.hms.patient.web;
 import com.nallam.hms.patient.api.PatientForm;
 import com.nallam.hms.patient.application.PatientService;
 import com.nallam.hms.patient.application.PatientView;
+import com.nallam.hms.platform.api.idempotency.Idempotent;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -77,6 +78,7 @@ class PatientController {
   }
 
   @PostMapping
+  @Idempotent
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasAuthority('patient.register')")
   PatientView register(@Valid @RequestBody RegisterRequest body) {

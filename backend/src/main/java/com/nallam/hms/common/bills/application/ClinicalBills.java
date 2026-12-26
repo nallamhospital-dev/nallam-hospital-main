@@ -101,7 +101,7 @@ class ClinicalBills implements BillService {
                 patient.uhid(),
                 patient.fullName(),
                 patient.gender(),
-                patient.ageYears() + "y",
+                patient.ageText(),
                 patient.mobile(),
                 in.doctorId() == null ? "PATIENT" : "DOCTOR",
                 null,

@@ -4,6 +4,7 @@ import { memo, useCallback, useMemo, useState, type ClipboardEvent } from 'react
 import { hasPermission, useCurrentUser } from '@/shared/hooks/useCurrentUser';
 import { useToast } from '@/shared/hooks/useToast';
 import { FORMS, GST_RATES, UNITS } from '@/shared/lib/itemLists';
+import { itemName } from '@/shared/lib/itemName';
 import { Alert } from '@/shared/ui/Alert';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
@@ -316,7 +317,7 @@ function NewItems({
             item: {
               id: made.id,
               code: made.code,
-              name: [from.fresh.name.trim(), from.fresh.strength.trim()].filter(Boolean).join(' '),
+              name: itemName(from.fresh.name, from.fresh.strength),
               type: from.fresh.type,
               unit: from.fresh.unit,
             },

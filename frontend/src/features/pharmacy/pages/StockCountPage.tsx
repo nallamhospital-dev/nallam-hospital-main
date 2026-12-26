@@ -43,7 +43,10 @@ export function StockCountPage() {
       ) : today.data.status === 'OPEN' && hasPermission(me, 'stockcount.do') ? (
         <CountForm count={today.data} />
       ) : today.data.lines.length ? (
-        <CountResult count={today.data} />
+        <CountResult
+          count={today.data}
+          review={today.data.status === 'SUBMITTED' && hasPermission(me, 'stockcount.review')}
+        />
       ) : (
         <EmptyState icon={ClipboardCheck} title="Today's count is not done yet" />
       )}

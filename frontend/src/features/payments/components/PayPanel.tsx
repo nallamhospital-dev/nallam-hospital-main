@@ -15,11 +15,14 @@ export function PayPanel({
   label,
   value,
   onChange,
+  refund = false,
 }: {
   amount: number;
   label: string;
   value: PayState;
   onChange: (next: PayState) => void;
+  /** Money going out: the exact amount is given back, so there is no cash to count in. */
+  refund?: boolean;
 }) {
   const tendered = Number(value.tendered);
   return (
@@ -48,7 +51,7 @@ export function PayPanel({
             <input id="pay-amount" className="input" value={amount.toFixed(2)} readOnly />
           </div>
         </div>
-        {value.mode === 'CASH' ? (
+        {value.mode === 'CASH' && refund ? null : value.mode === 'CASH' ? (
           <div className="field col-6">
             <label htmlFor="pay-tendered">Cash given by patient</label>
             <div className="input-prefix">

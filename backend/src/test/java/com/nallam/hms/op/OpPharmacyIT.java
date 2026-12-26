@@ -368,6 +368,12 @@ class OpPharmacyIT {
         .andExpect(status().isUnprocessableContent())
         .andExpect(jsonPath("$.code").value("DIAGNOSIS"));
     sheet.put("diagnosis", "Viral fever");
+    sheet.put("followUpDate", today.minusDays(1).toString());
+    doc.browser()
+        .post("/api/v1/op/visits/" + visitId + "/complete", sheet)
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("FOLLOW_UP"));
+    sheet.put("followUpDate", today.plusDays(5).toString());
     doc.browser()
         .post("/api/v1/op/visits/" + visitId + "/complete", sheet)
         .andExpect(status().isOk())
@@ -447,6 +453,39 @@ class OpPharmacyIT {
                 List.of()))
         .andExpect(status().isUnprocessableContent())
         .andExpect(jsonPath("$.code").value("NOT_ENOUGH"));
+
+    pharmacist
+        .browser()
+        .get("/api/v1/pharmacy/shelf/items?ids=" + med)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].available").value(20.0));
+    pharmacist
+        .browser()
+        .get("/api/v1/pharmacy/patients/" + patientId + "/sales")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.count").value(1))
+        .andExpect(jsonPath("$.billed").value(56.0))
+        .andExpect(jsonPath("$.balance").value(0.0))
+        .andExpect(jsonPath("$.latest[0].id").value(saleId));
+    reception
+        .browser()
+        .get("/api/v1/bills/by-patient/" + patientId)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.billed").value(800.0))
+        .andExpect(jsonPath("$.balance").value(300.0));
+    reception
+        .browser()
+        .get("/api/v1/op/patients/" + patientId + "/visits")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].id").value(visitId));
+    reception
+        .browser()
+        .get("/api/v1/op/visited-this-month")
+        .andExpect(jsonPath("$.patients").value(org.hamcrest.Matchers.greaterThan(0)));
+    nurse.browser().get("/api/v1/bills/by-patient/" + patientId).andExpect(status().isForbidden());
+    doc.browser()
+        .get("/api/v1/pharmacy/patients/" + patientId + "/sales")
+        .andExpect(status().isForbidden());
 
     int lineId = read(sale, "$.lines[1].id");
     pharmacist

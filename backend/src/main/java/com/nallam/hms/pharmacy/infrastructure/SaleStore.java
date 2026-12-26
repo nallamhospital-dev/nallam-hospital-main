@@ -301,6 +301,31 @@ public class SaleStore {
         .single();
   }
 
+  public record Totals(long sales, BigDecimal billed, BigDecimal balance) {}
+
+  /** A cancelled sale counts for nothing, and a returned medicine is taken off its bill. */
+  public Totals patientTotals(long patientId) {
+    return jdbc.sql(
+            "SELECT COUNT(*), COALESCE(SUM(total - refunded - refund_due), 0),"
+                + " COALESCE(SUM(CASE WHEN status IN ('UNPAID', 'PARTIALLY_PAID') THEN total - paid ELSE 0 END), 0)"
+                + " FROM pharmacy_sales WHERE patient_id = :p AND status <> 'CANCELLED'"
+                + " AND NOT (status = 'REFUND_DUE' AND cancel_reason IS NOT NULL)")
+        .param("p", patientId)
+        .query((rs, n) -> new Totals(rs.getLong(1), rs.getBigDecimal(2), rs.getBigDecimal(3)))
+        .single();
+  }
+
+  public List<Sale> ofPatient(long patientId, int limit) {
+    return jdbc.sql(
+            "SELECT "
+                + COLUMNS
+                + " FROM pharmacy_sales WHERE patient_id = :p ORDER BY id DESC LIMIT :n")
+        .param("p", patientId)
+        .param("n", limit)
+        .query(SaleStore::sale)
+        .list();
+  }
+
   public List<Sale> refundsDue() {
     return jdbc.sql(
             "SELECT " + COLUMNS + " FROM pharmacy_sales WHERE status = 'REFUND_DUE' ORDER BY id")

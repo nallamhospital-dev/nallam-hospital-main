@@ -143,7 +143,7 @@ export function DoctorQueuePage() {
                   <div className="token-mid">{current.token}</div>
                   <strong>{current.patientName}</strong>{' '}
                   <span className="muted small">
-                    {current.uhid} · {current.age}y {current.gender}
+                    {current.uhid} · {current.age} {current.gender}
                   </span>
                 </div>
                 <Button
@@ -226,7 +226,7 @@ function QueueTable({
               <td>
                 <div className="cell-main">{v.patientName}</div>
                 <div className="cell-sub">
-                  {v.uhid} · {v.age}y {v.gender}
+                  {v.uhid} · {v.age} {v.gender}
                   {v.allergies ? ` · Allergy: ${v.allergies}` : ''}
                 </div>
               </td>

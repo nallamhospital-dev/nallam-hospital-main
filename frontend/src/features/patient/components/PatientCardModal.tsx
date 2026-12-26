@@ -38,7 +38,7 @@ export function PatientCardModal({ patient, onClose }: { patient: Patient; onClo
           </div>
           <div className="pt-card-name">{patient.fullName}</div>
           <div className="pt-card-meta">
-            {patient.ageYears} y · {patient.gender} · {showMobile(patient.mobile)}
+            {patient.ageText} · {patient.gender} · {showMobile(patient.mobile)}
             {patient.bloodGroup ? ` · ${patient.bloodGroup}` : ''}
           </div>
           <div className="pt-card-bar">

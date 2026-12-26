@@ -28,7 +28,7 @@ export function InsightsPage() {
             tone="teal"
             label={TYPE_LABEL[t.key] ?? t.key}
             value={formatRupees(t.value)}
-            sub={`${String(t.batches)} batches`}
+            sub={`${String(t.batches)} ${t.batches === 1 ? 'batch' : 'batches'}`}
           />
         ))}
         <ZoneCard

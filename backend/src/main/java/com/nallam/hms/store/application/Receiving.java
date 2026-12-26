@@ -108,6 +108,13 @@ public class Receiving {
     this.clock = clock;
   }
 
+  /** Asked while the bill is typed, so nobody finds out after entering every line. */
+  @Transactional(readOnly = true)
+  public StoreViews.InvoiceCheck checkInvoice(long supplierId, String invoiceNo) {
+    String no = tidy(invoiceNo, 40);
+    return new StoreViews.InvoiceCheck(no != null && store.received(supplierId, no));
+  }
+
   @Transactional
   public StoreViews.Grn receive(NewGrn in) {
     SupplierRef supplier =

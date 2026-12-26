@@ -60,6 +60,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class HospitalBilling {
 
+  private static final int PATIENT_ROWS = 20;
+
   /** Price-list categories a hospital bill may carry; consultation and bed rows bill elsewhere. */
   public static final Set<String> BILLABLE =
       Set.of("INVESTIGATION", "LAB", "PROCEDURE", "NURSING_SERVICE", "OTHER");
@@ -174,7 +176,7 @@ public class HospitalBilling {
                 patient.uhid(),
                 patient.fullName(),
                 patient.gender(),
-                patient.ageYears() + "y",
+                patient.ageText(),
                 patient.mobile(),
                 requestedBy,
                 "OUTSIDE".equals(requestedBy) ? outside : null,
@@ -421,7 +423,10 @@ public class HospitalBilling {
   /** The Billing Desk (K07 §7): every bill with something left to do, oldest first. */
   @Transactional(readOnly = true)
   public List<BillViews.Row> desk() {
-    List<Header> rows = store.open();
+    return rows(store.open());
+  }
+
+  private List<BillViews.Row> rows(List<Header> rows) {
     Map<Long, String> names =
         rows.isEmpty()
             ? Map.of()
@@ -519,6 +524,14 @@ public class HospitalBilling {
     return view(store.findByNo(billNo).orElseThrow(NotFoundException::new).id());
   }
 
+  /** The patient's latest hospital bills and what all of them come to (patient profile). */
+  @Transactional(readOnly = true)
+  public BillViews.PatientBills ofPatient(long patientId) {
+    BillStore.Totals t = store.patientTotals(patientId);
+    return new BillViews.PatientBills(
+        t.bills(), t.billed(), t.balance(), rows(store.ofPatient(patientId, PATIENT_ROWS)));
+  }
+
   @Transactional(readOnly = true)
   public BillViews.Page register(
       LocalDate from, LocalDate to, String q, BillStatus status, int page) {
@@ -532,31 +545,7 @@ public class HospitalBilling {
             needle == null ? null : needle.replace("\\", "").replace("%", "").replace("_", ""),
             status);
     List<Header> rows = store.register(f, safePage, size);
-    Map<Long, String> names =
-        rows.isEmpty()
-            ? Map.of()
-            : userNames.of(rows.stream().map(Header::createdBy).distinct().toList());
-    return new BillViews.Page(
-        rows.stream()
-            .map(
-                h ->
-                    new BillViews.Row(
-                        h.id(),
-                        h.billNo(),
-                        h.kind(),
-                        h.patientUhid(),
-                        h.patientName(),
-                        h.patientMobile(),
-                        h.payable(),
-                        h.paid(),
-                        balance(h),
-                        h.status(),
-                        h.createdAt(),
-                        names.getOrDefault(h.createdBy(), "")))
-            .toList(),
-        store.count(f),
-        safePage,
-        size);
+    return new BillViews.Page(rows(rows), store.count(f), safePage, size);
   }
 
   private void collectInto(Header h, List<Part> parts) {

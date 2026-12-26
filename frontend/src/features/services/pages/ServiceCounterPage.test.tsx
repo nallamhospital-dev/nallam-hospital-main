@@ -19,7 +19,7 @@ const item = (id: number, over: Partial<ServiceItem>): ServiceItem => ({
   patientUhid: 'NH-UH-000123',
   patientName: `Patient ${String(id)}`,
   patientGender: 'F',
-  patientAge: 52,
+  patientAge: '52y',
   doctor: 'Dr. Rao',
   orderNo: 'ORD-000001',
   orderedAt: '2026-12-16T09:00:00',

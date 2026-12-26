@@ -18,7 +18,7 @@ export interface ServiceItem {
   patientUhid: string;
   patientName: string;
   patientGender: string;
-  patientAge: number | null;
+  patientAge: string | null;
   doctor: string | null;
   orderNo: string;
   orderedAt: string;

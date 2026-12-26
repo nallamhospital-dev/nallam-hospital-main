@@ -225,7 +225,7 @@ export function ItemListPage() {
         ) : data.rows.length ? (
           <>
             <div className="table-scroll">
-              <table className="table">
+              <table className="table item-list">
                 <thead>
                   <tr>
                     {ITEM_COLUMNS.map(([key, label, align]) => (

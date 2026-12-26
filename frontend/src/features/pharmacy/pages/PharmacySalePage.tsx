@@ -4,32 +4,56 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { PatientPicker } from '@/features/billing/components/PatientPicker';
 import { PayPanel } from '@/features/payments/components/PayPanel';
+import { ShiftNotice } from '@/features/shifts/components/ShiftNotice';
 import { EMPTY_PAY, partOf, type PayState } from '@/features/payments/pay';
 import type { PatientRow } from '@/features/patient/api';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import { useToast } from '@/shared/hooks/useToast';
 import { errorText } from '@/shared/lib/errorText';
 import { formatDate, formatRupees } from '@/shared/lib/format';
+import { wholeOrZero, wholeProblem } from '@/shared/lib/wholeNumber';
 import { Alert } from '@/shared/ui/Alert';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { PageHeader } from '@/shared/ui/PageHeader';
+import { QuantityInput } from '@/shared/ui/QuantityInput';
 import {
   createSale,
   fetchPrescriptions,
+  fetchShelfItems,
   PHARMACY_KEY,
   saleKey,
   scanCode,
   searchShelf,
+  type RxItem,
   type ShelfItem,
 } from '../api';
 
 interface Line {
   item: ShelfItem;
   batchId: number | null;
-  qty: number;
+  /** As typed; the row says what is wrong with it. */
+  qty: string;
   orderItemId: number | null;
   dosage: string | null;
+}
+
+const left = (l: Line) =>
+  l.batchId ? (l.item.batches.find((b) => b.batchId === l.batchId)?.qty ?? 0) : l.item.available;
+
+/**
+ * A medicine added by hand that the doctor also prescribed is that prescription line: otherwise it
+ * would stay on the waiting list after it was sold, and could be sold again.
+ */
+function withPrescription(lines: Line[], waiting: RxItem[]): Line[] {
+  const used = new Set(lines.map((l) => l.orderItemId));
+  return lines.map((l) => {
+    if (l.orderItemId) return l;
+    const rx = waiting.find((w) => w.itemId === l.item.itemId && !used.has(w.orderItemId));
+    if (!rx) return l;
+    used.add(rx.orderItemId);
+    return { ...l, orderItemId: rx.orderItemId, dosage: rx.dosage };
+  });
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -39,7 +63,7 @@ function amountOf(l: Line): number {
   const batches = l.batchId
     ? l.item.batches.filter((b) => b.batchId === l.batchId)
     : l.item.batches;
-  let left = l.qty;
+  let left = wholeOrZero(l.qty);
   let total = 0;
   for (const b of batches) {
     const take = Math.min(left, b.qty);
@@ -62,7 +86,7 @@ export function PharmacySalePage() {
   const [patient, setPatient] = useState<PatientRow | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [lines, setLines] = useState<Line[]>([]);
+  const [typed, setLines] = useState<Line[]>([]);
   const [q, setQ] = useState('');
   const [scan, setScan] = useState('');
   const [scanError, setScanError] = useState<string | null>(null);
@@ -81,6 +105,9 @@ export function PharmacySalePage() {
     enabled: patient !== null,
   });
 
+  const prescribed = rx.data?.flatMap((p) => p.items) ?? [];
+  const lines = withPrescription(typed, mode === 'PATIENT' ? prescribed : []);
+  const wrongQty = lines.some((l) => wholeProblem(l.qty, 1, left(l)) !== null);
   const total = Math.round(lines.reduce((t, l) => t + amountOf(l), 0));
   const mustPay = mode === 'WALKIN' || collect;
 
@@ -89,33 +116,63 @@ export function PharmacySalePage() {
       const at = xs.findIndex(
         (x) => x.item.itemId === item.itemId && x.batchId === batchId && !x.orderItemId,
       );
-      if (at >= 0) return xs.map((x, j) => (j === at ? { ...x, qty: x.qty + 1 } : x));
-      return [...xs, { item, batchId, qty: 1, orderItemId: null, dosage: null }];
+      if (at >= 0)
+        return xs.map((x, j) => (j === at ? { ...x, qty: String(wholeOrZero(x.qty) + 1) } : x));
+      return [...xs, { item, batchId, qty: '1', orderItemId: null, dosage: null }];
     });
     setQ('');
   };
 
-  const importRx = async () => {
-    const all = rx.data?.flatMap((p) => p.items) ?? [];
-    const pulled: Line[] = [];
-    for (const it of all) {
-      if (lines.some((l) => l.orderItemId === it.orderItemId)) continue;
-      const shelf = await searchShelf(it.itemName);
-      const item = shelf.find((s) => s.itemId === it.itemId);
-      if (item) {
+  const importRx = useMutation({
+    mutationFn: async () => {
+      const wanted = prescribed.filter(
+        (it) => !lines.some((l) => l.orderItemId === it.orderItemId),
+      );
+      if (!wanted.length) return { pulled: [], missing: [], short: [] };
+      const shelf = new Map(
+        (await fetchShelfItems([...new Set(wanted.map((w) => w.itemId))])).map((s) => [
+          s.itemId,
+          s,
+        ]),
+      );
+      const pulled: Line[] = [];
+      const missing: string[] = [];
+      const short: string[] = [];
+      for (const it of wanted) {
+        const item = shelf.get(it.itemId);
+        if (!item || item.available <= 0) {
+          missing.push(it.itemName);
+          continue;
+        }
+        if (item.available < it.qty)
+          short.push(
+            `${it.itemName}: only ${String(item.available)} of ${String(it.qty)} on the shelf`,
+          );
         pulled.push({
           item,
           batchId: null,
-          qty: Math.min(it.qty, item.available),
+          qty: String(Math.min(it.qty, item.available)),
           orderItemId: it.orderItemId,
           dosage: it.dosage,
         });
       }
-    }
-    setLines((xs) => [...xs, ...pulled.filter((l) => l.qty > 0)]);
-    if (pulled.length < all.length)
-      toast('Some prescribed medicines are not on the shelf.', 'warning');
-  };
+      return { pulled, missing, short };
+    },
+    onSuccess: ({ pulled, missing, short }) => {
+      setLines((xs) => [
+        ...xs,
+        ...pulled.filter((p) => !xs.some((x) => x.orderItemId === p.orderItemId)),
+      ]);
+      const notes = [
+        ...short,
+        ...(missing.length ? [`Not on the shelf: ${missing.join(', ')}`] : []),
+      ];
+      if (notes.length) toast(`${notes.join('. ')}.`, 'warning');
+    },
+    onError: (error) => {
+      toast(errorText(error, 'The prescription could not be added.'), 'error');
+    },
+  });
 
   const onScan = async () => {
     const code = scan.trim();
@@ -138,7 +195,7 @@ export function PharmacySalePage() {
           : { customerName: name.trim(), customerPhone: phone.trim() }),
         lines: lines.map((l) => ({
           itemId: l.item.itemId,
-          qty: l.qty,
+          qty: Number(l.qty),
           ...(l.batchId ? { batchId: l.batchId } : {}),
           ...(l.orderItemId ? { orderItemId: l.orderItemId } : {}),
         })),
@@ -152,10 +209,13 @@ export function PharmacySalePage() {
     },
   });
 
-  const rxCount = rx.data?.reduce((t, p) => t + p.items.length, 0) ?? 0;
+  const rxCount = prescribed.filter(
+    (p) => !lines.some((l) => l.orderItemId === p.orderItemId),
+  ).length;
   return (
     <>
       <PageHeader subtitle="Sell to a registered patient (with the doctor's prescription) or to a walk-in customer." />
+      <ShiftNotice />
       <div className="grid grid-3-1">
         <div className="col-stack">
           <section className="card">
@@ -222,7 +282,7 @@ export function PharmacySalePage() {
                     <strong>{patient.fullName}</strong>
                     <span className="muted small">
                       {' '}
-                      · {patient.uhid} · {patient.ageYears}y · {patient.mobile}
+                      · {patient.uhid} · {patient.ageText} · {patient.mobile}
                     </span>
                   </div>
                   <Button
@@ -250,8 +310,9 @@ export function PharmacySalePage() {
                     <Button
                       size="sm"
                       variant="primary"
+                      busy={importRx.isPending}
                       onClick={() => {
-                        void importRx();
+                        importRx.mutate();
                       }}
                     >
                       Add prescription
@@ -348,9 +409,7 @@ export function PharmacySalePage() {
                         const set = (patch: Partial<Line>) => {
                           setLines((xs) => xs.map((x, j) => (j === k ? { ...x, ...patch } : x)));
                         };
-                        const max = l.batchId
-                          ? (l.item.batches.find((b) => b.batchId === l.batchId)?.qty ?? 0)
-                          : l.item.available;
+                        const max = left(l);
                         return (
                           <tr
                             key={`${String(l.item.itemId)}-${String(l.batchId)}-${String(l.orderItemId)}`}
@@ -380,20 +439,15 @@ export function PharmacySalePage() {
                               ) : null}
                             </td>
                             <td>
-                              <input
-                                className="input input-sm"
-                                type="number"
-                                min={1}
+                              <QuantityInput
+                                label={`Quantity of ${l.item.name}`}
                                 max={max}
-                                aria-label={`Quantity of ${l.item.name}`}
+                                tooMany={`Only ${String(max)} left`}
                                 value={l.qty}
-                                onChange={(e) => {
-                                  set({
-                                    qty: Math.max(1, Math.floor(Number(e.target.value) || 1)),
-                                  });
+                                onChange={(qty) => {
+                                  set({ qty });
                                 }}
                               />
-                              {l.qty > max ? <div className="cell-sub">Only {max} left</div> : null}
                             </td>
                             <td className="ta-right">{formatRupees(amountOf(l))}</td>
                             <td className="ta-right">
@@ -464,7 +518,9 @@ export function PharmacySalePage() {
                   size="lg"
                   block
                   busy={save.isPending}
-                  disabled={!lines.length || (mode === 'PATIENT' ? !patient : !name.trim())}
+                  disabled={
+                    !lines.length || wrongQty || (mode === 'PATIENT' ? !patient : !name.trim())
+                  }
                   onClick={() => {
                     save.mutate();
                   }}

@@ -2,11 +2,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BedDouble, CheckCircle2, FlaskConical, Pill, Save, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useToast } from '@/shared/hooks/useToast';
+import { useUnsavedGuard } from '@/shared/hooks/useUnsavedGuard';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import { errorText } from '@/shared/lib/errorText';
+import { today } from '@/shared/lib/format';
+import { wholeProblem } from '@/shared/lib/wholeNumber';
 import { Alert } from '@/shared/ui/Alert';
 import { Button } from '@/shared/ui/Button';
+import { LeaveDialog } from '@/shared/ui/LeaveDialog';
 import { Modal } from '@/shared/ui/Modal';
+import { QuantityInput } from '@/shared/ui/QuantityInput';
 import {
   completeVisit,
   FREQUENCIES,
@@ -25,7 +30,8 @@ interface Rx {
   name: string;
   dose: string;
   frequency: string;
-  days: number;
+  /** As typed; the row says what is wrong with it. */
+  days: string;
   instructions: string;
 }
 
@@ -36,6 +42,8 @@ const TEXT_FIELDS = [
   ['diagnosis', 'Diagnosis', 1000],
   ['advice', 'Advice', 2000],
 ] as const;
+
+const MAX_DAYS = 90;
 
 type TextKey = (typeof TEXT_FIELDS)[number][0];
 
@@ -69,7 +77,7 @@ export function CaseSheetEditor({
         name: l.itemName,
         dose: l.dose,
         frequency: l.frequency,
-        days: l.days,
+        days: String(l.days),
         instructions: l.instructions ?? '',
       })) ?? [],
   );
@@ -85,18 +93,28 @@ export function CaseSheetEditor({
       itemId: r.itemId,
       dose: r.dose,
       frequency: r.frequency,
-      days: r.days,
+      days: Number(r.days),
       instructions: r.instructions,
     })),
     tests: tests.map((t) => t.id),
   });
+  const typed = JSON.stringify([text, followUp, rx, tests]);
+  const [saved, setSaved] = useState(typed);
+  const guard = useUnsavedGuard(typed !== saved);
+  const badDate = followUp !== '' && followUp < today();
+  const cannotSave = badDate || rx.some((r) => wholeProblem(r.days, 1, MAX_DAYS) !== null);
   const done = () => {
     void queryClient.invalidateQueries({ queryKey: OP_KEY });
     void queryClient.invalidateQueries({ queryKey: visitKey(visitId) });
   };
   const save = useMutation({
-    mutationFn: () => saveSheet(visitId, input(), doctorId),
-    onSuccess: () => {
+    mutationFn: async () => {
+      const sent = typed;
+      await saveSheet(visitId, input(), doctorId);
+      return sent;
+    },
+    onSuccess: (sent) => {
+      setSaved(sent);
       done();
       toast('Case sheet saved.', 'success');
     },
@@ -111,6 +129,7 @@ export function CaseSheetEditor({
       ),
     onSuccess: (d) => {
       setAdmit(null);
+      setSaved(typed);
       done();
       toast(
         d.caseSheet?.testBillNo
@@ -154,13 +173,17 @@ export function CaseSheetEditor({
             <label htmlFor="cs-follow">Follow-up date</label>
             <input
               id="cs-follow"
-              className="input"
+              className={badDate ? 'input is-invalid' : 'input'}
               type="date"
+              min={today()}
               value={followUp}
               onChange={(e) => {
                 setFollowUp(e.target.value);
               }}
             />
+            {badDate ? (
+              <div className="field-error">The follow-up date cannot be in the past.</div>
+            ) : null}
           </div>
         </div>
 
@@ -187,7 +210,7 @@ export function CaseSheetEditor({
                       name: o.name,
                       dose: '1 tab',
                       frequency: '1-0-1',
-                      days: 5,
+                      days: '5',
                       instructions: '',
                     },
                   ],
@@ -241,20 +264,12 @@ export function CaseSheetEditor({
                         </select>
                       </td>
                       <td>
-                        <input
-                          className="input input-sm"
-                          type="number"
-                          min={1}
-                          max={90}
-                          aria-label={`Days of ${r.name}`}
+                        <QuantityInput
+                          label={`Days of ${r.name}`}
+                          max={MAX_DAYS}
                           value={r.days}
-                          onChange={(e) => {
-                            set({
-                              days: Math.min(
-                                90,
-                                Math.max(1, Math.floor(Number(e.target.value) || 1)),
-                              ),
-                            });
+                          onChange={(days) => {
+                            set({ days });
                           }}
                         />
                       </td>
@@ -328,6 +343,7 @@ export function CaseSheetEditor({
         <div className="vh-actions mt-2">
           <Button
             busy={save.isPending}
+            disabled={cannotSave}
             onClick={() => {
               save.mutate();
             }}
@@ -338,6 +354,7 @@ export function CaseSheetEditor({
           <Button
             variant="primary"
             busy={finish.isPending && admit === null}
+            disabled={cannotSave}
             onClick={() => {
               finish.mutate(null);
             }}
@@ -347,6 +364,7 @@ export function CaseSheetEditor({
           </Button>
           <Button
             variant="ghost"
+            disabled={cannotSave}
             onClick={() => {
               setAdmit('');
             }}
@@ -356,6 +374,7 @@ export function CaseSheetEditor({
           </Button>
         </div>
       </div>
+      <LeaveDialog guard={guard} message="This case sheet has changes that are not saved." />
       {admit !== null ? (
         <Modal
           title="Advise admission"

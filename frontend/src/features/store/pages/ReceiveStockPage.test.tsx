@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fakeServer } from '@/test/fakeServer';
 import { aUser } from '@/test/fixtures';
@@ -172,5 +172,41 @@ describe('ReceiveStockPage', () => {
         { name: 'ZINCOVIT Tablet', itemId: 9 },
       ],
     });
+  });
+
+  it('stops a received invoice and a future date, and asks before leaving', async () => {
+    fakeServer({
+      'GET /api/v1/auth/me': {
+        status: 200,
+        body: aUser({ permissions: ['grn.create', 'grn.post'] }),
+      },
+      'GET /api/v1/store/suppliers': {
+        status: 200,
+        body: [{ id: 3, code: 'SUP-1', name: 'Hosur Pharma', type: 'ACTIVE', unit: '' }],
+      },
+      'GET /api/v1/store/grns/invoice-check?supplierId=3&invoiceNo=INV-1': {
+        status: 200,
+        body: { received: true },
+      },
+    });
+    const { router } = renderRoutes(routes, '/grn/new');
+    await screen.findByRole('option', { name: 'Hosur Pharma' });
+    await userEvent.selectOptions(screen.getByLabelText(/Supplier/), '3');
+    await userEvent.type(screen.getByLabelText(/Invoice no/), 'INV-1');
+    expect(await screen.findByText(/invoice is already received/)).toBeInTheDocument();
+    const next = screen.getByRole('button', { name: /Next: Add Items/ });
+    expect(next).toBeDisabled();
+    await userEvent.type(screen.getByLabelText(/Invoice no/), '2');
+    expect(next).toBeEnabled();
+    fireEvent.change(screen.getByLabelText(/Invoice date/), { target: { value: '2099-01-01' } });
+    expect(screen.getByText(/cannot be in the future/)).toBeInTheDocument();
+    expect(next).toBeDisabled();
+
+    void router.navigate('/grn/4');
+    await userEvent.click(await screen.findByRole('button', { name: 'Stay here' }));
+    expect(screen.queryByText('GRN page')).not.toBeInTheDocument();
+    void router.navigate('/grn/4');
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave' }));
+    expect(await screen.findByText('GRN page')).toBeInTheDocument();
   });
 });

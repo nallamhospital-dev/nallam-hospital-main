@@ -70,6 +70,18 @@ export function formatLongDate(value: string | Date): string {
   return longDateFormat.format(toDate(value));
 }
 
+const dayFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: HOSPITAL_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Today at the hospital as a date box keeps it ("2026-12-06"). */
+export function today(): string {
+  return dayFormat.format(new Date());
+}
+
 /** The hour (0–23) at the hospital, whatever the browser's own time zone. */
 export function hospitalHour(value: string | Date): number {
   return Number(hourFormat.format(toDate(value)));

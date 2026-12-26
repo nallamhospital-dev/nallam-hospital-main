@@ -109,6 +109,9 @@ public final class PharmacyViews {
       String status,
       LocalDateTime createdAt) {}
 
+  /** {@code billed} leaves out cancelled bills; {@code balance} is what is still to be paid. */
+  public record PatientSales(long count, BigDecimal billed, BigDecimal balance, List<Row> latest) {}
+
   public record Page(List<Row> rows, long total, int page, int size) {}
 
   public record CountItem(long itemId, String itemName, String unit) {}

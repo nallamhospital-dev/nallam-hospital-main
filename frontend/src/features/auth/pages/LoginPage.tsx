@@ -12,7 +12,7 @@ import {
   submitTwoStep,
   type LoginResponse,
 } from '@/shared/api/auth';
-import { clearSignOutReason } from '@/shared/hooks/signOut';
+import { clearSignOutReason, pageAfterSignIn } from '@/shared/hooks/signOut';
 import { CURRENT_USER_KEY, useCurrentUser } from '@/shared/hooks/useCurrentUser';
 import { safeRedirect } from '@/shared/lib/safeRedirect';
 import { Alert } from '@/shared/ui/Alert';
@@ -64,11 +64,18 @@ export function LoginPage() {
     clearSignOutReason();
     queryClient.setQueryData(CURRENT_USER_KEY, response.me);
     void queryClient.invalidateQueries({ queryKey: ['auth', 'csrf'] });
-    void navigate(requiredStepPath(response.me) ?? next, { replace: true });
+    void navigate(requiredStepPath(response.me) ?? pageAfterSignIn(next, response.me.id), {
+      replace: true,
+    });
   };
 
   if (current.data) {
-    return <Navigate to={requiredStepPath(current.data) ?? next} replace />;
+    return (
+      <Navigate
+        to={requiredStepPath(current.data) ?? pageAfterSignIn(next, current.data.id)}
+        replace
+      />
+    );
   }
 
   return (

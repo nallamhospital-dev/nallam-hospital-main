@@ -378,14 +378,14 @@ function AccessMatrix({ roles }: { roles: readonly Role[] }) {
             </tr>
           </thead>
           <tbody>
-            {ACCESS_MATRIX.map(([label, Icon, code]) => (
-              <tr key={code + label}>
+            {ACCESS_MATRIX.map(([label, Icon, codes]) => (
+              <tr key={label}>
                 <td>
                   <Icon className="ic-inline" aria-hidden="true" /> {label}
                 </td>
                 {roles.map((r) => (
                   <td key={r.id} className="ta-center">
-                    {r.responsibilities.includes(code) ? (
+                    {[codes].flat().some((c) => r.responsibilities.includes(c)) ? (
                       <span className="am-yes" aria-label="Yes">
                         <Check aria-hidden="true" />
                       </span>

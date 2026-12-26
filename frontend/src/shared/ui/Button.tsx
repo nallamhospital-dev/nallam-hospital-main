@@ -17,11 +17,12 @@ export function Button({
   variant = 'secondary',
   size = 'md',
   block = false,
-  busy = false,
+  busy,
   busyLabel,
   disabled,
   className,
   type = 'button',
+  onClick,
   children,
   ...rest
 }: ButtonProps) {
@@ -33,8 +34,16 @@ export function Button({
     <button
       type={type}
       className={classes.join(' ')}
-      disabled={disabled === true || busy}
+      disabled={disabled === true || busy === true}
       aria-busy={busy || undefined}
+      onClick={(e) => {
+        // The second click of a double click can arrive before `busy` disables the button.
+        if (busy !== undefined && e.detail > 1) {
+          e.preventDefault();
+          return;
+        }
+        onClick?.(e);
+      }}
       {...rest}
     >
       {busy ? (

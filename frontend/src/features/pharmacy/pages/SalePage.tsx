@@ -8,11 +8,13 @@ import { hasPermission, useCurrentUser } from '@/shared/hooks/useCurrentUser';
 import { useToast } from '@/shared/hooks/useToast';
 import { errorText } from '@/shared/lib/errorText';
 import { formatDate, formatDateTime, formatRupees } from '@/shared/lib/format';
+import { wholeOrZero, wholeProblem } from '@/shared/lib/wholeNumber';
 import { Alert } from '@/shared/ui/Alert';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Modal } from '@/shared/ui/Modal';
 import { PageHeader } from '@/shared/ui/PageHeader';
+import { QuantityInput } from '@/shared/ui/QuantityInput';
 import { Spinner } from '@/shared/ui/Spinner';
 import {
   collectSale,
@@ -308,14 +310,14 @@ function RefundDialog({ sale, onClose }: { sale: Sale; onClose: () => void }) {
       {m.error ? (
         <Alert tone="danger">{errorText(m.error, 'Could not pay the refund.')}</Alert>
       ) : null}
-      <PayPanel amount={sale.refundDue} label="Refund" value={pay} onChange={setPay} />
+      <PayPanel amount={sale.refundDue} label="Refund" value={pay} onChange={setPay} refund />
     </Modal>
   );
 }
 
 function ReturnDialog({ sale, onClose }: { sale: Sale; onClose: () => void }) {
   const [reason, setReason] = useState('');
-  const [qty, setQty] = useState<Record<number, number>>({});
+  const [qty, setQty] = useState<Record<number, string>>({});
   const [where, setWhere] = useState<Record<number, string>>({});
   const m = useSaleMutation(
     sale,
@@ -324,17 +326,20 @@ function ReturnDialog({ sale, onClose }: { sale: Sale; onClose: () => void }) {
         sale.id,
         reason.trim(),
         sale.lines
-          .filter((l) => (qty[l.id] ?? 0) > 0)
+          .filter((l) => wholeOrZero(qty[l.id] ?? '') > 0)
           .map((l) => ({
             saleLineId: l.id,
-            qty: qty[l.id] ?? 0,
+            qty: Number(qty[l.id]),
             disposition: where[l.id] ?? 'RESTOCK',
           })),
       ),
     'Return sent for approval.',
     onClose,
   );
-  const any = Object.values(qty).some((n) => n > 0);
+  const any = Object.values(qty).some((n) => wholeOrZero(n) > 0);
+  const wrongQty = sale.lines.some(
+    (l) => wholeProblem(qty[l.id] ?? '0', 0, l.qty - l.returnedQty) !== null,
+  );
   return (
     <Modal
       title={`Return · ${sale.billNo}`}
@@ -345,7 +350,7 @@ function ReturnDialog({ sale, onClose }: { sale: Sale; onClose: () => void }) {
         <Button
           variant="primary"
           busy={m.isPending}
-          disabled={!any || !reason.trim()}
+          disabled={!any || wrongQty || !reason.trim()}
           onClick={() => {
             m.mutate(undefined);
           }}
@@ -377,19 +382,13 @@ function ReturnDialog({ sale, onClose }: { sale: Sale; onClose: () => void }) {
                 </td>
                 <td className="ta-right">{left}</td>
                 <td>
-                  <input
-                    className="input input-sm"
-                    type="number"
+                  <QuantityInput
+                    label={`Return quantity of ${l.itemName}`}
                     min={0}
                     max={left}
-                    aria-label={`Return quantity of ${l.itemName}`}
-                    value={qty[l.id] ?? 0}
                     disabled={left <= 0}
-                    onChange={(e) => {
-                      const n = Math.min(
-                        left,
-                        Math.max(0, Math.floor(Number(e.target.value) || 0)),
-                      );
+                    value={qty[l.id] ?? '0'}
+                    onChange={(n) => {
                       setQty((s) => ({ ...s, [l.id]: n }));
                     }}
                   />

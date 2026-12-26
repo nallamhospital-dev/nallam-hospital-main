@@ -1,5 +1,5 @@
 import type { Price } from './api';
-import { billDiffers, billedTotal, priceChange } from './billMoney';
+import { billDiffers, billedTotal, priceChange, priceDoubt } from './billMoney';
 
 const price = (p: Partial<Price>): Price => ({
   itemId: 1,
@@ -47,4 +47,14 @@ describe('bill total', () => {
     expect([0.99, -0.5, null, undefined].some(billDiffers)).toBe(false);
     expect([1, -1000].every(billDiffers)).toBe(true);
   });
+});
+
+it.each([
+  ['84', '60', 'MRP is below the rate'],
+  ['0', '60', 'Rate is ₹0. Is it free?'],
+  ['84', '84', null],
+  ['84', '', null],
+  ['', '60', null],
+])('asks about rate %s with MRP %s', (rate, mrp, said) => {
+  expect(priceDoubt(rate, mrp)).toBe(said);
 });

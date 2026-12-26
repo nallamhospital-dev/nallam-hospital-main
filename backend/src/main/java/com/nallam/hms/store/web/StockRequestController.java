@@ -1,5 +1,6 @@
 package com.nallam.hms.store.web;
 
+import com.nallam.hms.platform.api.idempotency.Idempotent;
 import com.nallam.hms.store.application.BatchActions;
 import com.nallam.hms.store.application.PlaceStock;
 import com.nallam.hms.store.application.StockRequests;
@@ -71,6 +72,7 @@ class StockRequestController {
   }
 
   @PostMapping("/requests")
+  @Idempotent
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasAuthority('stock.request')")
   StoreViews.RequestView ask(@Valid @RequestBody AskForm f) {
@@ -100,6 +102,7 @@ class StockRequestController {
   }
 
   @PostMapping("/requests/{id}/issue")
+  @Idempotent
   @PreAuthorize("hasAuthority('stock.issue')")
   StoreViews.RequestView issue(@PathVariable long id, @Valid @RequestBody IssueForm f) {
     return requests.issue(
@@ -116,6 +119,7 @@ class StockRequestController {
   }
 
   @PostMapping("/requests/{id}/receive")
+  @Idempotent
   @PreAuthorize("hasAuthority('stock.request')")
   StoreViews.RequestView receive(@PathVariable long id, @Valid @RequestBody ReceiveForm f) {
     return requests.receive(
@@ -135,12 +139,14 @@ class StockRequestController {
   }
 
   @PostMapping("/places/{place}/use")
+  @Idempotent
   @PreAuthorize("hasAuthority('stock.request')")
   StoreViews.Shelf use(@PathVariable @Size(max = 20) String place, @Valid @RequestBody UseForm f) {
     return places.use(place, f.batchId(), f.qty(), f.kind(), f.note());
   }
 
   @PostMapping("/places/{place}/return")
+  @Idempotent
   @PreAuthorize("hasAuthority('stock.request')")
   StoreViews.Shelf returnToStore(
       @PathVariable @Size(max = 20) String place, @Valid @RequestBody UseForm f) {
@@ -166,6 +172,7 @@ class StockRequestController {
   }
 
   @PostMapping("/batches/{id}/supplier-return")
+  @Idempotent
   @PreAuthorize("hasAuthority('batch.manage')")
   StoreViews.Shelf supplierReturn(@PathVariable long id, @Valid @RequestBody BatchForm f) {
     return batches.returnToSupplier(id, f.qty(), f.reason());

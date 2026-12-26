@@ -7,12 +7,14 @@ import com.nallam.hms.pharmacy.application.Refunds;
 import com.nallam.hms.pharmacy.application.Sales;
 import com.nallam.hms.pharmacy.application.StockCounts;
 import com.nallam.hms.pharmacy.infrastructure.SaleStore;
+import com.nallam.hms.platform.api.idempotency.Idempotent;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -79,6 +81,18 @@ class PharmacyController {
     return sales.search(q);
   }
 
+  @GetMapping("/shelf/items")
+  @PreAuthorize("hasAuthority('pharmacy.bill')")
+  List<PharmacyViews.ShelfItem> shelfItems(@RequestParam @Size(min = 1, max = 100) Set<Long> ids) {
+    return sales.shelfOf(ids);
+  }
+
+  @GetMapping("/patients/{patientId}/sales")
+  @PreAuthorize("hasAnyAuthority('pharmacy.bill', 'pharmacy.history')")
+  PharmacyViews.PatientSales patientSales(@PathVariable long patientId) {
+    return sales.ofPatient(patientId);
+  }
+
   @GetMapping("/scan")
   @PreAuthorize("hasAuthority('pharmacy.bill')")
   ResponseEntity<PharmacyViews.Scan> scan(@RequestParam @Size(min = 1, max = 60) String code) {
@@ -92,6 +106,7 @@ class PharmacyController {
   }
 
   @PostMapping("/sales")
+  @Idempotent
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasAuthority('pharmacy.bill')")
   PharmacyViews.Sale sell(@Valid @RequestBody SaleForm f) {
@@ -140,12 +155,14 @@ class PharmacyController {
   }
 
   @PostMapping("/sales/{id}/payments")
+  @Idempotent
   @PreAuthorize("hasAnyAuthority('pharmacy.bill', 'pharmacy.payment.collect')")
   PharmacyViews.Sale collect(@PathVariable long id, @Valid @RequestBody PayForm f) {
     return sales.collect(id, f.payment());
   }
 
   @PostMapping("/sales/{id}/returns")
+  @Idempotent
   @PreAuthorize("hasAuthority('pharmacy.return.request')")
   PharmacyViews.Sale requestReturn(@PathVariable long id, @Valid @RequestBody ReturnForm f) {
     return refunds.requestReturn(
@@ -163,6 +180,7 @@ class PharmacyController {
   }
 
   @PostMapping("/sales/{id}/refund")
+  @Idempotent
   @PreAuthorize("hasAuthority('pharmacy.bill')")
   PharmacyViews.Sale refund(@PathVariable long id, @Valid @RequestBody RefundForm f) {
     return refunds.payRefund(id, f.payment());

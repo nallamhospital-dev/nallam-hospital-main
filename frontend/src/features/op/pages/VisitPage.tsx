@@ -45,7 +45,9 @@ export function VisitPage() {
     onSuccess: () => {
       setCancelling(null);
       void queryClient.invalidateQueries({ queryKey: OP_KEY });
-      toast('Visit cancelled.', 'success');
+      if (query.data?.visit.feeStatus === 'PAID')
+        toast('Visit cancelled. The fee is not refunded yet: cancel its bill next.', 'warning');
+      else toast('Visit cancelled.', 'success');
     },
   });
 
@@ -53,6 +55,7 @@ export function VisitPage() {
     return <Alert tone="danger">{errorText(query.error, 'The visit could not be loaded.')}</Alert>;
   if (!query.data) return <Spinner dark />;
   const { visit: v, caseSheet, pastVisits } = query.data;
+  const canSeeBill = ['hbill.view', 'billing.view'].some((c) => hasPermission(me, c));
   const canWrite =
     hasPermission(me, 'op.consult') && v.status === 'IN_CONSULTATION' && !caseSheet?.locked;
 
@@ -98,7 +101,7 @@ export function VisitPage() {
             <small>Patient</small>
             <strong>{v.patientName}</strong>
             <span className="muted small">
-              {v.uhid} · {v.age}y {v.gender} · {v.mobile}
+              {v.uhid} · {v.age} {v.gender} · {v.mobile}
             </span>
             {v.allergies ? <Badge tone="danger">Allergy: {v.allergies}</Badge> : null}
           </div>
@@ -122,7 +125,24 @@ export function VisitPage() {
           </div>
         </div>
         {v.vitals ? <VitalChips vitals={v.vitals} /> : null}
-        {v.cancelReason ? <Alert tone="warning">Cancelled: {v.cancelReason}</Alert> : null}
+        {v.cancelReason ? (
+          <Alert tone="warning">
+            Cancelled: {v.cancelReason}
+            {v.billId !== null && v.billNo ? (
+              <>
+                {' '}
+                {v.feeStatus === 'PAID'
+                  ? `The fee of ${formatRupees(v.fee)} is still paid on bill ${v.billNo}. To give it back, cancel that bill.`
+                  : `The fee was billed on ${v.billNo}.`}{' '}
+                {canSeeBill ? (
+                  <Link to={`/billing/bills/${String(v.billId)}`}>Open the bill</Link>
+                ) : (
+                  'Ask Billing or Reception.'
+                )}
+              </>
+            ) : null}
+          </Alert>
+        ) : null}
         {v.admitReason ? <Alert tone="info">Advised admission: {v.admitReason}</Alert> : null}
       </section>
       <div className="grid grid-3-1">
@@ -176,7 +196,11 @@ export function VisitPage() {
       {cancelling !== null ? (
         <Modal
           title={`Cancel ${v.token}`}
-          subtitle="The visit leaves the queue. A paid fee is refunded by cancelling its bill in Bill Register."
+          subtitle={
+            v.feeStatus === 'PAID' && v.billNo
+              ? `The visit leaves the queue. The fee of ${formatRupees(v.fee)} is refunded only when bill ${v.billNo} is cancelled too; this page then shows a link to it.`
+              : 'The visit leaves the queue.'
+          }
           onClose={() => {
             setCancelling(null);
           }}

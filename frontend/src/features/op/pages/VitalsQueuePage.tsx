@@ -55,7 +55,7 @@ export function VitalsQueuePage() {
                     <td>
                       <div className="cell-main">{v.patientName}</div>
                       <div className="cell-sub">
-                        {v.uhid} · {v.age}y {v.gender}
+                        {v.uhid} · {v.age} {v.gender}
                       </div>
                     </td>
                     <td>{v.doctorName}</td>

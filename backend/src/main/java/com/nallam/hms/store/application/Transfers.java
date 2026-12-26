@@ -146,6 +146,7 @@ public class Transfers {
     Map<Long, BigDecimal> pharmacy = totals(place(StockCatalog.PHARMACY));
     Map<Long, BigDecimal> store = totals(place(StockCatalog.CENTRAL_STORE));
     return catalog.stockItems().stream()
+        .filter(i -> !"GENERAL".equals(i.type()))
         .filter(i -> i.reorderLevel() != null && i.reorderLevel().signum() > 0)
         .filter(
             i -> pharmacy.getOrDefault(i.id(), BigDecimal.ZERO).compareTo(i.reorderLevel()) <= 0)

@@ -1,6 +1,7 @@
 package com.nallam.hms.store.web;
 
 import com.nallam.hms.common.stock.api.MovementType;
+import com.nallam.hms.platform.api.idempotency.Idempotent;
 import com.nallam.hms.store.application.Corrections;
 import com.nallam.hms.store.application.Receiving;
 import com.nallam.hms.store.application.StockInsights;
@@ -103,6 +104,7 @@ class StoreController {
   }
 
   @PostMapping("/grns")
+  @Idempotent
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasAuthority('grn.create') and hasAuthority('grn.post')")
   StoreViews.Grn receive(@Valid @RequestBody GrnForm f) {
@@ -137,6 +139,13 @@ class StoreController {
     return receiving.list(from, to, status);
   }
 
+  @GetMapping("/grns/invoice-check")
+  @PreAuthorize("hasAuthority('grn.create')")
+  StoreViews.InvoiceCheck invoiceCheck(
+      @RequestParam long supplierId, @RequestParam @Size(min = 1, max = 40) String invoiceNo) {
+    return receiving.checkInvoice(supplierId, invoiceNo);
+  }
+
   @GetMapping("/grns/{id}")
   @PreAuthorize("hasAuthority('grn.view')")
   StoreViews.Grn grn(@PathVariable long id) {
@@ -156,6 +165,7 @@ class StoreController {
   }
 
   @PostMapping("/transfers")
+  @Idempotent
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasAuthority('store.transfer')")
   StoreViews.TransferRow transfer(@Valid @RequestBody TransferForm f) {
@@ -173,6 +183,7 @@ class StoreController {
   }
 
   @PostMapping("/corrections")
+  @Idempotent
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasAuthority('adjustment.request')")
   StoreViews.AdjustmentRow correct(@Valid @RequestBody CorrectionForm f) {

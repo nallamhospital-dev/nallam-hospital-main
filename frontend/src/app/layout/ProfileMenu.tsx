@@ -3,7 +3,7 @@ import { ChevronDown, LifeBuoy, LogOut, Settings, UserRound } from 'lucide-react
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { logout, type Me } from '@/shared/api/auth';
-import { forgetUser } from '@/shared/hooks/signOut';
+import { forgetUserOnRequest } from '@/shared/hooks/signOut';
 import { hasPermission } from '@/shared/hooks/useCurrentUser';
 import { useToast } from '@/shared/hooks/useToast';
 import { initials } from '@/shared/lib/initials';
@@ -21,7 +21,7 @@ export function ProfileMenu({ me }: { me: Me }) {
   const signOut = useMutation({
     mutationFn: logout,
     onSettled: () => {
-      forgetUser(queryClient);
+      forgetUserOnRequest(queryClient);
       toast('You have been signed out.', 'info');
       void navigate('/login', { replace: true });
     },

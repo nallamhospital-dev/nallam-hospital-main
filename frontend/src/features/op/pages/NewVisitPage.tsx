@@ -7,6 +7,7 @@ import { collectFee, fetchFee, FEE_KEY } from '@/features/payments/api';
 import { PayPanel } from '@/features/payments/components/PayPanel';
 import { EMPTY_PAY, partOf, type PayState } from '@/features/payments/pay';
 import type { PatientRow } from '@/features/patient/api';
+import { ShiftNotice } from '@/features/shifts/components/ShiftNotice';
 import { useToast } from '@/shared/hooks/useToast';
 import { formatRupees } from '@/shared/lib/format';
 import { Alert } from '@/shared/ui/Alert';
@@ -120,6 +121,7 @@ export function NewVisitPage() {
   return (
     <>
       <PageHeader subtitle="Register an outpatient visit: pick the patient and the doctor; the fee follows the hospital's rules." />
+      <ShiftNotice />
       <div className="grid grid-3-1">
         <div className="col-stack">
           <section className="card">
@@ -135,7 +137,7 @@ export function NewVisitPage() {
                     <strong>{patient.fullName}</strong>
                     <span className="muted small">
                       {' '}
-                      · {patient.uhid} · {patient.ageYears}y · {patient.mobile}
+                      · {patient.uhid} · {patient.ageText} · {patient.mobile}
                     </span>
                   </div>
                   <Button

@@ -4,6 +4,8 @@
     in JavaScript (D-022).
   - Every state-changing request echoes the CSRF cookie in a header (cookie-to-header pattern).
   - Every failure becomes an ApiRequestError carrying the server's code, message and trace id.
+  - Every POST carries an Idempotency-Key, and the same POST sent twice at once is sent only once
+    (docs/ai/08): a double click must never save two bills.
 */
 
 export interface FieldError {
@@ -48,7 +50,54 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
-export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+/** Answers of a proxy that lost the server: the work may be done, so a retry keeps its key. */
+const LOST_ANSWER = new Set([502, 503, 504]);
+
+const sending = new Map<string, Promise<unknown>>();
+const keys = new Map<string, string>();
+
+export function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  if (options.method !== 'POST' || options.signal) {
+    return send<T>(path, options);
+  }
+  const same = `${path} ${options.body === undefined ? '' : JSON.stringify(options.body)}`;
+  const running = sending.get(same);
+  if (running) {
+    return running as Promise<T>;
+  }
+  const key = keys.get(same) ?? newKey();
+  keys.set(same, key);
+  const request = send<T>(path, {
+    ...options,
+    headers: { ...options.headers, 'Idempotency-Key': key },
+  })
+    .then(
+      (value) => {
+        keys.delete(same);
+        return value;
+      },
+      (error: unknown) => {
+        if (error instanceof ApiRequestError && !LOST_ANSWER.has(error.status)) {
+          keys.delete(same);
+        }
+        throw error;
+      },
+    )
+    .finally(() => {
+      sending.delete(same);
+    });
+  sending.set(same, request);
+  return request;
+}
+
+// crypto.randomUUID exists only on https and localhost; a hospital PC may open the app by http.
+function newKey(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('');
+}
+
+async function send<T>(path: string, options: RequestOptions): Promise<T> {
   const method = options.method ?? 'GET';
   const headers = new Headers({ Accept: 'application/json', ...options.headers });
   if (options.body !== undefined) {

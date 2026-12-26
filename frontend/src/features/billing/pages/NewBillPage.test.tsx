@@ -22,6 +22,7 @@ const patients = {
         fullName: 'Sample Patient',
         gender: 'M',
         ageYears: 45,
+        ageText: '45y',
         mobile: '9876543210',
         address: null,
         city: null,
@@ -111,7 +112,7 @@ describe('NewBillPage', () => {
             patientUhid: 'NH-UH-000123',
             patientName: 'Sample Patient',
             patientGender: 'M',
-            patientAge: 45,
+            patientAge: '45y',
             doctor: 'Dr. Rao',
             orderNo: 'ORD-000042',
             orderedAt: '2026-12-16T09:00:00',
@@ -139,5 +140,22 @@ describe('NewBillPage', () => {
     expect(await screen.findByText('Print page')).toBeInTheDocument();
     const post = calls.find((c) => c.method === 'POST' && c.path === '/api/v1/bills');
     expect(post?.body).toMatchObject({ lines: [{ tariffId: 5, qty: 1, requestItems: [42] }] });
+  });
+
+  it('starts with the patient of the link, and refuses half a service', async () => {
+    fakeServer({
+      'GET /api/v1/auth/me': me,
+      'GET /api/v1/print-profile': profile,
+      'GET /api/v1/patients/1': { status: 200, body: patients.body.rows[0] },
+      'GET /api/v1/bills/tariff?q=ecg': tariff,
+    });
+    renderRoutes(routes, '/billing/new?patient=1');
+    expect(await screen.findByText('Sample Patient')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Find service'), 'ecg');
+    await userEvent.click(await screen.findByRole('button', { name: /ECG/ }));
+    const qty = screen.getByLabelText('Quantity of ECG');
+    await userEvent.clear(qty);
+    await userEvent.type(qty, '1.5');
+    expect(screen.getByRole('button', { name: /Create bill/ })).toBeDisabled();
   });
 });

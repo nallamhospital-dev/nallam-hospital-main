@@ -218,6 +218,16 @@ public class VisitStore {
         .list();
   }
 
+  public long patientsSeen(LocalDate from, LocalDate to) {
+    return jdbc.sql(
+            "SELECT COUNT(DISTINCT patient_id) FROM op_visits"
+                + " WHERE business_date BETWEEN :from AND :to AND status <> 'CANCELLED'")
+        .param("from", from)
+        .param("to", to)
+        .query(Long.class)
+        .single();
+  }
+
   public boolean setStatus(Visit was, String to, LocalDateTime calledAt, LocalDateTime doneAt) {
     return jdbc.sql(
                 "UPDATE op_visits SET status = :s, called_at = COALESCE(:c, called_at),"

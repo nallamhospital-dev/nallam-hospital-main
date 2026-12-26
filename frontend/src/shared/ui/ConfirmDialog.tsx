@@ -7,6 +7,8 @@ interface ConfirmDialogProps {
   title: string;
   message: ReactNode;
   confirmLabel?: string;
+  /** For questions about cancelling, where a button that only says "Cancel" could mean either. */
+  cancelLabel?: string;
   tone?: 'primary' | 'danger';
   icon?: LucideIcon;
   /** Dangerous actions (cancel, reject, reverse) must ask for a reason (docs/ai/11). */
@@ -22,6 +24,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
   tone = 'primary',
   icon: Icon,
   reasonLabel,
@@ -50,7 +53,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="secondary" onClick={onCancel}>
-            Cancel
+            {cancelLabel}
           </Button>
           <Button variant={tone} busy={busy} onClick={confirm}>
             {confirmLabel}

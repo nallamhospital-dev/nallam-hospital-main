@@ -1,5 +1,5 @@
 import { ChevronRight, KeyRound, ShieldCheck, Smartphone, type LucideIcon } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { hasPermission, useCurrentUser } from '@/shared/hooks/useCurrentUser';
 import { useToast } from '@/shared/hooks/useToast';
@@ -26,12 +26,17 @@ export function HomePage() {
   const location = useLocation();
   const saved = (location.state as { saved?: string } | null)?.saved;
 
+  const said = useRef<string>(undefined);
+
   // A message handed over by the page that sent the user here (e.g. "Password changed.").
   useEffect(() => {
     if (!saved) return;
+    // The state is cleared after a moment; without this the message would be said twice.
+    if (said.current === location.key) return;
+    said.current = location.key;
     toast(saved, 'success');
     void navigate(location.pathname, { replace: true, state: null });
-  }, [saved, toast, navigate, location.pathname]);
+  }, [saved, toast, navigate, location.pathname, location.key]);
 
   if (!me) return null;
   const tiles: Tile[] = [];
@@ -85,7 +90,8 @@ export function HomePage() {
         <div className="home-hero">
           <div>
             <h1>
-              {greeting(hospitalHour(me.serverTime))}, {firstName(me.fullName)}
+              {greeting(hospitalHour(me.serverTime))},{' '}
+              {me.fullName === me.role.name ? me.fullName : firstName(me.fullName)}
             </h1>
             <p>
               {formatLongDate(me.serverTime)} · {me.role.name}

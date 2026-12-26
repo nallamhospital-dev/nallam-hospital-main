@@ -51,7 +51,7 @@ public class PatientStore {
   public record Summary(long total, long today, long withAllergies) {}
 
   private static final String LIST_COLUMNS =
-      "id, uhid, full_name, gender, dob, mobile, address, city, allergies, registered_at";
+      "id, uhid, full_name, gender, dob, dob_estimated, mobile, address, city, allergies, registered_at";
 
   private final JdbcClient jdbc;
   private final Clock clock;
@@ -258,6 +258,7 @@ public class PatientStore {
         rs.getString("full_name"),
         rs.getString("gender"),
         PatientRules.ageOn(dob, LocalDate.now(clock)),
+        PatientRules.ageText(dob, rs.getBoolean("dob_estimated"), LocalDate.now(clock)),
         rs.getString("mobile"),
         rs.getString("address"),
         rs.getString("city"),

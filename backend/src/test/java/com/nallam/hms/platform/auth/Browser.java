@@ -85,6 +85,15 @@ public final class Browser {
             .content(JSON.writeValueAsString(body)));
   }
 
+  /** A posting as the app sends it: the same key means the same press of the button. */
+  public ResultActions postOnce(String path, String key, Map<String, ?> body) throws Exception {
+    return perform(
+        MockMvcRequestBuilders.post(path)
+            .header("Idempotency-Key", key)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(JSON.writeValueAsString(body)));
+  }
+
   /** The live line as a browser's EventSource opens it: it accepts only an event stream. */
   public ResultActions getLiveLine(String path) throws Exception {
     return perform(MockMvcRequestBuilders.get(path).header("Accept", "text/event-stream"));

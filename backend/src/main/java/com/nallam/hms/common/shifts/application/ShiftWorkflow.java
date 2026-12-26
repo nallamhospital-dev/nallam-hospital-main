@@ -271,6 +271,11 @@ public class ShiftWorkflow implements ShiftService {
   @Transactional
   public Report acceptHandover(long id, String note) {
     Stored s = handoverFor(id);
+    // Accepted cash is the opening float of the next shift (D-043). Taken into a running shift it
+    // would be counted at closing without ever being expected.
+    if (store.running(currentUser.id()).filter(r -> r.status() == ShiftStatus.OPEN).isPresent()) {
+      throw new ConflictException(ShiftError.CLOSE_FIRST);
+    }
     if (!store.acceptHandover(id, s.version(), LocalDateTime.now(clock), tidy(note))) {
       throw new ConflictException(ShiftError.CHANGED);
     }

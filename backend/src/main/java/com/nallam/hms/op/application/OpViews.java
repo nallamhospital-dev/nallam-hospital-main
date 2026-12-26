@@ -35,7 +35,8 @@ public final class OpViews {
       String uhid,
       String patientName,
       String gender,
-      int age,
+      /** As people say it: "34y", "8 months", "12 days". */
+      String age,
       String mobile,
       String allergies,
       long doctorId,
@@ -94,6 +95,8 @@ public final class OpViews {
       List<RxLine> prescription,
       List<TestLine> tests,
       String testBillNo) {}
+
+  public record Visited(long patients) {}
 
   public record Detail(Visit visit, CaseSheet caseSheet, List<Visit> pastVisits) {}
 

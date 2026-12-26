@@ -29,7 +29,7 @@ export function TwoStepSetupPage() {
 
   if (me?.twoStepEnabled && !done) {
     return (
-      <AuthCardPage>
+      <AuthCardPage title="Two-step sign-in">
         <div className="login-card">
           <div className="login-head">
             <h2>Two-step sign-in</h2>
@@ -44,7 +44,7 @@ export function TwoStepSetupPage() {
   }
 
   return (
-    <AuthCardPage>
+    <AuthCardPage title="Two-step sign-in">
       {done ? (
         <RecoveryCodes codes={done.codes} me={done.me} />
       ) : (

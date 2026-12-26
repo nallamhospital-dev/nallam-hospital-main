@@ -81,6 +81,7 @@ public final class ItemMatcher {
       index(byCode, i.barcode(), i.id());
       index(byName, nameKey(i.brand()), i.id());
       index(byName, nameKey(full), i.id());
+      index(byName, nameKey(ItemName.of(i.brand(), i.strength())), i.id());
     }
   }
 

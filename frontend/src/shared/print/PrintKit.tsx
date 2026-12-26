@@ -100,7 +100,7 @@ export function PrintItems({
             </tr>
           ))}
           <tr className="pk-grp-total">
-            <td colSpan={5} className="lbl">
+            <td colSpan={5} className="pk-lbl">
               Total
             </td>
             <td className="amt">{money(g.lines.reduce((t, l) => t + l.amount, 0))}</td>

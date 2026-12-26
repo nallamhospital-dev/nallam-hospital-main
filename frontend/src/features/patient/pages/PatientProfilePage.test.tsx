@@ -56,4 +56,58 @@ describe('PatientProfilePage', () => {
     await router.navigate('/patients/8');
     expect(await screen.findByText('Patient not found')).toBeInTheDocument();
   });
+
+  it('counts bills and visits, and links them, for a person who may see them', async () => {
+    fakeServer({
+      'GET /api/v1/auth/me': {
+        status: 200,
+        body: aUser({ permissions: ['patient.view', 'hbill.view', 'pharmacy.history'] }),
+      },
+      'GET /api/v1/patients/7': { status: 200, body: aPatient() },
+      'GET /api/v1/bills/by-patient/7': {
+        status: 200,
+        body: {
+          count: 1,
+          billed: 800,
+          balance: 300,
+          latest: [
+            {
+              id: 5,
+              billNo: 'NH-OPD-1',
+              payable: 800,
+              status: 'PARTIAL',
+              createdAt: '2026-12-20T10:00:00',
+            },
+          ],
+        },
+      },
+      'GET /api/v1/pharmacy/patients/7/sales': {
+        status: 200,
+        body: {
+          count: 2,
+          billed: 56,
+          balance: 0,
+          latest: [
+            {
+              id: 6,
+              billNo: 'NH-PH-1',
+              total: 56,
+              status: 'PAID',
+              createdAt: '2026-12-21T10:00:00',
+            },
+          ],
+        },
+      },
+    });
+    renderRoutes(routes, '/patients/7');
+    expect(await screen.findByText('₹856.00')).toBeInTheDocument();
+    expect(screen.getByText('₹300.00')).toBeInTheDocument();
+    expect(screen.getByText('Shown to OP staff')).toBeInTheDocument();
+    const links = screen.getAllByRole('link', { name: /NH-/ });
+    expect(links.map((l) => l.getAttribute('href'))).toEqual([
+      '/pharmacy/bills/6',
+      '/billing/bills/5',
+    ]);
+    expect(screen.queryByText('No visits or bills yet')).not.toBeInTheDocument();
+  });
 });

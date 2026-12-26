@@ -1,5 +1,5 @@
 import permissionsJson from '../../../../backend/src/main/resources/security/permissions.json';
-import { visibleNavigation } from './navigation';
+import { activeItem, visibleNavigation } from './navigation';
 
 describe('visibleNavigation', () => {
   it('shows Home to everyone and drops sections with nothing allowed', () => {
@@ -215,4 +215,19 @@ describe('each starting role sees only its own menus (Phases 1–7 done-when, St
   it('covers every starting role', () => {
     expect(catalogue.roles).toHaveLength(11);
   });
+});
+
+it.each([
+  ['/patients', 'Patients'],
+  ['/patients/new', 'Register Patient'],
+  ['/patients/7', 'Patients'],
+  ['/shifts/register', 'Shift Register'],
+  ['/op/new', 'New OP Visit'],
+  ['/nowhere', undefined],
+])('%s marks only %s', (path, label) => {
+  const all = visibleNavigation(
+    catalogue.roles.find((r) => r.id === 'SUPER_ADMIN')?.permissions ?? [],
+  );
+  const id = activeItem(all, path);
+  expect(all.flatMap((s) => s.items).find((i) => i.id === id)?.label).toBe(label);
 });

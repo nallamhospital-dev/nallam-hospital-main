@@ -311,6 +311,27 @@ public class BillStore {
         .single();
   }
 
+  public record Totals(long bills, BigDecimal billed, BigDecimal balance) {}
+
+  public Totals patientTotals(long patientId) {
+    return jdbc.sql(
+            "SELECT COUNT(*), COALESCE(SUM(payable), 0),"
+                + " COALESCE(SUM(CASE WHEN status IN ('UNPAID', 'PARTIALLY_PAID') THEN payable - paid ELSE 0 END), 0)"
+                + " FROM bills WHERE patient_id = :p AND status NOT IN ('CANCELLED', 'REFUND_DUE')")
+        .param("p", patientId)
+        .query((rs, n) -> new Totals(rs.getLong(1), rs.getBigDecimal(2), rs.getBigDecimal(3)))
+        .single();
+  }
+
+  public List<Header> ofPatient(long patientId, int limit) {
+    return jdbc.sql(
+            "SELECT " + COLUMNS + " FROM bills WHERE patient_id = :p ORDER BY id DESC LIMIT :n")
+        .param("p", patientId)
+        .param("n", limit)
+        .query(BillStore::header)
+        .list();
+  }
+
   public Credit credit(long id) {
     return jdbc.sql(
             "SELECT credit_type, credit_reason, credit_status, credit_approval_id FROM bills WHERE id = :id")

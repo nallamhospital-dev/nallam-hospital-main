@@ -50,6 +50,25 @@ public final class PatientRules {
     return Period.between(dob, today).getYears();
   }
 
+  /**
+   * The age as people say it. Under one year is told in months or days, because "0 years" says
+   * nothing about a baby; an estimated birth date is too rough for that.
+   */
+  public static String ageText(LocalDate dob, boolean estimated, LocalDate today) {
+    Period age = Period.between(dob, today);
+    if (age.getYears() > 0) {
+      return age.getYears() + "y";
+    }
+    if (estimated) {
+      return "under 1 year";
+    }
+    return age.getMonths() > 0 ? count(age.getMonths(), "month") : count(age.getDays(), "day");
+  }
+
+  private static String count(int n, String unit) {
+    return n + " " + unit + (n == 1 ? "" : "s");
+  }
+
   /** K04 §2: same mobile, or same name with age within one year. */
   public static boolean sameAgeRoughly(LocalDate a, LocalDate b, LocalDate today) {
     return Math.abs(ageOn(a, today) - ageOn(b, today)) <= 1;
