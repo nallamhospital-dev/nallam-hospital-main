@@ -85,7 +85,7 @@ export function GrnPage() {
           <table className="table dense">
             <thead>
               <tr>
-                <th>#</th>
+                <th>S No</th>
                 <th>Item</th>
                 <th>Batch</th>
                 <th>Expiry</th>
