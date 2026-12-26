@@ -148,17 +148,33 @@ export function MyStockPage() {
     <>
       <PageHeader subtitle="Your place's own shelf: record what was used and send back what is not needed." />
       {places.data && !own.length ? (
-        <Alert tone="info">
-          My Stock is the shelf of a ward or department, and you are not staff of one. The Super
-          Admin adds staff in Settings → Stock places.
-          {hasPermission(me, 'inventory.view') ? (
-            <>
-              {' '}
-              For the other shelves open <Link to="/store/stock">Store Stock</Link> or{' '}
-              <Link to="/pharmacy/stock">Pharmacy Stock</Link>.
-            </>
-          ) : null}
-        </Alert>
+        <section className="card">
+          <EmptyState
+            icon={Boxes}
+            title="You are not in a ward or department yet"
+            action={
+              hasPermission(me, 'inventory.view') ? (
+                <div className="row">
+                  <Link className="btn btn-primary" to="/store/stock">
+                    Open Store Stock
+                  </Link>
+                  <Link className="btn btn-secondary" to="/pharmacy/stock">
+                    Open Pharmacy Stock
+                  </Link>
+                </div>
+              ) : null
+            }
+          >
+            This page shows the medicines and supplies kept in your own ward or department.{' '}
+            {hasPermission(me, 'settings.manage') ? (
+              <>
+                To add staff to one, open <Link to="/settings/stock-places">Stock places</Link>.
+              </>
+            ) : (
+              'Ask the Super Admin to add you to yours.'
+            )}
+          </EmptyState>
+        </section>
       ) : null}
       {own.length > 1 ? (
         <div className="toolbar inv-toolbar">

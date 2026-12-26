@@ -280,3 +280,8 @@
     display: none;
   }
 }
+
+/* Two actions under an empty screen stay in the middle when they wrap on a phone. */
+.empty .row {
+  justify-content: center;
+}

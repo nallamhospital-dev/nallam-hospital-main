@@ -44,7 +44,7 @@ export function GrnPage() {
   const g = query.data;
   return (
     <>
-      <div className="row-between mb-2 no-print">
+      <div className="row-between mb-2">
         <div className="row">
           <Badge tone={GRN_TONE[g.status]}>{GRN_LABEL[g.status]}</Badge>
           <span className="muted small">
@@ -52,7 +52,7 @@ export function GrnPage() {
             {g.createdBy}
           </span>
         </div>
-        <div className="row">
+        <div className="row no-print">
           <Button
             variant="secondary"
             onClick={() => {
