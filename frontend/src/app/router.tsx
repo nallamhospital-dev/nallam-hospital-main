@@ -115,7 +115,9 @@ export const router = createBrowserRouter([
       },
       {
         element: <RequirePermission code="stock.request" />,
-        children: [{ path: '/my-stock', element: <MyStockPage />, handle: meta('My Stock') }],
+        children: [
+          { path: '/my-stock', element: <MyStockPage />, handle: meta('Department Stock') },
+        ],
       },
       {
         element: <RequirePermission code="store.transfer" />,

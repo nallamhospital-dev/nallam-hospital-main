@@ -130,7 +130,7 @@ function ActionModal({
   );
 }
 
-/** My Stock (demo my-stock.js): a place's own shelf, its use and returns. */
+/** Department Stock (demo "My Stock", my-stock.js): a place's own shelf, its use and returns. */
 export function MyStockPage() {
   const { data: me } = useCurrentUser();
   const places = useQuery({ queryKey: [...STORE_KEY, 'my-places'], queryFn: fetchMyPlaces });
