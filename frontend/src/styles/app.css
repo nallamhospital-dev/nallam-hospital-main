@@ -285,3 +285,13 @@
 .empty .row {
   justify-content: center;
 }
+
+/* Store and Pharmacy Stock: the section name lines up with the table under it. */
+.shelf-title {
+  margin: 16px 14px 8px;
+}
+.shelf-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
