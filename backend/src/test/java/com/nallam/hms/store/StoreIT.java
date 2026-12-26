@@ -400,6 +400,17 @@ class StoreIT {
         .andExpect(status().isForbidden());
   }
 
+  /** Production, like this test, does not call itself staging, so the address must not exist. */
+  @Test
+  void clearingTestStockDoesNotExistOutsideStaging() throws Exception {
+    Person owner = person("SUPER_ADMIN");
+    owner.browser().get("/api/v1/store/test-data").andExpect(status().isNotFound());
+    owner
+        .browser()
+        .post("/api/v1/store/test-data/clear", Map.of("itemsToo", true))
+        .andExpect(status().isNotFound());
+  }
+
   private long placeId(String code) {
     return jdbc.sql("SELECT id FROM stock_locations WHERE code = :c")
         .param("c", code)
