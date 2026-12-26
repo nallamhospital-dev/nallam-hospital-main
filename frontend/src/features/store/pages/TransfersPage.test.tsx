@@ -110,6 +110,7 @@ describe('TransfersPage', () => {
     expect(await screen.findByText('Expired')).toBeInTheDocument();
     expect(screen.getByText('Quarantined')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Send Cetirizine/)).not.toBeInTheDocument();
+    expect(screen.getAllByText('Cetirizine 10mg')).toHaveLength(2);
   });
 
   it('explains an empty store when a bill waits for the owner', async () => {

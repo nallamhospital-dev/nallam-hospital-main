@@ -172,13 +172,9 @@ export function TransfersPage() {
                         return (
                           <tr key={b.batchId}>
                             <td>
-                              {k === 0 ? (
-                                <>
-                                  <div className="cell-main">{i.name}</div>
-                                  {wanted.has(i.itemId) ? (
-                                    <div className="cell-sub text-danger">Pharmacy low</div>
-                                  ) : null}
-                                </>
+                              <div className="cell-main">{i.name}</div>
+                              {k === 0 && wanted.has(i.itemId) ? (
+                                <div className="cell-sub text-danger">Pharmacy low</div>
                               ) : null}
                             </td>
                             <td className="mono">{b.batchNo}</td>
