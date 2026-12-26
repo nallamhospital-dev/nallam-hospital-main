@@ -10,7 +10,7 @@ import { Button } from '@/shared/ui/Button';
 import { Modal } from '@/shared/ui/Modal';
 import { Spinner } from '@/shared/ui/Spinner';
 import { collectFee, FEE_KEY, fetchFee } from '../api';
-import { EMPTY_PAY, partOf, type PayState } from '../pay';
+import { cashProblem, EMPTY_PAY, partOf, type PayState } from '../pay';
 import { PayPanel } from './PayPanel';
 
 /** Collect a registration fee left due (K04 §3), then open its receipt. */
@@ -28,6 +28,8 @@ export function CollectFeeModal({
   const queryClient = useQueryClient();
   const fee = useQuery({ queryKey: FEE_KEY, queryFn: fetchFee });
   const [pay, setPay] = useState<PayState>(EMPTY_PAY);
+  const [tried, setTried] = useState(false);
+  const cashMissing = cashProblem(pay);
   const amount = fee.data?.amount ?? 0;
   const save = useMutation({
     mutationFn: () => collectFee(patientId, [partOf(pay, amount)]),
@@ -53,7 +55,8 @@ export function CollectFeeModal({
             busy={save.isPending}
             disabled={!amount}
             onClick={() => {
-              save.mutate();
+              setTried(true);
+              if (!cashMissing) save.mutate();
             }}
           >
             <Check aria-hidden="true" />
@@ -71,7 +74,14 @@ export function CollectFeeModal({
       ) : null}
       {fee.data ? (
         amount ? (
-          <PayPanel amount={amount} label="Fee amount" value={pay} onChange={setPay} />
+          <PayPanel
+            amount={amount}
+            label="Fee amount"
+            value={pay}
+            onChange={setPay}
+            cashRequired
+            cashError={tried ? cashMissing : null}
+          />
         ) : (
           <Alert tone="info">No registration fee is set, so there is nothing to collect.</Alert>
         )

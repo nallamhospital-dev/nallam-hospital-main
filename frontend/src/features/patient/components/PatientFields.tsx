@@ -108,7 +108,15 @@ export function PatientFields({
               })}
             />
           </Field>
-          <Field className="col-2" label="or Age" htmlFor="pt-age">
+          <Field
+            className="col-2"
+            label={
+              <>
+                or Age <span className="req">*</span>
+              </>
+            }
+            htmlFor="pt-age"
+          >
             <Input
               id="pt-age"
               type="number"

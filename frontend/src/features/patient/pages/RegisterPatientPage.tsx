@@ -13,7 +13,7 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { LeaveDialog } from '@/shared/ui/LeaveDialog';
 import { FEE_KEY, fetchFee, registerWithFee } from '@/features/payments/api';
 import { PayPanel } from '@/features/payments/components/PayPanel';
-import { EMPTY_PAY, partOf, type PayState } from '@/features/payments/pay';
+import { cashProblem, EMPTY_PAY, partOf, type PayState } from '@/features/payments/pay';
 import { ShiftNotice } from '@/features/shifts/components/ShiftNotice';
 import { formatRupees } from '@/shared/lib/format';
 import { PATIENTS_KEY } from '../api';
@@ -34,9 +34,11 @@ export function RegisterPatientPage() {
   const [pending, setPending] = useState<PatientForm | null>(null);
   const [collect, setCollect] = useState(true);
   const [pay, setPay] = useState<PayState>(EMPTY_PAY);
+  const [tried, setTried] = useState(false);
   const fee = useQuery({ queryKey: FEE_KEY, queryFn: fetchFee });
   const amount = fee.data?.amount ?? 0;
   const takesFee = amount > 0 && fee.data?.canCollect === true && collect;
+  const cashMissing = takesFee ? cashProblem(pay) : null;
   const {
     register,
     control,
@@ -87,11 +89,12 @@ export function RegisterPatientPage() {
           id={FORM}
           className="card-body"
           noValidate
-          onSubmit={(e) =>
+          onSubmit={(e) => {
+            setTried(true);
             void handleSubmit((form) => {
-              save.mutate({ form, different: false });
-            })(e)
-          }
+              if (!cashMissing) save.mutate({ form, different: false });
+            })(e);
+          }}
         >
           <ShiftNotice />
           {failure ? (
@@ -126,7 +129,14 @@ export function RegisterPatientPage() {
                     <span>Collect the fee now (one time, first registration only)</span>
                   </label>
                   {collect ? (
-                    <PayPanel amount={amount} label="Fee amount" value={pay} onChange={setPay} />
+                    <PayPanel
+                      amount={amount}
+                      label="Fee amount"
+                      value={pay}
+                      onChange={setPay}
+                      cashRequired
+                      cashError={tried ? cashMissing : null}
+                    />
                   ) : (
                     <Alert tone="info">
                       The fee stays due and can be collected at the counter.

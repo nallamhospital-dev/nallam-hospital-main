@@ -16,6 +16,8 @@ export function PayPanel({
   value,
   onChange,
   refund = false,
+  cashRequired = false,
+  cashError = null,
 }: {
   amount: number;
   label: string;
@@ -23,6 +25,9 @@ export function PayPanel({
   onChange: (next: PayState) => void;
   /** Money going out: the exact amount is given back, so there is no cash to count in. */
   refund?: boolean;
+  /** Marks the cash given with a star; the screen itself refuses to save without it. */
+  cashRequired?: boolean;
+  cashError?: string | null;
 }) {
   const tendered = Number(value.tendered);
   return (
@@ -52,8 +57,10 @@ export function PayPanel({
           </div>
         </div>
         {value.mode === 'CASH' && refund ? null : value.mode === 'CASH' ? (
-          <div className="field col-6">
-            <label htmlFor="pay-tendered">Cash given by patient</label>
+          <div className={cashError ? 'field col-6 has-error' : 'field col-6'}>
+            <label htmlFor="pay-tendered">
+              Cash given by patient{cashRequired ? <span className="req"> *</span> : null}
+            </label>
             <div className="input-prefix">
               <span>₹</span>
               <input
@@ -62,13 +69,15 @@ export function PayPanel({
                 type="number"
                 min={0}
                 step={1}
-                placeholder={String(amount)}
+                placeholder={cashRequired ? '' : String(amount)}
+                aria-invalid={cashError ? true : undefined}
                 value={value.tendered}
                 onChange={(e) => {
                   onChange({ ...value, tendered: e.target.value });
                 }}
               />
             </div>
+            {cashError ? <span className="field-error">{cashError}</span> : null}
             <div className="field-hint">
               {value.tendered && tendered ? (
                 tendered >= amount ? (

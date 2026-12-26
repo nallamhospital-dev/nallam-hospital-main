@@ -22,7 +22,7 @@ const routes = [
 async function fillIn() {
   await userEvent.type(screen.getByLabelText(/Full name/), 'Lakshmi Narayanan');
   await userEvent.click(screen.getByRole('radio', { name: 'Female' }));
-  await userEvent.type(screen.getByLabelText('or Age'), '34');
+  await userEvent.type(screen.getByLabelText(/or Age/), '34');
   await userEvent.type(screen.getByLabelText(/Mobile number/), '9876543210');
 }
 
@@ -81,7 +81,8 @@ describe('RegisterPatientPage', () => {
       age: 34,
       dob: null,
       mobile: '9876543210',
-      city: 'Hosur',
+      city: 'Denkanikottai',
+      pincode: '635107',
     });
     await waitFor(() => {
       expect(calls.some((c) => c.path === '/api/v1/patients/duplicate-check')).toBe(true);
@@ -104,7 +105,11 @@ describe('RegisterPatientPage', () => {
     renderRoutes(routes, '/patients/new');
     expect(await screen.findByText(/Registration fee · ₹100/)).toBeInTheDocument();
     await fillIn();
-    await userEvent.type(screen.getByLabelText('Cash given by patient'), '200');
+    await userEvent.click(screen.getByRole('button', { name: /Register patient/ }));
+    expect(await screen.findByText('Enter the cash given by the patient.')).toBeInTheDocument();
+    expect(calls.some((c) => c.path === '/api/v1/registrations')).toBe(false);
+    await userEvent.type(screen.getByLabelText(/Cash given by patient/), '200');
+    expect(screen.queryByText('Enter the cash given by the patient.')).not.toBeInTheDocument();
     expect(screen.getByText('₹100.00', { selector: 'strong' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Register patient/ }));
     expect(await screen.findByText('Profile page')).toBeInTheDocument();

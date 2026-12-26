@@ -74,8 +74,8 @@ export const emptyPatient: PatientForm = {
   email: '',
   guardianName: '',
   address: '',
-  city: 'Hosur',
-  pincode: '',
+  city: 'Denkanikottai',
+  pincode: '635107',
   whatsappConsent: true,
 };
 
