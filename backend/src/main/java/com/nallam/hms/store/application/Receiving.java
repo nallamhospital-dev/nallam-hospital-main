@@ -378,6 +378,7 @@ public class Receiving {
                       l.rate(),
                       l.mrp(),
                       l.gstPct(),
+                      GrnRules.tax(l.amount(), l.gstPct()),
                       l.amount());
                 })
             .toList());

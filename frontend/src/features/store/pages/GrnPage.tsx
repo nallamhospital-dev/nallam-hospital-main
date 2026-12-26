@@ -94,6 +94,7 @@ export function GrnPage() {
                 <th className="ta-right">Rate</th>
                 <th className="ta-right">MRP</th>
                 <th className="ta-right">GST %</th>
+                <th className="ta-right">GST amount</th>
                 <th className="ta-right">Amount</th>
               </tr>
             </thead>
@@ -112,11 +113,12 @@ export function GrnPage() {
                   <td className="ta-right">{formatRupees(l.rate)}</td>
                   <td className="ta-right">{l.mrp == null ? '—' : formatRupees(l.mrp)}</td>
                   <td className="ta-right">{l.gstPct}</td>
+                  <td className="ta-right">{formatRupees(l.gstAmount)}</td>
                   <td className="ta-right">{formatRupees(l.amount)}</td>
                 </tr>
               ))}
               <tr className="recon-total">
-                <td colSpan={9}>Value before GST · GST · Total</td>
+                <td colSpan={10}>Value before GST · GST · Total</td>
                 <td className="ta-right">
                   {formatRupees(g.subtotal)} · {formatRupees(g.tax)} · {formatRupees(g.total)}
                 </td>

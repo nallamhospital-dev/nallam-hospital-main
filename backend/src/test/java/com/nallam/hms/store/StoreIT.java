@@ -164,6 +164,7 @@ class StoreIT {
                 jsonPath("$.grnNo")
                     .value(org.hamcrest.Matchers.matchesPattern("GRN-\\d{4}-\\d{4}")))
             .andExpect(jsonPath("$.lines[0].batchNo").value("PCM01"))
+            .andExpect(jsonPath("$.lines[0].gstAmount").value(24.0))
             .andExpect(jsonPath("$.total").value(224.0));
     String invoice = read(posted, "$.invoiceNo");
     assertThat(qtyAt("CENTRAL_STORE", med)).isEqualByComparingTo("100");

@@ -102,7 +102,24 @@ describe('Stock shelves', () => {
           docsNote: null,
           postedAt: null,
           createdBy: 'Store',
-          lines: [],
+          lines: [
+            {
+              lineNo: 1,
+              itemId: 9,
+              itemName: 'Paracetamol 500mg',
+              unit: 'TAB',
+              batchNo: 'PCM01',
+              mfgDate: null,
+              expiryDate: '2026-01-31',
+              invoiceQty: 11,
+              receivedQty: 11,
+              rate: 5,
+              mrp: 6,
+              gstPct: 5,
+              gstAmount: 2.75,
+              amount: 55,
+            },
+          ],
         },
       },
       'GET /api/v1/store/grns/8/documents': { status: 200, body: [] },
@@ -110,5 +127,8 @@ describe('Stock shelves', () => {
     renderRoutes([{ path: '/grn/:id', element: <GrnPage /> }], '/grn/8');
     expect(await screen.findByText(/Rejected by the owner, nothing came/)).toBeInTheDocument();
     expect(screen.queryByText(/Waiting for the owner/)).not.toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'S No' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'GST amount' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: '₹2.75' })).toBeInTheDocument();
   });
 });

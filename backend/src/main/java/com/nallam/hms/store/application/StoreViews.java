@@ -23,6 +23,7 @@ public final class StoreViews {
       BigDecimal rate,
       BigDecimal mrp,
       BigDecimal gstPct,
+      BigDecimal gstAmount,
       BigDecimal amount) {}
 
   public record Grn(

@@ -22,6 +22,7 @@ export interface GrnLine {
   rate: number;
   mrp: number | null;
   gstPct: number;
+  gstAmount: number;
   amount: number;
 }
 
