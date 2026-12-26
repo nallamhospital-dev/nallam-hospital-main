@@ -1,5 +1,6 @@
 package com.nallam.hms.masters.web;
 
+import com.nallam.hms.masters.application.BillNames;
 import com.nallam.hms.masters.application.CatalogService;
 import com.nallam.hms.masters.application.CatalogService.ItemInput;
 import com.nallam.hms.masters.application.CatalogService.SupplierInput;
@@ -101,10 +102,23 @@ class CatalogController {
     }
   }
 
-  private final CatalogService catalog;
+  record ItemsForm(@NotNull @Size(min = 1, max = 200) List<@Valid @NotNull ItemForm> items) {}
 
-  CatalogController(CatalogService catalog) {
+  record BillName(@NotBlank @Size(max = 160) String name, @Size(max = 40) String code) {}
+
+  record MatchForm(
+      long supplierId, @NotNull @Size(min = 1, max = 200) List<@Valid @NotNull BillName> names) {}
+
+  record ChosenName(@NotBlank @Size(max = 160) String name, long itemId) {}
+
+  record ChosenForm(@NotNull @Size(min = 1, max = 200) List<@Valid @NotNull ChosenName> names) {}
+
+  private final CatalogService catalog;
+  private final BillNames billNames;
+
+  CatalogController(CatalogService catalog, BillNames billNames) {
     this.catalog = catalog;
+    this.billNames = billNames;
   }
 
   @GetMapping("/items")
@@ -135,6 +149,30 @@ class CatalogController {
   @PreAuthorize("hasAuthority('medicine.manage')")
   CatalogStore.Item addItem(@Valid @RequestBody ItemForm body) {
     return catalog.addItem(body.input());
+  }
+
+  @PostMapping("/items/bulk")
+  @ResponseStatus(HttpStatus.CREATED)
+  @PreAuthorize("hasAuthority('medicine.manage')")
+  List<CatalogStore.Item> addItems(@Valid @RequestBody ItemsForm body) {
+    return catalog.addItems(body.items().stream().map(ItemForm::input).toList());
+  }
+
+  /** A read sent as POST because a bill's names do not fit in an address. */
+  @PostMapping("/items/match")
+  @PreAuthorize("hasAuthority('grn.create')")
+  List<BillNames.Answer> match(@Valid @RequestBody MatchForm body) {
+    return billNames.match(
+        body.supplierId(),
+        body.names().stream().map(n -> new BillNames.Wanted(n.name(), n.code())).toList());
+  }
+
+  @PutMapping("/suppliers/{id}/item-names")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @PreAuthorize("hasAuthority('grn.create')")
+  void remember(@PathVariable long id, @Valid @RequestBody ChosenForm body) {
+    billNames.remember(
+        id, body.names().stream().map(n -> new BillNames.Chosen(n.name(), n.itemId())).toList());
   }
 
   @PutMapping("/items/{id}")

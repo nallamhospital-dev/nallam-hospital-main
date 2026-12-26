@@ -118,6 +118,12 @@ public class CatalogService {
     return item(id);
   }
 
+  /** New medicines found on one supplier bill: all are added, or none. */
+  @Transactional
+  public List<CatalogStore.Item> addItems(List<ItemInput> items) {
+    return items.stream().map(this::addItem).toList();
+  }
+
   @Transactional
   public CatalogStore.Item updateItem(long id, int version, ItemInput in) {
     CatalogStore.Item before = item(id);

@@ -343,58 +343,10 @@ export const ITEM_TYPE: Record<ItemType, { label: string; many: string; hint: st
 };
 export const ITEM_TYPES: readonly ItemType[] = ['MEDICINE', 'CONSUMABLE', 'GENERAL'];
 
-// The demo's pick-lists (medicines.js, stock-items.js, data/medicine-categories.json).
-export const FORMS = [
-  'Tablet',
-  'Capsule',
-  'Syrup',
-  'Injection',
-  'Cream',
-  'Ointment',
-  'Drops',
-  'IV Fluid',
-  'Powder',
-  'Inhaler',
-  'Consumable',
-] as const;
-export const UNITS = [
-  'Strip',
-  'Bottle',
-  'Vial',
-  'Ampoule',
-  'Tube',
-  'Piece',
-  'Pair',
-  'Box',
-  'Roll',
-  'Sachet',
-  'Pack',
-  'Can',
-  'Ream',
-  'Litre',
-  'Kg',
-  'Set',
-] as const;
-export const MEDICINE_CATEGORIES = [
-  'Analgesic',
-  'Antibiotic',
-  'Gastrointestinal',
-  'Antidiabetic',
-  'Cardiovascular',
-  'Respiratory',
-  'Vitamins & Supplements',
-  'Antiemetic',
-  'Dermatology',
-  'Ophthalmic / ENT',
-  'IV Fluids',
-  'Medical Consumables',
-] as const;
-export const GENERAL_GROUPS = [
-  'Housekeeping',
-  'Stationery',
-  'Linen',
-  'Kitchen & Pantry',
-  'Maintenance',
-  'Other',
-] as const;
-export const GST_RATES = ['0', '5', '12', '18', '28'] as const;
+export {
+  FORMS,
+  GENERAL_GROUPS,
+  GST_RATES,
+  MEDICINE_CATEGORIES,
+  UNITS,
+} from '@/shared/lib/itemLists';

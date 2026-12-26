@@ -89,3 +89,254 @@
 .setting-row .switch {
   flex: none;
 }
+
+/* --- Importing a supplier's bill (Receive Stock, step 2) ---------------------------------------- */
+.bi-drop {
+  position: relative;
+  padding: 34px 16px;
+  border-radius: 10px;
+}
+.bi-drop:focus-within {
+  border-color: var(--h-brand);
+}
+.bi-drop strong {
+  font-size: 15px;
+  color: var(--h-title);
+}
+.bi-or {
+  margin: 14px 0 6px;
+  color: var(--h-ink-2);
+}
+.bi {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.bi > * {
+  min-width: 0;
+}
+.bi-head,
+.bi-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.bi-title {
+  display: grid;
+  gap: 2px;
+}
+.bi-title h3 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--h-title);
+}
+.bi-progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 8px;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--h-head);
+}
+.bi-progress::-webkit-progress-bar {
+  background: var(--h-head);
+}
+.bi-progress::-webkit-progress-value {
+  background: var(--h-green);
+  transition: width 0.3s ease;
+}
+.bi-progress::-moz-progress-bar {
+  background: var(--h-green);
+}
+.bi .tabs {
+  margin: 0;
+}
+.bi-help {
+  margin: 0;
+}
+.bi-fill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 1px solid var(--h-line-2);
+  border-radius: 10px;
+  background: var(--h-soft);
+}
+.bi-fill .input {
+  width: 130px;
+}
+.bi-scroll {
+  max-height: 46vh;
+  overflow: auto;
+}
+.bi-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+/* Sized to show every column at 1366 px, the usual counter PC, without scrolling sideways. */
+.bi-new {
+  table-layout: fixed;
+  width: calc(100% - 2px);
+  min-width: 960px;
+}
+.bi-new th,
+.bi-new td {
+  padding: 6px 4px;
+}
+.bi-new .input {
+  width: 100%;
+  min-width: 0;
+  padding-left: 8px;
+  padding-right: 6px;
+}
+.bi-new select.input {
+  padding-right: 18px;
+  background-position: right 5px center;
+}
+.bi-new th:nth-child(1) {
+  width: 26px;
+}
+.bi-new th:nth-child(2) {
+  width: 176px;
+}
+.bi-new th:nth-child(3) {
+  width: 106px;
+}
+.bi-new th:nth-child(5) {
+  width: 74px;
+}
+.bi-new th:nth-child(7) {
+  width: 90px;
+}
+.bi-new th:nth-child(8) {
+  width: 78px;
+}
+.bi-new th:nth-child(9) {
+  width: 68px;
+}
+.bi-new th:nth-child(10) {
+  width: 58px;
+}
+.bi-new th:nth-child(11) {
+  width: 66px;
+}
+.bi-new .bi-actions .btn {
+  padding: 0 6px;
+}
+.bi-ok {
+  width: 16px;
+  height: 16px;
+  color: var(--h-green);
+}
+.bi-dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px;
+  border-radius: 50%;
+  background: var(--h-amber);
+}
+.bi-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+.bi-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bi-choose {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 20px minmax(280px, 2fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px;
+  border: 1px solid var(--h-line);
+  border-radius: 10px;
+  background: var(--h-surface);
+}
+.bi-name {
+  display: grid;
+  gap: 2px;
+}
+.bi-name strong {
+  font-size: 14px;
+  color: var(--h-title);
+}
+.bi-arrow {
+  width: 18px;
+  height: 18px;
+  color: var(--h-ink-3);
+}
+.bi-options {
+  display: grid;
+  gap: 8px;
+}
+.bi-option {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--h-line);
+  border-radius: 8px;
+  background: var(--h-surface);
+  color: var(--h-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bi-option:hover,
+.bi-option:focus-visible {
+  border-color: var(--h-brand);
+  background: var(--h-sel);
+}
+.bi-none {
+  padding: 8px 12px;
+}
+@media (max-width: 760px) {
+  .bi-choose {
+    grid-template-columns: 1fr;
+  }
+  .bi-arrow {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bi-progress::-webkit-progress-value {
+    transition: none;
+  }
+}
+.bi .input.is-invalid {
+  border-color: var(--h-red);
+}
+.bi .tabs {
+  overflow-y: hidden;
+}
+
+/* The demo places the icon inside the box only within a toolbar; item search stands on its own. */
+.item-find .search {
+  position: relative;
+}
+.item-find .search svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  color: var(--h-ink-3);
+}
+.item-find .search .input {
+  padding-left: 34px;
+}

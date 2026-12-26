@@ -62,4 +62,93 @@ describe('ReceiveStockPage', () => {
       ],
     });
   });
+
+  it('imports a bill: choose once, add the new item, correct a date, then add everything', async () => {
+    const option = (id: number, name: string) => ({
+      id,
+      code: `MED-${String(id)}`,
+      name,
+      type: 'MEDICINE',
+      unit: 'Strip',
+    });
+    const calls = fakeServer({
+      'GET /api/v1/auth/me': {
+        status: 200,
+        body: aUser({ permissions: ['grn.create', 'grn.post', 'medicine.manage'] }),
+      },
+      'GET /api/v1/store/suppliers': {
+        status: 200,
+        body: [{ id: 3, code: 'SUP-1', name: 'Hosur Pharma', type: 'ACTIVE', unit: '' }],
+      },
+      'POST /api/v1/masters/items/match': {
+        status: 200,
+        body: [
+          { how: 'NAME', item: option(1, 'Dolo 650'), suggestions: [] },
+          { how: null, item: null, suggestions: [option(2, 'Pan 40'), option(3, 'Pan D')] },
+          { how: null, item: null, suggestions: [] },
+          { how: null, item: null, suggestions: [] },
+          { how: 'CODE', item: option(5, 'Azee 500'), suggestions: [] },
+        ],
+      },
+      'POST /api/v1/masters/items/bulk': {
+        status: 201,
+        body: [
+          { id: 9, code: 'MED-9', brandName: 'Zincovit Tablet', strength: 'x', unit: 'Strip' },
+        ],
+      },
+      'PUT /api/v1/masters/suppliers/3/item-names': { status: 204 },
+    });
+    renderRoutes(routes, '/grn/new');
+    await screen.findByRole('option', { name: 'Hosur Pharma' });
+    await userEvent.selectOptions(screen.getByLabelText(/Supplier/), '3');
+    await userEvent.type(screen.getByLabelText(/Invoice no/), 'INV-78');
+    await userEvent.click(screen.getByRole('button', { name: /Next: Add Items/ }));
+    const csv = [
+      'Item,Batch,Mfg,Expiry,Qty,Rate (PTR Rs),MRP (Rs),Free',
+      'Dolo 650 Tablet,B1,01/2026,01/2099,10,12.5,16,0',
+      'Pantop Tablet,B2,01/2026,01/2099,10,12.5,16,0',
+      'Zincovit Tablet,B3,01/2026,01/2099,10,12.5,16,0',
+      'ZINCOVIT Tablet,B4,01/2026,01/2099,10,12.5,16,0',
+      'Azee 500,B5,01/2098,01/2099,10,12.5,16,0',
+    ].join('\n');
+    await userEvent.upload(
+      screen.getByLabelText('Import supplier bill'),
+      new File([csv], 'bill.csv', { type: 'text/csv' }),
+    );
+
+    expect(await screen.findByText('1 of 5 items are ready')).toBeInTheDocument();
+    expect(screen.getByText(/not used: Free/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Next: Check & Post/ })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: /Pan 40/ }));
+
+    await userEvent.type(screen.getByLabelText('Generic name for Zincovit Tablet'), 'Multivitamin');
+    await userEvent.type(screen.getByLabelText('Strength for Zincovit Tablet'), 'x');
+    await userEvent.type(screen.getByLabelText('Manufacturer for Zincovit Tablet'), 'Apex');
+    await userEvent.selectOptions(screen.getByLabelText('GST % for all'), '5');
+    await userEvent.type(screen.getByLabelText('Reorder level for all'), '20');
+    await userEvent.click(screen.getByRole('button', { name: 'Fill all' }));
+    await userEvent.click(screen.getByRole('button', { name: /Add 1 to Item List/ }));
+
+    expect(await screen.findByText('4 of 5 items are ready')).toBeInTheDocument();
+    expect(screen.getByText('This date is in the future')).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText('Mfg for Azee 500'));
+    await userEvent.click(screen.getByRole('button', { name: 'Done with Azee 500' }));
+    expect(screen.getByText('All 5 items are ready')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Add 5 to the bill/ }));
+
+    expect(await screen.findByLabelText('Rate for Dolo 650')).toHaveValue(12.5);
+    expect(screen.getByLabelText('Expiry for Pan 40')).toHaveValue('2099-01-31');
+    expect(screen.getByRole('button', { name: /Next: Check & Post/ })).toBeEnabled();
+    const bulk = calls.find((c) => c.path.endsWith('/items/bulk'));
+    expect(bulk?.body).toMatchObject({
+      items: [{ brandName: 'Zincovit Tablet', gstPct: '5', reorderLevel: '20', unit: 'Strip' }],
+    });
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+      names: [
+        { name: 'Pantop Tablet', itemId: 2 },
+        { name: 'Zincovit Tablet', itemId: 9 },
+        { name: 'ZINCOVIT Tablet', itemId: 9 },
+      ],
+    });
+  });
 });
