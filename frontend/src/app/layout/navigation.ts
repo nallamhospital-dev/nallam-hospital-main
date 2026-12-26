@@ -250,7 +250,13 @@ export const NAVIGATION: readonly NavSection[] = [
         to: '/requests',
         anyOf: ['stock.request', 'stock.issue'],
       },
-      { id: 'my-stock', label: 'My Stock', icon: Boxes, to: '/my-stock', anyOf: ['stock.request'] },
+      {
+        id: 'my-stock',
+        label: 'Department Stock',
+        icon: Boxes,
+        to: '/my-stock',
+        anyOf: ['stock.request'],
+      },
       {
         id: 'grn-new',
         label: 'Receive Stock',
