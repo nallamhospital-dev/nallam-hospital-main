@@ -226,6 +226,42 @@ class BillingIT {
   }
 
   @Test
+  void billingStaffCollectInTheirOwnShift() throws Exception {
+    Person billing = person("BILLING");
+    long patientId = patient(person("RECEPTION"));
+    long ecg = service("ECG own shift " + System.nanoTime(), "INVESTIGATION", "300.00");
+    Map<String, Object> paid =
+        bill(
+            patientId,
+            List.of(Map.of("tariffId", ecg, "qty", 1)),
+            null,
+            null,
+            List.of(cash("300")));
+    billing.browser().post("/api/v1/bills", paid).andExpect(status().is4xxClientError());
+    assertThat(countFor("bills", patientId)).isZero();
+
+    billing
+        .browser()
+        .post("/api/v1/shifts", Map.of("slotName", "Morning", "count", Map.of(500, 2)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.shift.counter").value("MAIN"));
+    billing
+        .browser()
+        .post("/api/v1/bills", paid)
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.status").value("PAID"));
+    billing
+        .browser()
+        .get("/api/v1/shifts/current")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.shift.summary.expectedCash").value(1300.0));
+    billing
+        .browser()
+        .get("/api/v1/shifts?from=2026-12-01&to=2026-12-02")
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
   void aHospitalBillRefusesAnyDiscountSavesNothingAndAsksNobody() throws Exception {
     Person reception = person("RECEPTION");
     long patientId = patient(reception);

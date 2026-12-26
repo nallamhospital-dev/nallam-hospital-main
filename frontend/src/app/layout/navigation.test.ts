@@ -201,6 +201,7 @@ describe('each starting role sees only its own menus (Phases 1–7 done-when, St
         'Billing Desk',
         'Bill Register',
         'Day Closing',
+        'My Shift',
         'OP Desk',
         'OP Register',
         'Stock Requests',
