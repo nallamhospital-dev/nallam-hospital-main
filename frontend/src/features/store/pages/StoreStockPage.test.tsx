@@ -57,11 +57,29 @@ describe('Stock shelves', () => {
       'GET /api/v1/store/my-places': { status: 200, body: [] },
     });
     renderRoutes([{ path: '/my-stock', element: <MyStockPage /> }], '/my-stock');
-    expect(await screen.findByRole('link', { name: 'Store Stock' })).toHaveAttribute(
+    expect(await screen.findByText('You are not in a ward or department yet')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Open Store Stock' })).toHaveAttribute(
       'href',
       '/store/stock',
     );
-    expect(screen.getByRole('link', { name: 'Pharmacy Stock' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Pharmacy Stock' })).toBeInTheDocument();
+    expect(screen.getByText(/Ask the Super Admin to add you/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Stock places' })).not.toBeInTheDocument();
+  });
+
+  it('shows whoever manages settings where to add ward staff', async () => {
+    fakeServer({
+      'GET /api/v1/auth/me': {
+        status: 200,
+        body: aUser({ permissions: ['inventory.view', 'stock.request', 'settings.manage'] }),
+      },
+      'GET /api/v1/store/my-places': { status: 200, body: [] },
+    });
+    renderRoutes([{ path: '/my-stock', element: <MyStockPage /> }], '/my-stock');
+    expect(await screen.findByRole('link', { name: 'Stock places' })).toHaveAttribute(
+      'href',
+      '/settings/stock-places',
+    );
   });
 
   it('calls a rejected bill rejected', async () => {
