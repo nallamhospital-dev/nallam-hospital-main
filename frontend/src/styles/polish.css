@@ -230,6 +230,51 @@
 .bi-new .bi-actions .btn {
   padding: 0 6px;
 }
+/* Left to itself the browser gives the room to the date boxes and hides batch, rate and MRP. */
+.bill-lines {
+  table-layout: fixed;
+  min-width: 980px;
+}
+.table.bill-lines th,
+.table.bill-lines td {
+  padding-left: 5px;
+  padding-right: 5px;
+}
+.bill-lines .input {
+  width: 100%;
+  min-width: 0;
+  padding-left: 8px;
+  padding-right: 6px;
+}
+/* The hidden up / down arrows still take room and cut the last digits. */
+.bill-lines input[type='number'] {
+  appearance: textfield;
+}
+.bill-lines input[type='number']::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.bill-lines th:nth-child(2) {
+  width: 122px;
+}
+.bill-lines th:nth-child(3),
+.bill-lines th:nth-child(4) {
+  width: 136px;
+}
+.bill-lines th:nth-child(5),
+.bill-lines th:nth-child(6) {
+  width: 77px;
+}
+.bill-lines th:nth-child(7),
+.bill-lines th:nth-child(8) {
+  width: 92px;
+}
+.bill-lines th:nth-child(9) {
+  width: 104px;
+}
+.bill-lines th:nth-child(10) {
+  width: 48px;
+}
 .bi-ok {
   width: 16px;
   height: 16px;

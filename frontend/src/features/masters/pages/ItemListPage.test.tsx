@@ -61,6 +61,7 @@ describe('ItemListPage', () => {
     await userEvent.type(screen.getByLabelText(/Generic Name/), 'Paracetamol');
     await userEvent.type(screen.getByLabelText(/Strength/), '650 mg');
     await userEvent.type(screen.getByLabelText(/Manufacturer/), 'Micro Labs');
+    await userEvent.clear(screen.getByLabelText(/Reorder Level/));
     await userEvent.click(
       screen.getAllByRole('button', { name: /Add item/ }).at(-1) as HTMLElement,
     );
@@ -69,7 +70,7 @@ describe('ItemListPage', () => {
       itemType: 'MEDICINE',
       brandName: 'Dolo 650',
       gstPct: '12',
-      reorderLevel: '20',
+      reorderLevel: '0',
     });
   });
 

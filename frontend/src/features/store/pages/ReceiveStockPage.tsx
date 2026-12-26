@@ -339,7 +339,7 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
             )}
             {review && !rows.length ? null : (
               <div className="table-scroll mt-1">
-                <table className="table dense">
+                <table className="table dense bill-lines">
                   <thead>
                     <tr>
                       <th>Item</th>

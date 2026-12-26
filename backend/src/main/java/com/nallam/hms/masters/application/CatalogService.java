@@ -236,7 +236,7 @@ public class CatalogService {
         in.conversion(),
         MasterRules.text(in.hsnCode()),
         in.gstPct().setScale(2),
-        in.reorderLevel(),
+        in.reorderLevel() == null ? BigDecimal.ZERO : in.reorderLevel(),
         in.minStockLevel() == null ? BigDecimal.ZERO : in.minStockLevel(),
         general ? null : MasterRules.text(in.storage()),
         general ? null : MasterRules.text(in.barcode()),
