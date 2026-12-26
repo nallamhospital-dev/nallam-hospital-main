@@ -48,7 +48,7 @@ describe('Stock shelves', () => {
     expect(screen.getByRole('link', { name: 'Ask the store' })).toBeInTheDocument();
   });
 
-  it('sends someone without a ward from My Stock to the shelves they may see', async () => {
+  it('sends someone without a ward from Department Stock to the shelves they may see', async () => {
     fakeServer({
       'GET /api/v1/auth/me': {
         status: 200,
