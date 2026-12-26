@@ -934,6 +934,7 @@
         "op.bill",
         "op.view",
         "patient.view",
+        "shift.own",
         "stock.request"
       ]
     }
