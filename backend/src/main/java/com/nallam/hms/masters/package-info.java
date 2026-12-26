@@ -5,7 +5,12 @@
  */
 @ApplicationModule(
     displayName = "Masters",
-    allowedDependencies = {"platform :: audit", "platform :: error", "platform :: security"})
+    allowedDependencies = {
+      "platform :: audit",
+      "platform :: error",
+      "platform :: notifications",
+      "platform :: security"
+    })
 package com.nallam.hms.masters;
 
 import org.springframework.modulith.ApplicationModule;

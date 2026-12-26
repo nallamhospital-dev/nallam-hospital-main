@@ -13,6 +13,7 @@ export const aBill = (over: Partial<Bill> = {}): Bill => ({
     mobile: '9876543210',
   },
   requestedBy: 'PATIENT',
+  doctor: null,
   outsideDoctor: null,
   lines: [
     {
@@ -61,6 +62,7 @@ export const aBill = (over: Partial<Bill> = {}): Bill => ({
       by: 'Kavya Ramesh',
     },
   ],
+  lab: null,
   createdAt: '2026-12-13T10:40:00',
   createdBy: 'Kavya Ramesh',
   businessDate: '2026-12-13',

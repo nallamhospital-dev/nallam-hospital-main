@@ -6,6 +6,7 @@ import com.nallam.hms.common.bills.domain.BillError;
 import com.nallam.hms.common.bills.domain.BillRules;
 import com.nallam.hms.common.bills.domain.BillStatus;
 import com.nallam.hms.common.bills.infrastructure.BillStore;
+import com.nallam.hms.masters.api.LabTestCatalog;
 import com.nallam.hms.patient.api.PatientDirectory;
 import com.nallam.hms.patient.api.PatientRef;
 import com.nallam.hms.platform.api.audit.AuditTrail;
@@ -23,6 +24,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +38,7 @@ class ClinicalBills implements BillService {
   private final BillStore store;
   private final HospitalBilling billing;
   private final PatientDirectory patients;
+  private final LabTestCatalog labTests;
   private final NumberService numbers;
   private final BusinessDateService businessDate;
   private final AuditTrail audit;
@@ -46,6 +49,7 @@ class ClinicalBills implements BillService {
       BillStore store,
       HospitalBilling billing,
       PatientDirectory patients,
+      LabTestCatalog labTests,
       NumberService numbers,
       BusinessDateService businessDate,
       AuditTrail audit,
@@ -54,6 +58,7 @@ class ClinicalBills implements BillService {
     this.store = store;
     this.billing = billing;
     this.patients = patients;
+    this.labTests = labTests;
     this.numbers = numbers;
     this.businessDate = businessDate;
     this.audit = audit;
@@ -91,7 +96,9 @@ class ClinicalBills implements BillService {
     BillRules.Totals t =
         BillRules.totals(lines.stream().map(BillStore.Line::amount).toList(), BigDecimal.ZERO);
     LocalDate day = businessDate.today();
-    String billNo = numbers.next(NumberKey.OPD_BILL, day);
+    Set<Long> tariffIds = in.lines().stream().map(Line::tariffId).collect(Collectors.toSet());
+    boolean onlyLab = labTests.byTariffIds(tariffIds).size() == tariffIds.size();
+    String billNo = numbers.next(onlyLab ? NumberKey.LAB_BILL : NumberKey.OPD_BILL, day);
     long id =
         store.insert(
             new BillStore.NewHeader(

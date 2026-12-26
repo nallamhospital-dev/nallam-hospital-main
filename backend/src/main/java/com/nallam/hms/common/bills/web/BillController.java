@@ -3,6 +3,8 @@ package com.nallam.hms.common.bills.web;
 import com.nallam.hms.common.bills.application.BillViews;
 import com.nallam.hms.common.bills.application.HospitalBilling;
 import com.nallam.hms.common.bills.domain.BillStatus;
+import com.nallam.hms.common.lab.api.LabVisits;
+import com.nallam.hms.common.orders.api.OrderEnums.Priority;
 import com.nallam.hms.common.payments.api.PaymentMode;
 import com.nallam.hms.common.payments.api.PaymentService.Part;
 import com.nallam.hms.platform.api.idempotency.Idempotent;
@@ -43,14 +45,38 @@ class BillController {
   record LineForm(
       long tariffId, @NotNull BigDecimal qty, @Size(max = 100) List<@NotNull Long> requestItems) {}
 
+  record ConsentForm(@Size(max = 100) String counsellor, boolean preTestDone, boolean signed) {}
+
+  record LabForm(
+      Priority priority,
+      @Size(max = 300) String clinicalNotes,
+      Long prescriptionFileId,
+      @Valid ConsentForm consent,
+      Boolean pregnant) {
+
+    LabVisits.Request request() {
+      return new LabVisits.Request(
+          priority,
+          clinicalNotes,
+          prescriptionFileId,
+          consent == null
+              ? null
+              : new LabVisits.Consent(
+                  consent.counsellor(), consent.preTestDone(), consent.signed()),
+          pregnant);
+    }
+  }
+
   record CreateRequest(
       long patientId,
       @Size(max = 8) String requestedBy,
+      Long doctorId,
       @Size(max = 100) String outsideDoctor,
       @NotNull @Size(min = 1, max = 100) List<@Valid @NotNull LineForm> lines,
       BigDecimal discount,
       @Size(max = 200) String discountReason,
-      @Size(max = 4) List<@Valid @NotNull PartForm> payment) {}
+      @Size(max = 4) List<@Valid @NotNull PartForm> payment,
+      @Valid LabForm lab) {}
 
   record PayRequest(@NotNull @Size(min = 1, max = 4) List<@Valid @NotNull PartForm> payment) {}
 
@@ -70,6 +96,18 @@ class BillController {
     return billing.searchTariff(q);
   }
 
+  @GetMapping("/lab-tests")
+  @PreAuthorize("hasAnyAuthority('hbill.create', 'billing.walkin')")
+  List<BillViews.LabTest> labTests(@RequestParam @Size(max = 100) List<Long> tariffIds) {
+    return billing.labTests(tariffIds);
+  }
+
+  @GetMapping("/doctors")
+  @PreAuthorize("hasAnyAuthority('hbill.create', 'billing.walkin')")
+  List<BillViews.DoctorOption> doctors() {
+    return billing.doctors();
+  }
+
   @PostMapping
   @Idempotent
   @ResponseStatus(HttpStatus.CREATED)
@@ -79,13 +117,15 @@ class BillController {
         new HospitalBilling.NewBill(
             body.patientId(),
             body.requestedBy(),
+            body.doctorId(),
             body.outsideDoctor(),
             body.lines().stream()
                 .map(l -> new HospitalBilling.NewLine(l.tariffId(), l.qty(), l.requestItems()))
                 .toList(),
             body.discount(),
             body.discountReason(),
-            body.payment() == null ? null : body.payment().stream().map(PartForm::part).toList()));
+            body.payment() == null ? null : body.payment().stream().map(PartForm::part).toList(),
+            body.lab() == null ? null : body.lab().request()));
   }
 
   @GetMapping("/desk")

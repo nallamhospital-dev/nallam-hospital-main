@@ -1,4 +1,5 @@
 import { apiFetch } from '@/shared/api/http';
+import type { LabPriority, LabVisit, Consent } from '@/features/lab/api';
 import type { PaymentPart } from '@/features/payments/api';
 import type { BadgeTone } from '@/shared/ui/Badge';
 
@@ -10,6 +11,8 @@ export type BillStatus =
   | 'CANCEL_PENDING'
   | 'REFUND_DUE'
   | 'CANCELLED';
+
+export type RequestedBy = 'PATIENT' | 'OUTSIDE' | 'DOCTOR';
 
 export interface BillLine {
   lineNo: number;
@@ -38,7 +41,8 @@ export interface Bill {
   billNo: string;
   kind: string;
   patient: { id: number; uhid: string; name: string; gender: string; age: string; mobile: string };
-  requestedBy: 'PATIENT' | 'OUTSIDE' | 'DOCTOR';
+  requestedBy: RequestedBy;
+  doctor: string | null;
   outsideDoctor: string | null;
   lines: BillLine[];
   gross: number;
@@ -56,6 +60,7 @@ export interface Bill {
   creditReason: string | null;
   creditStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EMERGENCY' | null;
   payments: BillPayment[];
+  lab: LabVisit | null;
   createdAt: string;
   createdBy: string;
   businessDate: string;
@@ -94,10 +99,34 @@ export interface TariffOption {
 
 export interface NewBill {
   patientId: number;
-  requestedBy: 'PATIENT' | 'OUTSIDE';
+  requestedBy: RequestedBy;
   outsideDoctor: string;
+  doctorId: number | null;
   lines: { tariffId: number; qty: number; requestItems?: number[] }[];
   payment: PaymentPart[] | null;
+  lab: {
+    priority: LabPriority;
+    clinicalNotes: string | null;
+    prescriptionFileId: number | null;
+    consent: Consent | null;
+    pregnant: boolean | null;
+  } | null;
+}
+
+/** What the counter must know about a lab test on the bill. */
+export interface LabTestOnBill {
+  tariffId: number;
+  sampleType: string;
+  tatHours: number;
+  rxRequired: boolean;
+  consentRequired: boolean;
+  pregnancyRange: boolean;
+}
+
+export interface DoctorOption {
+  id: number;
+  name: string;
+  department: string;
 }
 
 export const BILLS_KEY = ['bills'] as const;
@@ -139,13 +168,20 @@ export const searchTariff = (q: string, signal?: AbortSignal) =>
     signal ? { signal } : {},
   );
 
+export const fetchLabTestsOf = (tariffIds: number[]) =>
+  apiFetch<LabTestOnBill[]>(`/api/v1/bills/lab-tests?tariffIds=${tariffIds.join(',')}`);
+
+export const fetchBillDoctors = () => apiFetch<DoctorOption[]>('/api/v1/bills/doctors');
+
 export const createBill = (b: NewBill) => {
   const body = {
     patientId: b.patientId,
     requestedBy: b.requestedBy,
     lines: b.lines,
     ...(b.requestedBy === 'OUTSIDE' ? { outsideDoctor: b.outsideDoctor } : {}),
+    ...(b.requestedBy === 'DOCTOR' ? { doctorId: b.doctorId } : {}),
     ...(b.payment ? { payment: b.payment } : {}),
+    ...(b.lab ? { lab: b.lab } : {}),
   };
   return apiFetch<Bill>('/api/v1/bills', { method: 'POST', body });
 };

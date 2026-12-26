@@ -172,7 +172,10 @@ public class TariffStore {
             "SELECT "
                 + COLUMNS
                 + " FROM tariff WHERE active = TRUE AND op_allowed = TRUE AND non_payable = FALSE"
-                + " AND category IN (:cats) AND (code LIKE :q OR name LIKE :q) ORDER BY name LIMIT :n")
+                + " AND category IN (:cats)"
+                // A LAB row without lab details has no tube or report, so it cannot be done (B-14).
+                + " AND (category <> 'LAB' OR id IN (SELECT tariff_id FROM lab_tests))"
+                + " AND (code LIKE :q OR name LIKE :q) ORDER BY name LIMIT :n")
         .param("cats", categories)
         .param("q", like)
         .param("n", limit)

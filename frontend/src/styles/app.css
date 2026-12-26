@@ -196,3 +196,54 @@
 .col-qty {
   width: 110px;
 }
+
+/* Tube cap colours (demo hospital-settings.json lab.containers); the demo set them inline. */
+.tc-edta {
+  --tc: #8e6bbf;
+}
+.tc-plain {
+  --tc: #d64541;
+}
+.tc-fluoride {
+  --tc: #7d8a93;
+}
+.tc-urine {
+  --tc: #e0a526;
+}
+
+/* The age / sex ranges sit inside a cell of the result table; its wide name column must not
+   stretch them, or the normal and critical limits slide out of view. */
+.tm-params .tm-bandtbl td .input {
+  min-width: 0;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+.tm-params .tm-bandtbl td:first-child {
+  width: auto;
+  min-width: 110px;
+}
+.tm-params .tm-bandtbl td .tm-num {
+  width: 60px;
+}
+.tm-params .tm-bandtbl td .tm-age .tm-num {
+  width: 52px;
+}
+.tm-params .tm-bandtbl td .tm-age-u {
+  width: 76px;
+}
+.tm-params .tm-bandtbl th:nth-child(7) {
+  color: inherit;
+}
+.tm-params .tm-bandtbl th:nth-child(9) {
+  color: var(--h-red);
+}
+.tm-params td:nth-child(3) > select.input {
+  min-width: 96px;
+}
+.tm-params .tm-bandtbl td:nth-child(2) > select.input {
+  min-width: 78px;
+}
+.tm-params .tm-unit,
+.tm-params .tm-num {
+  width: 80px;
+}

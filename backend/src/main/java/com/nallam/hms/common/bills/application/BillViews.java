@@ -2,6 +2,7 @@ package com.nallam.hms.common.bills.application;
 
 import com.nallam.hms.common.bills.api.BillKind;
 import com.nallam.hms.common.bills.domain.BillStatus;
+import com.nallam.hms.common.lab.api.LabVisits;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -41,6 +42,7 @@ public final class BillViews {
       BillKind kind,
       Patient patient,
       String requestedBy,
+      String doctor,
       String outsideDoctor,
       List<Line> lines,
       BigDecimal gross,
@@ -58,10 +60,23 @@ public final class BillViews {
       String creditReason,
       String creditStatus,
       List<Payment> payments,
+      /* The SID and tubes; null on a bill without lab tests. */
+      LabVisits.Visit lab,
       LocalDateTime createdAt,
       String createdBy,
       LocalDate businessDate,
       int version) {}
+
+  /** What the counter must ask about a lab test before it is billed. */
+  public record LabTest(
+      long tariffId,
+      String sampleType,
+      int tatHours,
+      boolean rxRequired,
+      boolean consentRequired,
+      boolean pregnancyRange) {}
+
+  public record DoctorOption(long id, String name, String department) {}
 
   public record Row(
       long id,

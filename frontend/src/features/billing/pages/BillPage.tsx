@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, Hourglass, IndianRupee, Plus, Printer, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { LabVisitCard } from '@/features/lab/components/LabVisitCard';
 import { PayPanel } from '@/features/payments/components/PayPanel';
 import { EMPTY_PAY, partOf, type PayState } from '@/features/payments/pay';
 import { ApiRequestError } from '@/shared/api/http';
@@ -243,6 +244,7 @@ function CancelModal({ bill, onClose }: { bill: Bill; onClose: () => void }) {
 export function BillPage() {
   const { id = '' } = useParams();
   const { data: me } = useCurrentUser();
+  const queryClient = useQueryClient();
   const query = useQuery({ queryKey: billKey(id), queryFn: () => fetchBill(id) });
   const [open, setOpen] = useState<Open>(null);
   if (query.isError) {
@@ -256,6 +258,7 @@ export function BillPage() {
   const b = query.data;
   const canCollect = ['hbill.collect', 'op.bill'].some((c) => hasPermission(me, c));
   const canCancel = ['hbill.cancel.request', 'billing.walkin'].some((c) => hasPermission(me, c));
+  const canGiveConsent = ['hbill.create', 'billing.walkin'].some((c) => hasPermission(me, c));
   const refundDue = b.paid - b.refunded;
   return (
     <>
@@ -347,6 +350,9 @@ export function BillPage() {
             {b.requestedBy === 'OUTSIDE' ? (
               <span className="tag tag-info">Outside Rx · {b.outsideDoctor}</span>
             ) : null}
+            {b.requestedBy === 'DOCTOR' && b.doctor ? (
+              <span className="tag tag-info">{b.doctor}</span>
+            ) : null}
           </header>
           <div className="table-scroll">
             <table className="table dense">
@@ -408,6 +414,15 @@ export function BillPage() {
           </div>
         </div>
       </div>
+      {b.lab ? (
+        <LabVisitCard
+          visit={b.lab}
+          canGiveConsent={canGiveConsent}
+          onChanged={(lab) => {
+            queryClient.setQueryData(billKey(id), { ...b, lab });
+          }}
+        />
+      ) : null}
       <section className="card mt-2">
         <header className="card-head">
           <h2>Payments &amp; refunds</h2>

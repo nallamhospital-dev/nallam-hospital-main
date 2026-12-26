@@ -271,6 +271,14 @@ class OpPharmacyIT {
     stock(med, "B-SOON-" + unique(), today.plusMonths(3), 5);
     stock(med, "B-LATE-" + unique(), today.plusMonths(12), 25);
     long ecg = tariff("ECG " + unique(), "INVESTIGATION", "300.00");
+    long cbc = tariff("CBC " + unique(), "LAB", "350.00");
+    jdbc.sql(
+            """
+            INSERT INTO lab_tests (tariff_id, department, sample_type, container, tat_hours, updated_at)
+            VALUES (:id, 'Haematology', 'Blood (EDTA)', 'EDTA', 4, NOW(3))
+            """)
+        .param("id", cbc)
+        .update();
 
     reception
         .browser()
@@ -362,7 +370,7 @@ class OpPharmacyIT {
                 5,
                 "instructions",
                 "After food")));
-    sheet.put("tests", List.of(ecg));
+    sheet.put("tests", List.of(ecg, cbc));
     doc.browser()
         .post("/api/v1/op/visits/" + visitId + "/complete", sheet)
         .andExpect(status().isUnprocessableContent())
@@ -381,6 +389,16 @@ class OpPharmacyIT {
         .andExpect(jsonPath("$.caseSheet.locked").value(true))
         .andExpect(jsonPath("$.caseSheet.prescription[0].qty").value(10.0))
         .andExpect(jsonPath("$.caseSheet.testBillNo").exists());
+    assertThat(
+            jdbc.sql(
+                    "SELECT COUNT(*) FROM lab_visits WHERE patient_id = :p AND doctor_id = :d"
+                        + " AND came_by = 'DOCTOR'")
+                .param("p", patientId)
+                .param("d", doctorId)
+                .query(Long.class)
+                .single())
+        .as("the doctor's lab test has its SID")
+        .isEqualTo(1L);
     doc.browser()
         .put("/api/v1/op/visits/" + visitId + "/case-sheet", sheet)
         .andExpect(status().isConflict());
@@ -471,8 +489,8 @@ class OpPharmacyIT {
         .browser()
         .get("/api/v1/bills/by-patient/" + patientId)
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.billed").value(800.0))
-        .andExpect(jsonPath("$.balance").value(300.0));
+        .andExpect(jsonPath("$.billed").value(1150.0))
+        .andExpect(jsonPath("$.balance").value(650.0));
     reception
         .browser()
         .get("/api/v1/op/patients/" + patientId + "/visits")

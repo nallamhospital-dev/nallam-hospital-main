@@ -22,6 +22,8 @@ public enum NumberKey {
   STOCK_TRANSFER("TRF-{yyyy}-", 4, Reset.YEARLY),
   STOCK_ADJUSTMENT("ADJ-{yyyy}-", 4, Reset.YEARLY),
   PHARMACY_RETURN("RET-{yyyy}-", 4, Reset.YEARLY),
+  /** Given with the scope L, so a lab token never looks like an OP token: L-009. */
+  LAB_TOKEN("", 3, Reset.DAILY),
   LAB_SID("", 8, Reset.NEVER),
   LAB_ORDER("ORD-", 5, Reset.NEVER),
   LAB_REPORT("LR-{yyyy}-", 5, Reset.YEARLY),

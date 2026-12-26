@@ -17,6 +17,7 @@
       "patient :: patient",
       "masters :: catalog",
       "common :: bills",
+      "common :: lab",
       "common :: orders",
       "common :: payments"
     })

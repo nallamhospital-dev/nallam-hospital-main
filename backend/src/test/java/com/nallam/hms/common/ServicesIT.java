@@ -156,6 +156,13 @@ class ServicesIT {
     long ecg = tariff("ECG svc " + System.nanoTime(), "INVESTIGATION", "300.00");
     long inj = tariff("Injection svc " + System.nanoTime(), "PROCEDURE", "100.00");
     long cbc = tariff("CBC svc " + System.nanoTime(), "LAB", "250.00");
+    jdbc.sql(
+            """
+            INSERT INTO lab_tests (tariff_id, department, sample_type, container, tat_hours, updated_at)
+            VALUES (:id, 'Haematology', 'Blood (EDTA)', 'EDTA', 4, NOW(3))
+            """)
+        .param("id", cbc)
+        .update();
     openShift(reception);
 
     counter

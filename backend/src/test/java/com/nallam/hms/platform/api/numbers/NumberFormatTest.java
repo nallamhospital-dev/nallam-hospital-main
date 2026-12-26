@@ -37,7 +37,7 @@ class NumberFormatTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"OP_TOKEN, GM-012"})
+  @CsvSource({"OP_TOKEN, GM-012", "LAB_TOKEN, GM-012"})
   void opTokensCarryTheDepartment(NumberKey key, String expected) {
     assertThat(NumberService.format(key, DAY, "GM-", 12)).isEqualTo(expected);
   }

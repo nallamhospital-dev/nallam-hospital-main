@@ -40,6 +40,10 @@ public class BillOrders {
     }
   }
 
+  /** Who asked for the work; the priority and the prescription are about its lab tests only. */
+  public record Request(
+      Source source, Long doctorId, Priority labPriority, Long prescriptionFileId) {}
+
   private static final List<ItemStatus> RELEASABLE = List.of(ItemStatus.BILLED);
   private static final List<ItemStatus> CANCELLABLE = List.of(ItemStatus.BILLED, ItemStatus.PAID);
   private static final List<ItemStatus> STARTED =
@@ -96,7 +100,7 @@ public class BillOrders {
 
   /** After the bill and its lines are saved: one order item per unit, each tied to its line. */
   @Transactional(propagation = Propagation.MANDATORY)
-  public void forNewBill(long billId, long patientId, Source source, List<Charged> lines) {
+  public void forNewBill(long billId, long patientId, Request request, List<Charged> lines) {
     for (Charged c : lines) {
       ItemKind kind = ServiceRules.kindFor(c.category());
       if (kind == null) {
@@ -113,13 +117,13 @@ public class BillOrders {
           orders.create(
               new OrderService.NewOrder(
                   patientId,
-                  source,
+                  request.source(),
                   null,
                   null,
+                  request.doctorId(),
                   null,
-                  null,
-                  Priority.ROUTINE,
-                  null,
+                  kind == ItemKind.LAB ? request.labPriority() : Priority.ROUTINE,
+                  kind == ItemKind.LAB ? request.prescriptionFileId() : null,
                   Collections.nCopies(
                       fresh,
                       new OrderService.NewItem(kind, c.tariffId(), null, BigDecimal.ONE, null))));

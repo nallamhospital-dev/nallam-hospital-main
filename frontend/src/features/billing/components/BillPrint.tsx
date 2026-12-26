@@ -10,6 +10,7 @@ import {
 import { printMoney } from '@/shared/print/printMoney';
 import { usePrintProfile } from '@/shared/print/printProfile';
 import { formatDateTime } from '@/shared/lib/format';
+import { Barcode } from '@/shared/ui/Barcode';
 import { groupLines, STATUS_LABEL, type Bill } from '../api';
 
 const GENDER: Record<string, string> = { M: 'Male', F: 'Female', O: 'Other' };
@@ -46,7 +47,11 @@ export function BillPrint({ bill: b, printedBy }: { bill: Bill; printedBy: strin
           ['Mobile', b.patient.mobile],
           [
             'Requested By',
-            b.requestedBy === 'OUTSIDE' ? `${b.outsideDoctor ?? ''} (outside)` : 'Patient',
+            b.requestedBy === 'OUTSIDE'
+              ? `${b.outsideDoctor ?? ''} (outside)`
+              : b.requestedBy === 'DOCTOR'
+                ? (b.doctor ?? 'Hospital doctor')
+                : 'Patient',
           ],
         ]}
         right={[
@@ -102,6 +107,24 @@ export function BillPrint({ bill: b, printedBy }: { bill: Bill; printedBy: strin
           [lastLabel, lastValue],
         ]}
       />
+      {b.lab && b.lab.status !== 'CANCELLED' ? (
+        <div className="pk-lab">
+          <div className="pk-lab-bar">
+            <Barcode text={b.lab.sid} />
+            <span>SID {b.lab.sid}</span>
+          </div>
+          <div>
+            <p>
+              <b>Lab token: {b.lab.token}</b>
+              {b.lab.priority === 'ROUTINE' ? '' : ` (${b.lab.priority})`}
+            </p>
+            <p>
+              <b>Please collect your report on:</b> {formatDateTime(b.lab.reportDueAt)}
+            </p>
+            <p>Reports are kept for {b.lab.reportKeepDays} days. Bring this bill.</p>
+          </div>
+        </div>
+      ) : null}
       <p className="pk-words">
         <b>Amount in words:</b> {amountInWords(b.payable)}
       </p>

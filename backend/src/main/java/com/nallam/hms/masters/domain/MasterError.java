@@ -42,6 +42,11 @@ public enum MasterError implements ErrorCode {
       "Enter the 15-character GSTIN as printed on the supplier's bill, e.g. 33AAKFS4821M1Z2."),
   LAB_ITEMS_ELSEWHERE(
       HttpStatus.UNPROCESSABLE_CONTENT, "Lab items are kept in the lab's own item list."),
+  LAB_TEST(HttpStatus.UNPROCESSABLE_CONTENT, "%s."),
+  REASON(
+      HttpStatus.UNPROCESSABLE_CONTENT,
+      "Write the reason for this change; it is kept in the history."),
+  NOTHING_CHANGED(HttpStatus.UNPROCESSABLE_CONTENT, "Nothing was changed."),
   BED_RATE_CLEARED(
       HttpStatus.UNPROCESSABLE_CONTENT,
       "A bed or nursing rate that is set cannot be cleared; enter 0 if there is no charge.");

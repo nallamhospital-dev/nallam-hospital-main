@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { fakeServer } from '@/test/fakeServer';
 import { aUser } from '@/test/fixtures';
 import { renderRoutes } from '@/test/renderApp';
+import { aVisit } from '@/features/lab/fixtures';
 import { aBill } from '../fixtures';
 import { BillPage } from './BillPage';
 
@@ -61,5 +62,38 @@ describe('BillPage', () => {
     expect(await screen.findByText('Cancelled')).toBeInTheDocument();
     const post = calls.find((c) => c.path === '/api/v1/bills/7/refund');
     expect(post?.body).toEqual({ payment: [{ mode: 'CASH', amount: '500.00' }] });
+  });
+
+  it('shows the SID and tubes, and takes a consent that is still missing', async () => {
+    const calls = fakeServer({
+      'GET /api/v1/auth/me': { status: 200, body: aUser({ permissions: ['hbill.create'] }) },
+      'GET /api/v1/bills/7': {
+        status: 200,
+        body: aBill({ lab: aVisit({ consentNeeded: true, prescription: true }) }),
+      },
+      'POST /api/v1/lab/visits/5/consent': {
+        status: 200,
+        body: aVisit({ consentNeeded: true, consentGiven: true }),
+      },
+    });
+    renderRoutes([{ path: '/billing/bills/:id', element: <BillPage /> }], '/billing/bills/7');
+    expect(await screen.findByText('20002512-1')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Prescription' })).toHaveAttribute(
+      'href',
+      '/api/v1/lab/visits/5/prescription',
+    );
+    expect(screen.getByRole('button', { name: 'Save consent' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText(/Counselled by/), 'Mary');
+    await userEvent.click(screen.getByRole('checkbox', { name: /counselling done/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Signed consent/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save consent' }));
+    await vi.waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Save consent' })).toBeNull();
+    });
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      counsellor: 'Mary',
+      preTestDone: true,
+      signed: true,
+    });
   });
 });

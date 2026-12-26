@@ -158,4 +158,91 @@ describe('NewBillPage', () => {
     await userEvent.type(qty, '1.5');
     expect(screen.getByRole('button', { name: /Create bill/ })).toBeDisabled();
   });
+
+  it('asks the lab questions and sends the prescription and the consent', async () => {
+    const calls = fakeServer({
+      'GET /api/v1/auth/me': me,
+      'GET /api/v1/print-profile': profile,
+      'GET /api/v1/patients/1': {
+        status: 200,
+        body: { ...patients.body.rows[0], gender: 'F', ageYears: 28 },
+      },
+      'GET /api/v1/bills/tariff?q=ecg': {
+        status: 200,
+        body: [{ id: 5, code: 'HIV', name: 'HIV ECG', group: 'Lab', rate: 500 }],
+      },
+      'GET /api/v1/bills/lab-tests?tariffIds=5': {
+        status: 200,
+        body: [
+          {
+            tariffId: 5,
+            sampleType: 'Blood (Plain)',
+            tatHours: 2,
+            rxRequired: true,
+            consentRequired: true,
+            pregnancyRange: true,
+          },
+        ],
+      },
+      'POST /api/v1/lab/prescriptions?patientId=1': {
+        status: 201,
+        body: { fileId: 77, name: 'rx.pdf' },
+      },
+      'POST /api/v1/bills': { status: 201, body: aBill({ id: 9 }) },
+    });
+    renderRoutes(routes, '/billing/new?patient=1');
+    await userEvent.type(await screen.findByLabelText('Find service'), 'ecg');
+    await userEvent.click(await screen.findByRole('button', { name: /HIV/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/needs a doctor/);
+    await userEvent.click(screen.getByRole('button', { name: /Outside doctor/ }));
+    await userEvent.type(screen.getByLabelText(/Outside doctor/), 'Dr. Kumar');
+    await userEvent.upload(
+      screen.getByLabelText('Upload photo / PDF'),
+      new File(['%PDF'], 'rx.pdf', { type: 'application/pdf' }),
+    );
+    expect(await screen.findByText('rx.pdf')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Urgent' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Yes' }));
+    await userEvent.type(screen.getByLabelText('Clinical notes'), 'fasting 12 h');
+    await userEvent.type(screen.getByLabelText(/Counselled by/), 'Mary');
+    await userEvent.click(screen.getByRole('checkbox', { name: /counselling done/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Signed consent/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Create bill, collect & print/ }));
+    expect(await screen.findByText('Print page')).toBeInTheDocument();
+    const post = calls.find((c) => c.method === 'POST' && c.path === '/api/v1/bills');
+    expect(post?.body).toMatchObject({
+      requestedBy: 'OUTSIDE',
+      lab: {
+        priority: 'URGENT',
+        clinicalNotes: 'fasting 12 h',
+        prescriptionFileId: 77,
+        consent: { counsellor: 'Mary', preTestDone: true, signed: true },
+        pregnant: true,
+      },
+    });
+  });
+
+  it('sends the hospital doctor who asked', async () => {
+    const calls = fakeServer({
+      'GET /api/v1/auth/me': me,
+      'GET /api/v1/print-profile': profile,
+      'GET /api/v1/patients?page=0&q=Sam': patients,
+      'GET /api/v1/bills/tariff?q=ecg': tariff,
+      'GET /api/v1/bills/lab-tests?tariffIds=5': { status: 200, body: [] },
+      'GET /api/v1/bills/doctors': {
+        status: 200,
+        body: [{ id: 3, name: 'Dr. Rao', department: 'General Medicine' }],
+      },
+      'POST /api/v1/bills': { status: 201, body: aBill({ id: 9 }) },
+    });
+    renderRoutes(routes, '/billing/new');
+    await pickPatientAndService();
+    await userEvent.click(screen.getByRole('button', { name: 'Our doctor' }));
+    await userEvent.selectOptions(screen.getByLabelText(/^Doctor/), '3');
+    await userEvent.click(screen.getByRole('button', { name: /Create bill, collect & print/ }));
+    expect(await screen.findByText('Print page')).toBeInTheDocument();
+    const post = calls.find((c) => c.method === 'POST' && c.path === '/api/v1/bills');
+    expect(post?.body).toMatchObject({ requestedBy: 'DOCTOR', doctorId: 3 });
+    expect(post?.body).not.toHaveProperty('lab');
+  });
 });

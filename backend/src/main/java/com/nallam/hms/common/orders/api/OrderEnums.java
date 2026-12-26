@@ -17,7 +17,8 @@ public final class OrderEnums {
 
   public enum Priority {
     ROUTINE,
-    STAT
+    STAT,
+    URGENT
   }
 
   public enum ItemKind {

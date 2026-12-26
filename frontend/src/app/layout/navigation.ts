@@ -1,5 +1,6 @@
 import {
   ChartColumn,
+  FlaskConical,
   HeartPulse,
   ListOrdered,
   ShoppingCart,
@@ -203,6 +204,18 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: Syringe,
         to: '/services',
         anyOf: ['orders.view'],
+      },
+    ],
+  },
+  {
+    title: 'Laboratory',
+    items: [
+      {
+        id: 'lab-tests',
+        label: 'Lab Tests',
+        icon: FlaskConical,
+        to: '/lab/tests',
+        anyOf: ['labtest.view'],
       },
     ],
   },

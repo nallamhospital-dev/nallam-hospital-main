@@ -9,6 +9,9 @@ import com.nallam.hms.common.bills.domain.BillRules;
 import com.nallam.hms.common.bills.domain.BillStatus;
 import com.nallam.hms.common.bills.infrastructure.BillStore;
 import com.nallam.hms.common.bills.infrastructure.BillStore.Header;
+import com.nallam.hms.common.lab.api.LabVisits;
+import com.nallam.hms.common.lab.api.LabVisits.CameBy;
+import com.nallam.hms.common.orders.api.OrderEnums.Priority;
 import com.nallam.hms.common.orders.api.OrderEnums.Source;
 import com.nallam.hms.common.payments.api.PaymentKind;
 import com.nallam.hms.common.payments.api.PaymentService;
@@ -18,6 +21,8 @@ import com.nallam.hms.common.payments.domain.PaymentRules;
 import com.nallam.hms.common.payments.infrastructure.PaymentStore;
 import com.nallam.hms.common.services.application.BillOrders;
 import com.nallam.hms.common.services.domain.ServiceRules;
+import com.nallam.hms.masters.api.DoctorCatalog;
+import com.nallam.hms.masters.api.LabTestCatalog;
 import com.nallam.hms.masters.api.TariffCatalog;
 import com.nallam.hms.masters.api.TariffCatalog.TariffRef;
 import com.nallam.hms.patient.api.PatientDirectory;
@@ -66,6 +71,7 @@ public class HospitalBilling {
   public static final Set<String> BILLABLE =
       Set.of("INVESTIGATION", "LAB", "PROCEDURE", "NURSING_SERVICE", "OTHER");
 
+  private static final String LAB = "LAB";
   static final String REF_TYPE = "BILL";
   private static final int MAX_TEXT = 200;
   private static final Logger log = LoggerFactory.getLogger(HospitalBilling.class);
@@ -86,11 +92,13 @@ public class HospitalBilling {
   public record NewBill(
       long patientId,
       String requestedBy,
+      Long doctorId,
       String outsideDoctor,
       List<NewLine> lines,
       BigDecimal discount,
       String discountReason,
-      List<Part> payment) {}
+      List<Part> payment,
+      LabVisits.Request lab) {}
 
   private final BillStore store;
   private final PaymentStore paymentRows;
@@ -105,6 +113,9 @@ public class HospitalBilling {
   private final UserNames userNames;
   private final NotificationService notifications;
   private final BillOrders billOrders;
+  private final LabVisits labVisits;
+  private final LabTestCatalog labTests;
+  private final DoctorCatalog doctors;
   private final Clock clock;
 
   HospitalBilling(
@@ -121,6 +132,9 @@ public class HospitalBilling {
       UserNames userNames,
       NotificationService notifications,
       BillOrders billOrders,
+      LabVisits labVisits,
+      LabTestCatalog labTests,
+      DoctorCatalog doctors,
       Clock clock) {
     this.store = store;
     this.paymentRows = paymentRows;
@@ -135,6 +149,9 @@ public class HospitalBilling {
     this.userNames = userNames;
     this.notifications = notifications;
     this.billOrders = billOrders;
+    this.labVisits = labVisits;
+    this.labTests = labTests;
+    this.doctors = doctors;
     this.clock = clock;
   }
 
@@ -142,6 +159,30 @@ public class HospitalBilling {
   public List<BillViews.TariffOption> searchTariff(String q) {
     return tariff.search(q, BILLABLE, 30).stream()
         .map(t -> new BillViews.TariffOption(t.id(), t.code(), t.name(), t.group(), t.rate()))
+        .toList();
+  }
+
+  /** Which of these price-list rows are lab tests, and what to ask for them (07-lab.md §6). */
+  @Transactional(readOnly = true)
+  public List<BillViews.LabTest> labTests(List<Long> tariffIds) {
+    return labTests.byTariffIds(tariffIds).stream()
+        .map(
+            t ->
+                new BillViews.LabTest(
+                    t.tariffId(),
+                    t.sampleType(),
+                    t.tatHours(),
+                    t.rxRequired(),
+                    t.consentRequired(),
+                    t.pregnancyRange()))
+        .toList();
+  }
+
+  @Transactional(readOnly = true)
+  public List<BillViews.DoctorOption> doctors() {
+    return doctors.doctors().stream()
+        .filter(DoctorCatalog.DoctorRef::active)
+        .map(d -> new BillViews.DoctorOption(d.id(), d.name(), d.departmentName()))
         .toList();
   }
 
@@ -154,19 +195,30 @@ public class HospitalBilling {
         patients
             .byId(in.patientId())
             .orElseThrow(() -> new BusinessRuleException(BillError.UNKNOWN_PATIENT));
-    String requestedBy = "OUTSIDE".equals(in.requestedBy()) ? "OUTSIDE" : "PATIENT";
+    CameBy cameBy = cameBy(in.requestedBy());
+    String requestedBy = cameBy == CameBy.SELF ? "PATIENT" : cameBy.name();
     String outside = tidy(in.outsideDoctor());
-    if ("OUTSIDE".equals(requestedBy) && outside == null) {
+    if (cameBy == CameBy.OUTSIDE && outside == null) {
       throw new BusinessRuleException(BillError.OUTSIDE_DOCTOR);
     }
+    Long doctorId = cameBy == CameBy.DOCTOR ? activeDoctor(in.doctorId()) : null;
     List<BillOrders.Charged> charged = new ArrayList<>();
     List<BillStore.Line> lines = lines(in.lines(), charged);
     billOrders.checkRequests(patient.id(), charged);
+    List<Long> labIds =
+        charged.stream()
+            .filter(c -> LAB.equals(c.category()))
+            .map(BillOrders.Charged::tariffId)
+            .toList();
+    if (!labIds.isEmpty()) {
+      labVisits.check(patient.id(), cameBy, in.lab(), labIds);
+    }
     BillRules.Totals t =
         BillRules.totals(lines.stream().map(BillStore.Line::amount).toList(), BigDecimal.ZERO);
     boolean paysNow = in.payment() != null && !in.payment().isEmpty();
     LocalDate day = businessDate.today();
-    String billNo = numbers.next(NumberKey.OPD_BILL, day);
+    boolean onlyLab = labIds.size() == charged.size();
+    String billNo = numbers.next(onlyLab ? NumberKey.LAB_BILL : NumberKey.OPD_BILL, day);
     long id =
         store.insert(
             new BillStore.NewHeader(
@@ -179,7 +231,7 @@ public class HospitalBilling {
                 patient.ageText(),
                 patient.mobile(),
                 requestedBy,
-                "OUTSIDE".equals(requestedBy) ? outside : null,
+                cameBy == CameBy.OUTSIDE ? outside : null,
                 t.gross(),
                 t.discount(),
                 null,
@@ -191,6 +243,9 @@ public class HospitalBilling {
                 currentUser.id(),
                 day),
             lines);
+    if (doctorId != null) {
+      store.setDoctor(id, doctorId);
+    }
     audit.record(
         "BILL_CREATED",
         "BILL",
@@ -203,8 +258,17 @@ public class HospitalBilling {
     billOrders.forNewBill(
         id,
         patient.id(),
-        "OUTSIDE".equals(requestedBy) ? Source.OUTSIDE_RX : Source.WALK_IN,
+        new BillOrders.Request(
+            cameBy == CameBy.OUTSIDE ? Source.OUTSIDE_RX : Source.WALK_IN,
+            doctorId,
+            in.lab() == null || in.lab().priority() == null
+                ? Priority.ROUTINE
+                : in.lab().priority(),
+            in.lab() == null ? null : in.lab().prescriptionFileId()),
         charged);
+    if (!labIds.isEmpty()) {
+      labVisits.open(id, patient.id(), cameBy, doctorId, in.lab());
+    }
     if (paysNow) {
       collectInto(store.lock(id).orElseThrow(), in.payment());
     }
@@ -357,6 +421,7 @@ public class HospitalBilling {
     }
     if (approved) {
       billOrders.cancel(h.id());
+      labVisits.cancel(h.id());
     }
     audit.record(
         approved ? "BILL_CANCEL_APPROVED" : "BILL_CANCEL_REJECTED",
@@ -391,6 +456,7 @@ public class HospitalBilling {
         Map.of("billNo", h.billNo(), "due", due.toPlainString()));
     if (emergency) {
       billOrders.release(billId);
+      labVisits.makeStat(billId);
       notifications.send(
           new Notice(
               "BILL_EMERGENCY",
@@ -472,6 +538,7 @@ public class HospitalBilling {
             h.patientAge(),
             h.patientMobile()),
         h.requestedBy(),
+        doctorName(billId),
         h.outsideDoctor(),
         store.lines(billId).stream()
             .map(
@@ -513,6 +580,7 @@ public class HospitalBilling {
                         p.paidAt(),
                         names.getOrDefault(p.userId(), "")))
             .toList(),
+        labVisits.ofBill(billId).orElse(null),
         h.createdAt(),
         names.getOrDefault(h.createdBy(), ""),
         h.businessDate(),
@@ -591,7 +659,11 @@ public class HospitalBilling {
     int no = 1;
     for (NewLine l : in) {
       TariffRef t = refs.get(l.tariffId());
-      if (t == null || !t.active() || !t.opAllowed() || !BILLABLE.contains(t.category())) {
+      if (t != null && !t.active()) {
+        throw new BusinessRuleException(
+            BillError.BAD_LINE, no, t.name() + " has been stopped; remove it from the bill");
+      }
+      if (t == null || !t.opAllowed() || !BILLABLE.contains(t.category())) {
         throw new BusinessRuleException(
             BillError.BAD_LINE, no, "this service cannot be billed here");
       }
@@ -613,6 +685,24 @@ public class HospitalBilling {
               BillRules.amount(l.qty(), t.rate())));
     }
     return out;
+  }
+
+  private static CameBy cameBy(String requestedBy) {
+    return "OUTSIDE".equals(requestedBy)
+        ? CameBy.OUTSIDE
+        : "DOCTOR".equals(requestedBy) ? CameBy.DOCTOR : CameBy.SELF;
+  }
+
+  private Long activeDoctor(Long id) {
+    if (id == null || doctors.doctor(id).filter(DoctorCatalog.DoctorRef::active).isEmpty()) {
+      throw new BusinessRuleException(BillError.DOCTOR);
+    }
+    return id;
+  }
+
+  private String doctorName(long billId) {
+    Long id = store.doctorId(billId);
+    return id == null ? null : doctors.doctor(id).map(DoctorCatalog.DoctorRef::name).orElse(null);
   }
 
   private static BigDecimal balance(Header h) {

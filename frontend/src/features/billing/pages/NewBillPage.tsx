@@ -1,7 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardPlus, FileText, Receipt, Search, Syringe, Trash2, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { LabRequestCard } from '@/features/lab/components/LabRequestCard';
+import { EMPTY_REQUEST, type LabRequest } from '@/features/lab/request';
 import { PayPanel } from '@/features/payments/components/PayPanel';
 import { EMPTY_PAY, partOf, type PayState } from '@/features/payments/pay';
 import { fetchPatient, type PatientRow } from '@/features/patient/api';
@@ -21,7 +23,16 @@ import { Alert } from '@/shared/ui/Alert';
 import { Button } from '@/shared/ui/Button';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { QuantityInput } from '@/shared/ui/QuantityInput';
-import { BILLS_KEY, billKey, createBill, searchTariff, type TariffOption } from '../api';
+import {
+  BILLS_KEY,
+  billKey,
+  createBill,
+  fetchBillDoctors,
+  fetchLabTestsOf,
+  searchTariff,
+  type RequestedBy,
+  type TariffOption,
+} from '../api';
 import { PatientPicker } from '../components/PatientPicker';
 
 interface Item {
@@ -57,8 +68,13 @@ export function NewBillPage() {
   });
   const patient = picked === undefined ? (linked.data ?? null) : picked;
   const [items, setItems] = useState<Item[]>([]);
-  const [source, setSource] = useState<'PATIENT' | 'OUTSIDE'>('PATIENT');
+  const [source, setSource] = useState<RequestedBy>('PATIENT');
   const [doctor, setDoctor] = useState('');
+  const [doctorId, setDoctorId] = useState<number | null>(null);
+  const [lab, setLab] = useState<LabRequest>(EMPTY_REQUEST);
+  const changeLab = (change: Partial<LabRequest>) => {
+    setLab((x) => ({ ...x, ...change }));
+  };
   const [collect, setCollect] = useState(true);
   const [pay, setPay] = useState<PayState>(EMPTY_PAY);
   const [q, setQ] = useState('');
@@ -68,6 +84,23 @@ export function NewBillPage() {
     queryKey: ['bills', 'tariff', needle],
     queryFn: ({ signal }) => searchTariff(needle, signal),
     staleTime: 60_000,
+  });
+
+  const doctors = useQuery({
+    queryKey: ['bills', 'doctors'],
+    queryFn: fetchBillDoctors,
+    staleTime: 300_000,
+  });
+  const ids = items.map((i) => i.option.id).sort((a, b) => a - b);
+  const labTests = useQuery({
+    queryKey: ['bills', 'lab-tests', ids],
+    queryFn: () => fetchLabTestsOf(ids),
+    enabled: ids.length > 0,
+    placeholderData: keepPreviousData,
+  });
+  const billed = items.flatMap((i) => {
+    const t = labTests.data?.find((x) => x.tariffId === i.option.id);
+    return t ? [{ ...t, name: i.option.name }] : [];
   });
 
   const advised = useQuery({
@@ -89,12 +122,22 @@ export function NewBillPage() {
         patientId: patient.id,
         requestedBy: source,
         outsideDoctor: doctor,
+        doctorId,
         lines: items.map((i) => ({
           tariffId: i.option.id,
           qty: Number(i.qty),
           ...(i.requestItems.length ? { requestItems: i.requestItems } : {}),
         })),
         payment: collect && payable > 0 ? [partOf(pay, payable)] : null,
+        lab: billed.length
+          ? {
+              priority: lab.priority,
+              clinicalNotes: lab.clinicalNotes.trim() || null,
+              prescriptionFileId: source === 'OUTSIDE' ? (lab.prescription?.fileId ?? null) : null,
+              consent: billed.some((t) => t.consentRequired) ? lab.consent : null,
+              pregnant: lab.pregnant,
+            }
+          : null,
       });
     },
     onSuccess: (bill) => {
@@ -122,6 +165,11 @@ export function NewBillPage() {
 
   const addAdvised = (a: ServiceItem) => {
     if (a.tariffId === null) return;
+    const by = doctors.data?.find((x) => x.name === a.doctor);
+    if (by) {
+      setSource('DOCTOR');
+      setDoctorId(by.id);
+    }
     const option: TariffOption = {
       id: a.tariffId,
       code: a.code,
@@ -175,6 +223,8 @@ export function NewBillPage() {
                     size="sm"
                     onClick={() => {
                       setPatient(null);
+                      // The attached prescription, consent and answers belong to that patient.
+                      setLab(EMPTY_REQUEST);
                       setItems((xs) => xs.map((x) => ({ ...x, requestItems: [] })));
                     }}
                   >
@@ -337,6 +387,7 @@ export function NewBillPage() {
                 {(
                   [
                     ['PATIENT', "Patient's own request"],
+                    ['DOCTOR', 'Our doctor'],
                     ['OUTSIDE', "Outside doctor's prescription"],
                   ] as const
                 ).map(([id, label]) => (
@@ -353,6 +404,28 @@ export function NewBillPage() {
                   </button>
                 ))}
               </div>
+              {source === 'DOCTOR' ? (
+                <div className="field mt-1">
+                  <label htmlFor="our-doctor">
+                    Doctor <span className="req">*</span>
+                  </label>
+                  <select
+                    id="our-doctor"
+                    className="input"
+                    value={doctorId ?? ''}
+                    onChange={(e) => {
+                      setDoctorId(e.target.value ? Number(e.target.value) : null);
+                    }}
+                  >
+                    <option value="">Choose the doctor…</option>
+                    {doctors.data?.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name} · {x.department}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
               {source === 'OUTSIDE' ? (
                 <div className="field mt-1">
                   <label htmlFor="outside-doctor">
@@ -372,6 +445,15 @@ export function NewBillPage() {
               ) : null}
             </div>
           </section>
+          {billed.length ? (
+            <LabRequestCard
+              tests={billed}
+              patient={patient}
+              source={source}
+              value={lab}
+              onChange={changeLab}
+            />
+          ) : null}
         </div>
         <aside>
           <div className="sticky-side">

@@ -2,6 +2,7 @@ package com.nallam.hms.op.application;
 
 import com.nallam.hms.common.bills.api.BillKind;
 import com.nallam.hms.common.bills.api.BillService;
+import com.nallam.hms.common.lab.api.LabVisits;
 import com.nallam.hms.common.orders.api.OrderEnums.ItemKind;
 import com.nallam.hms.common.orders.api.OrderEnums.Priority;
 import com.nallam.hms.common.orders.api.OrderEnums.Source;
@@ -67,6 +68,7 @@ public class CaseSheets {
   private final TariffCatalog tariff;
   private final OrderService orders;
   private final BillService bills;
+  private final LabVisits labVisits;
   private final NotificationService notifications;
   private final AuditTrail audit;
   private final CurrentUser currentUser;
@@ -79,6 +81,7 @@ public class CaseSheets {
       TariffCatalog tariff,
       OrderService orders,
       BillService bills,
+      LabVisits labVisits,
       NotificationService notifications,
       AuditTrail audit,
       CurrentUser currentUser,
@@ -89,6 +92,7 @@ public class CaseSheets {
     this.tariff = tariff;
     this.orders = orders;
     this.bills = bills;
+    this.labVisits = labVisits;
     this.notifications = notifications;
     this.audit = audit;
     this.currentUser = currentUser;
@@ -209,6 +213,13 @@ public class CaseSheets {
                       .toList()));
       long billId = bill.id();
       order.items().forEach(i -> orders.billed(i.id(), billId, i.lineNo()));
+      labVisits.open(
+          billId,
+          v.patientId(),
+          LabVisits.CameBy.DOCTOR,
+          doctorId,
+          new LabVisits.Request(
+              v.emergency() ? Priority.STAT : Priority.ROUTINE, null, null, null, null));
       testOrder = order.id();
     }
     store.lockSheet(visitId, drugOrder, testOrder, testBill);

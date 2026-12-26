@@ -28,6 +28,8 @@ import { OpSheetPrintPage } from '@/features/op/pages/OpSheetPrintPage';
 import { TokenDisplayPage } from '@/features/op/pages/TokenDisplayPage';
 import { VisitPage } from '@/features/op/pages/VisitPage';
 import { VitalsQueuePage } from '@/features/op/pages/VitalsQueuePage';
+import { LabTestEditorPage } from '@/features/lab/pages/LabTestEditorPage';
+import { LabTestsPage } from '@/features/lab/pages/LabTestsPage';
 import { ServiceCounterPage } from '@/features/services/pages/ServiceCounterPage';
 import { ServiceReconciliationPage } from '@/features/services/pages/ServiceReconciliationPage';
 import { PharmacyInsightsPage } from '@/features/pharmacy/pages/PharmacyInsightsPage';
@@ -200,6 +202,19 @@ export const router = createBrowserRouter([
             element: <ServiceReconciliationPage />,
             handle: meta('Services: Requested vs Billed vs Done'),
           },
+        ],
+      },
+      {
+        element: <RequirePermission code="labtest.view" />,
+        children: [
+          { path: '/lab/tests', element: <LabTestsPage />, handle: meta('Lab Tests') },
+          { path: '/lab/tests/:id', element: <LabTestEditorPage />, handle: meta('Lab Test') },
+        ],
+      },
+      {
+        element: <RequirePermission code="labtest.manage" />,
+        children: [
+          { path: '/lab/tests/new', element: <LabTestEditorPage />, handle: meta('Add Lab Test') },
         ],
       },
       {

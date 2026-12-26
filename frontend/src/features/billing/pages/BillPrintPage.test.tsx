@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import { fakeServer } from '@/test/fakeServer';
 import { aUser } from '@/test/fixtures';
 import { renderRoutes } from '@/test/renderApp';
+import { aVisit } from '@/features/lab/fixtures';
 import { aBill, profile } from '../fixtures';
 import { BillPrintPage } from './BillPrintPage';
 
@@ -51,5 +52,21 @@ describe('BillPrintPage', () => {
     expect(screen.getByText('HB-2026-00087')).toBeInTheDocument();
     expect(screen.getByText('Discount')).toBeInTheDocument();
     expect(screen.getByText('Discount :')).toBeInTheDocument();
+  });
+
+  it('prints the SID, the lab token and when to collect the report', async () => {
+    fakeServer({
+      'GET /api/v1/auth/me': { status: 200, body: aUser({ permissions: ['hbill.view'] }) },
+      'GET /api/v1/bills/7': {
+        status: 200,
+        body: aBill({ requestedBy: 'DOCTOR', doctor: 'Dr. Rao', lab: aVisit() }),
+      },
+      'GET /api/v1/print-profile': profile,
+    });
+    renderRoutes([{ path: '/billing/print/:id', element: <BillPrintPage /> }], '/billing/print/7');
+    expect(await screen.findByLabelText('Barcode 20002512')).toBeInTheDocument();
+    expect(screen.getByText('Lab token: L-009')).toBeInTheDocument();
+    expect(screen.getByText('Please collect your report on:')).toBeInTheDocument();
+    expect(screen.getByText('Dr. Rao')).toBeInTheDocument();
   });
 });

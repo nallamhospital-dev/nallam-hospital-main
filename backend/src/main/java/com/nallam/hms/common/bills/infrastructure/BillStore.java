@@ -197,6 +197,17 @@ public class BillStore {
     return out;
   }
 
+  public Long doctorId(long id) {
+    return jdbc
+        .sql("SELECT doctor_id FROM bills WHERE id = :id")
+        .param("id", id)
+        .query((rs, n) -> (Long) rs.getObject(1, Long.class))
+        .stream()
+        .filter(java.util.Objects::nonNull)
+        .findFirst()
+        .orElse(null);
+  }
+
   public void setDoctor(long id, long doctorId) {
     jdbc.sql("UPDATE bills SET doctor_id = :d WHERE id = :id")
         .param("d", doctorId)
