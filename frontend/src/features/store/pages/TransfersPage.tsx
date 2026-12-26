@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightLeft, Search, Truck } from 'lucide-react';
+import { ArrowRightLeft, Boxes, Search, Truck } from 'lucide-react';
 import { useState } from 'react';
 import { useToast } from '@/shared/hooks/useToast';
 import { formatDate, formatDateTime } from '@/shared/lib/format';
 import { wholeProblem } from '@/shared/lib/wholeNumber';
 import { Alert } from '@/shared/ui/Alert';
+import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { PageHeader } from '@/shared/ui/PageHeader';
@@ -19,6 +20,7 @@ import {
   STORE_KEY,
   ymd,
 } from '../api';
+import { WaitingBills } from '../components/WaitingBills';
 
 type Tab = 'bulk' | 'history';
 
@@ -74,6 +76,7 @@ export function TransfersPage() {
   return (
     <>
       <PageHeader subtitle="Send stock from the Central Store to the pharmacy shelf. Both shelves change at once." />
+      <WaitingBills count={shelf.data?.waitingBills} />
       <section className="inv-workbench card">
         <div className="inv-seg-header">
           <div className="inv-seg-tabs" role="tablist" aria-label="Store to pharmacy">
@@ -132,8 +135,17 @@ export function TransfersPage() {
                 />
               </div>
             </div>
-            {!shelf.data ? (
+            {shelf.isError ? (
+              <Alert tone="danger">The stock could not be loaded. Please refresh the page.</Alert>
+            ) : !shelf.data ? (
               <Spinner dark />
+            ) : !items.length ? (
+              <EmptyState
+                icon={Boxes}
+                title={
+                  needle ? 'No store stock matches this search' : 'Nothing in the store to send'
+                }
+              />
             ) : (
               <div className="table-scroll">
                 <table className="table dense">
@@ -149,7 +161,14 @@ export function TransfersPage() {
                   <tbody>
                     {items.flatMap((i) =>
                       i.batches.map((b, k) => {
-                        const expired = b.expiryDate != null && b.expiryDate <= today;
+                        const blocked =
+                          b.expiryDate != null && b.expiryDate <= today
+                            ? 'Expired'
+                            : b.quarantined
+                              ? 'Quarantined'
+                              : !i.active
+                                ? 'Stopped'
+                                : null;
                         return (
                           <tr key={b.batchId}>
                             <td>
@@ -166,17 +185,25 @@ export function TransfersPage() {
                             <td>{b.expiryDate ? formatDate(b.expiryDate) : '—'}</td>
                             <td className="ta-right">{b.qty}</td>
                             <td>
-                              <QuantityInput
-                                label={`Send ${i.name} batch ${b.batchNo}`}
-                                max={b.qty}
-                                tooMany={`Only ${String(b.qty)} in the store`}
-                                disabled={expired}
-                                optional
-                                value={qty[b.batchId] ?? ''}
-                                onChange={(v) => {
-                                  setQty((x) => ({ ...x, [b.batchId]: v }));
-                                }}
-                              />
+                              {blocked ? (
+                                <>
+                                  <Badge tone={blocked === 'Expired' ? 'danger' : 'warning'}>
+                                    {blocked}
+                                  </Badge>
+                                  <div className="cell-sub">Cannot be sent</div>
+                                </>
+                              ) : (
+                                <QuantityInput
+                                  label={`Send ${i.name} batch ${b.batchNo}`}
+                                  max={b.qty}
+                                  tooMany={`Only ${String(b.qty)} in the store`}
+                                  optional
+                                  value={qty[b.batchId] ?? ''}
+                                  onChange={(v) => {
+                                    setQty((x) => ({ ...x, [b.batchId]: v }));
+                                  }}
+                                />
+                              )}
                             </td>
                           </tr>
                         );

@@ -68,6 +68,8 @@ public class Receiving {
       BigDecimal billTotal,
       List<NewLine> lines) {}
 
+  private static final String WAITING = "GRN_WAITING";
+
   private final GrnStore store;
   private final StockLedger ledger;
   private final StockCatalog catalog;
@@ -250,6 +252,22 @@ public class Receiving {
                       "Lines",
                       Integer.toString(rows.size()))));
       store.setApproval(id, r.requestId());
+      if (!r.approvedAtOnce()) {
+        notifications.send(
+            new Notice(
+                WAITING,
+                Notice.Severity.WARNING,
+                "Supplier bill needs your approval",
+                grnNo
+                    + " (Rs "
+                    + total.toPlainString()
+                    + ") is not in stock until you decide it in Approvals.",
+                Set.of("SUPER_ADMIN"),
+                null,
+                "GRN",
+                Long.toString(id),
+                currentUser.id()));
+      }
     }
     log.info("GRN received grnId={} lines={} exceptions={}", id, rows.size(), exceptions.size());
     return view(id);
@@ -265,6 +283,7 @@ public class Receiving {
     if (h == null || !"PENDING_APPROVAL".equals(h.status())) {
       return;
     }
+    notifications.close(WAITING, Long.toString(h.id()));
     if (d.approved()) {
       post(h, false);
     } else {

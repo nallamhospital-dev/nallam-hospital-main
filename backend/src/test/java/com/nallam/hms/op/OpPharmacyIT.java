@@ -257,6 +257,23 @@ class OpPharmacyIT {
   }
 
   @Test
+  void aStickerSharedWithAnExpiredBatchFindsTheGoodOne() throws Exception {
+    Person pharmacist = person("PHARMACY_STAFF");
+    stocker = person("SUPER_ADMIN").user();
+    long med = medicine(stocker);
+    String no = "TWIN-" + unique();
+    LocalDate today = LocalDate.now(clock);
+    stock(med, no, today.minusDays(3), 50);
+    long good = stock(med, no, today.plusYears(1), 5);
+    pharmacist
+        .browser()
+        .get("/api/v1/pharmacy/scan?code=" + no)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.batchId").value((int) good))
+        .andExpect(jsonPath("$.item.available").value(5));
+  }
+
+  @Test
   void aVisitIsPaidSeenAndPrescribedAndThePharmacySellsThePrescription() throws Exception {
     Person reception = person("RECEPTION");
     Person nurse = person("NURSE");

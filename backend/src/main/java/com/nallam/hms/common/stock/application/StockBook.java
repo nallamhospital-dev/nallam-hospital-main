@@ -134,7 +134,7 @@ class StockBook implements StockLedger {
       throw new BusinessRuleException(StockError.BAD_BATCH);
     }
     return store
-        .findBatch(itemId, no)
+        .findBatch(itemId, no, expiryDate)
         .or(
             () ->
                 store.insertBatch(
@@ -145,7 +145,7 @@ class StockBook implements StockLedger {
                     purchaseRate,
                     LocalDateTime.now(clock),
                     currentUser.id()))
-        .or(() -> store.findBatch(itemId, no))
+        .or(() -> store.findBatch(itemId, no, expiryDate))
         .orElseThrow();
   }
 }

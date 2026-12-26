@@ -19,6 +19,12 @@ import {
   uploadDoc,
 } from '../api';
 
+const EXCEPTION = {
+  POSTED: { tone: 'info', text: 'Approved by the owner:' },
+  PENDING_APPROVAL: { tone: 'warning', text: 'Waiting for the owner, not in stock yet:' },
+  REJECTED: { tone: 'danger', text: 'Rejected by the owner, nothing came into stock:' },
+} as const;
+
 /** One received bill (demo grn.js renderDetails). Posted bills are locked. */
 export function GrnPage() {
   const { id = '' } = useParams();
@@ -63,9 +69,8 @@ export function GrnPage() {
         </div>
       </div>
       {g.exceptions ? (
-        <Alert tone={g.status === 'POSTED' ? 'info' : 'warning'}>
-          {g.status === 'POSTED' ? 'Approved by the owner: ' : 'Needs the owner: '}
-          {g.exceptions}
+        <Alert tone={EXCEPTION[g.status].tone}>
+          {EXCEPTION[g.status].text} {g.exceptions}
         </Alert>
       ) : null}
       {g.billTotal != null && billDiffers(g.billDiff) ? (

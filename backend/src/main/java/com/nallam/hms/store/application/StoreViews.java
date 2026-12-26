@@ -76,14 +76,19 @@ public final class StoreViews {
       BigDecimal qty,
       boolean quarantined) {}
 
-  /** One item on a shelf with its flags (K09 §8). */
+  /**
+   * One item on a shelf with its flags (K09 §8). {@code usable} leaves out expired and quarantined
+   * stock; low is judged on it.
+   */
   public record ShelfItem(
       long itemId,
       String code,
       String name,
       String type,
       String unit,
+      boolean active,
       BigDecimal qty,
+      BigDecimal usable,
       BigDecimal reorderLevel,
       LocalDate nearestExpiry,
       boolean low,
@@ -92,7 +97,8 @@ public final class StoreViews {
       boolean expired,
       List<BatchRow> batches) {}
 
-  public record Shelf(String place, List<ShelfItem> items) {}
+  /** {@code waitingBills}: bills for this shelf the owner has not decided yet, so not in stock. */
+  public record Shelf(String place, int waitingBills, List<ShelfItem> items) {}
 
   public record RefillSuggestion(
       long itemId,

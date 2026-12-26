@@ -234,6 +234,14 @@ public class GrnStore {
         == 1;
   }
 
+  public int countWaiting(long locationId) {
+    return jdbc.sql(
+            "SELECT COUNT(*) FROM grns WHERE location_id = :l AND status = 'PENDING_APPROVAL'")
+        .param("l", locationId)
+        .query(Integer.class)
+        .single();
+  }
+
   public List<Header> list(LocalDate from, LocalDate to, String status) {
     return jdbc.sql(
             "SELECT "

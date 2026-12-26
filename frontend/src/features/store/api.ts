@@ -97,7 +97,11 @@ export interface ShelfItem {
   name: string;
   type: 'MEDICINE' | 'CONSUMABLE' | 'GENERAL' | 'LAB';
   unit: string;
+  /** False: stopped in the Item List, but some stock is still here. */
+  active: boolean;
   qty: number;
+  /** What can still be sent or sold: not expired, not quarantined. */
+  usable: number;
   reorderLevel: number;
   nearestExpiry: string | null;
   low: boolean;
@@ -109,6 +113,7 @@ export interface ShelfItem {
 
 export interface Shelf {
   place: string;
+  waitingBills: number;
   items: ShelfItem[];
 }
 

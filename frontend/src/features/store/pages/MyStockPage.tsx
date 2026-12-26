@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Boxes } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
+import { hasPermission, useCurrentUser } from '@/shared/hooks/useCurrentUser';
 import { useToast } from '@/shared/hooks/useToast';
 import { formatDate } from '@/shared/lib/format';
 import { Alert } from '@/shared/ui/Alert';
@@ -130,6 +132,7 @@ function ActionModal({
 
 /** My Stock (demo my-stock.js): a place's own shelf, its use and returns. */
 export function MyStockPage() {
+  const { data: me } = useCurrentUser();
   const places = useQuery({ queryKey: [...STORE_KEY, 'my-places'], queryFn: fetchMyPlaces });
   const own = (places.data ?? []).filter((p) => p.code !== 'PHARMACY');
   const [pick, setPick] = useState('');
@@ -146,7 +149,15 @@ export function MyStockPage() {
       <PageHeader subtitle="Your place's own shelf: record what was used and send back what is not needed." />
       {places.data && !own.length ? (
         <Alert tone="info">
-          You are not staff of any place yet. The Super Admin adds you in Settings → Stock places.
+          My Stock is the shelf of a ward or department, and you are not staff of one. The Super
+          Admin adds staff in Settings → Stock places.
+          {hasPermission(me, 'inventory.view') ? (
+            <>
+              {' '}
+              For the other shelves open <Link to="/store/stock">Store Stock</Link> or{' '}
+              <Link to="/pharmacy/stock">Pharmacy Stock</Link>.
+            </>
+          ) : null}
         </Alert>
       ) : null}
       {own.length > 1 ? (

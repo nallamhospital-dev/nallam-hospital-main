@@ -550,6 +550,120 @@ class StoreIT {
   }
 
   @Test
+  void oneBatchNumberWithTwoExpiriesStaysTwoBatches() throws Exception {
+    Person store = person("STORE_INCHARGE");
+    Person owner = person("SUPER_ADMIN");
+    long med = item(store.user(), "MEDICINE", "20");
+    String good = LocalDate.now().plusYears(2).toString();
+    String expired = LocalDate.now().minusDays(5).toString();
+    int waitingBefore = read(shelf(store, "CENTRAL_STORE"), "$.waitingBills");
+
+    int grnId =
+        read(
+            store
+                .browser()
+                .post(
+                    "/api/v1/store/grns",
+                    grn(
+                        supplier(store.user(), "ACTIVE"),
+                        "INV-" + unique(),
+                        List.of(
+                            line(med, "SAME1", good, 10, 10, "3.00"),
+                            line(med, "SAME1", expired, 100, 100, "2.00"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL")),
+            "$.id");
+    assertThat((int) read(shelf(store, "CENTRAL_STORE"), "$.waitingBills"))
+        .isEqualTo(waitingBefore + 1);
+    assertThat(openNotices(grnId)).isEqualTo(1);
+
+    List<Integer> ids =
+        read(
+            owner.browser().get("/api/v1/approvals"),
+            "$.items[?(@.refId == " + grnId + " && @.refType == 'GRN')].id");
+    owner
+        .browser()
+        .post("/api/v1/approvals/" + ids.getFirst() + "/approve", Map.of("version", 0))
+        .andExpect(status().isNoContent());
+    assertThat(openNotices(grnId)).isZero();
+
+    ResultActions after = shelf(store, "CENTRAL_STORE");
+    assertThat((int) read(after, "$.waitingBills")).isEqualTo(waitingBefore);
+    String mine = "$.items[?(@.itemId == " + med + ")]";
+    after
+        .andExpect(jsonPath(mine + ".batches.length()").value(2))
+        .andExpect(jsonPath(mine + ".qty").value(110.0))
+        .andExpect(jsonPath(mine + ".usable").value(10.0))
+        .andExpect(jsonPath(mine + ".low").value(true))
+        .andExpect(jsonPath(mine + ".expired").value(true));
+
+    long bad = batchOf(med, expired);
+    long fine = batchOf(med, good);
+    store
+        .browser()
+        .post("/api/v1/store/transfers", Map.of("lines", List.of(Map.of("batchId", bad, "qty", 1))))
+        .andExpect(status().isUnprocessableContent());
+    store
+        .browser()
+        .post(
+            "/api/v1/store/transfers", Map.of("lines", List.of(Map.of("batchId", fine, "qty", 11))))
+        .andExpect(status().isUnprocessableContent());
+    store
+        .browser()
+        .get("/api/v1/store/transfers/suggestions")
+        .andExpect(jsonPath("$[?(@.itemId == " + med + ")].storeQty").value(10.0));
+  }
+
+  @Test
+  void aStoppedItemStaysOnTheShelfWhileItHasStock() throws Exception {
+    Person store = person("STORE_INCHARGE");
+    long med = item(store.user(), "MEDICINE", "0");
+    String expiry = LocalDate.now().plusYears(2).toString();
+    store
+        .browser()
+        .post(
+            "/api/v1/store/grns",
+            grn(
+                supplier(store.user(), "ACTIVE"),
+                "INV-" + unique(),
+                List.of(line(med, "STOP1", expiry, 40, 40, "3.00"))))
+        .andExpect(jsonPath("$.status").value("POSTED"));
+    long empty = item(store.user(), "MEDICINE", "0");
+    jdbc.sql("UPDATE items SET active = FALSE WHERE id IN (:a, :b)")
+        .param("a", med)
+        .param("b", empty)
+        .update();
+    shelf(store, "CENTRAL_STORE")
+        .andExpect(jsonPath("$.items[?(@.itemId == " + med + ")].qty").value(40.0))
+        .andExpect(jsonPath("$.items[?(@.itemId == " + med + ")].active").value(false))
+        .andExpect(jsonPath("$.items[?(@.itemId == " + empty + ")]").isEmpty());
+    store
+        .browser()
+        .get("/api/v1/store/insights")
+        .andExpect(jsonPath("$.byType[?(@.key == 'OTHER')]").isEmpty());
+  }
+
+  private ResultActions shelf(Person p, String place) throws Exception {
+    return p.browser().get("/api/v1/store/shelf/" + place).andExpect(status().isOk());
+  }
+
+  private long batchOf(long item, String expiry) {
+    return jdbc.sql("SELECT id FROM batches WHERE item_id = :i AND expiry_date = :e")
+        .param("i", item)
+        .param("e", expiry)
+        .query(Long.class)
+        .single();
+  }
+
+  private int openNotices(int grnId) {
+    return jdbc.sql(
+            "SELECT COUNT(*) FROM notifications WHERE type = 'GRN_WAITING' AND ref_id = :r AND closed_at IS NULL")
+        .param("r", Integer.toString(grnId))
+        .query(Integer.class)
+        .single();
+  }
+
+  @Test
   void aDraftIsKeptForItsMakerAndDocumentsAttachWithoutTouchingStock() throws Exception {
     Person store = person("STORE_INCHARGE");
     Person other = person("STORE_INCHARGE");
