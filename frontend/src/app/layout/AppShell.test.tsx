@@ -51,6 +51,50 @@ describe('AppShell', () => {
     expect(document.title).not.toContain('[Staging]');
   });
 
+  it.each([
+    ['production', aUser({ permissions: ['grn.create'] })],
+    ['staging without the store right', aUser({ environment: 'STAGING' })],
+  ])('has no clear-stock button in %s', async (_where, user) => {
+    fakeServer({ [ME]: { status: 200, body: user } });
+    renderShell();
+
+    expect(await screen.findByText('Home content')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear test stock' })).not.toBeInTheDocument();
+  });
+
+  it('clears test stock on staging only after the second yes', async () => {
+    const calls = fakeServer({
+      [ME]: {
+        status: 200,
+        body: aUser({ environment: 'STAGING', permissions: ['grn.create'] }),
+      },
+      'GET /api/v1/store/test-data': {
+        status: 200,
+        body: {
+          items: 6,
+          batches: 1,
+          receipts: 2,
+          kept: [{ name: 'Dolo 650', reason: 'sold in the pharmacy' }],
+        },
+      },
+      'POST /api/v1/store/test-data/clear': {
+        status: 200,
+        body: { items: 6, batches: 1, receipts: 2, kept: [] },
+      },
+    });
+    const posted = () => calls.filter((c) => c.path.endsWith('/test-data/clear'));
+    renderShell();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear test stock' }));
+    expect(await screen.findByText(/sold in the pharmacy/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear stock and medicines' }));
+    expect(posted()).toHaveLength(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByText('Test stock cleared')).toBeInTheDocument();
+    expect(posted().map((c) => c.body)).toEqual([{ itemsToo: true }]);
+  });
+
   it('shows only the menus the user holds a responsibility for', async () => {
     fakeServer({ [ME]: { status: 200, body: aUser({ permissions: ['patient.view'] }) } });
     renderShell();
