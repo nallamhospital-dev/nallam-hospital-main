@@ -44,6 +44,19 @@ describe('PatientProfilePage', () => {
     expect(put?.body).toMatchObject({ version: 0, patient: { city: 'Krishnagiri', age: 34 } });
   });
 
+  it('leaves unknown details blank and says when no allergies were given', async () => {
+    fakeServer({
+      'GET /api/v1/auth/me': { status: 200, body: aUser({ permissions: ['patient.view'] }) },
+      'GET /api/v1/patients/7': {
+        status: 200,
+        body: aPatient({ allergies: null, bloodGroup: null }),
+      },
+    });
+    renderRoutes(routes, '/patients/7');
+    expect(await screen.findByText('Patient allergies not given')).toBeInTheDocument();
+    expect(screen.queryByText(/Not known/)).not.toBeInTheDocument();
+  });
+
   it('hides edit without the permission and says when the patient does not exist', async () => {
     fakeServer({
       'GET /api/v1/auth/me': { status: 200, body: aUser({ permissions: ['patient.view'] }) },

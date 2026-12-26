@@ -191,7 +191,7 @@ export function PatientProfilePage() {
             </div>
             <div>
               <dt>Date of birth</dt>
-              <dd>{p.dobEstimated ? 'Not known (age given)' : formatDate(p.dob)}</dd>
+              <dd>{p.dobEstimated ? '—' : formatDate(p.dob)}</dd>
             </div>
             <div>
               <dt>Age</dt>
@@ -223,7 +223,7 @@ export function PatientProfilePage() {
             </div>
             <div>
               <dt>Blood group</dt>
-              <dd>{p.bloodGroup ?? 'Not known'}</dd>
+              <dd>{p.bloodGroup ?? '—'}</dd>
             </div>
             <div>
               <dt>Allergies</dt>
@@ -231,7 +231,7 @@ export function PatientProfilePage() {
                 {p.allergies ? (
                   <span className="text-danger strong">{p.allergies}</span>
                 ) : (
-                  'None noted'
+                  'Patient allergies not given'
                 )}
               </dd>
             </div>
