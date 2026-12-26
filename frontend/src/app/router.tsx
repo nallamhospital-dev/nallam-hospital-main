@@ -54,7 +54,7 @@ import { GrnPage } from '@/features/store/pages/GrnPage';
 import { ReceiveStockPage } from '@/features/store/pages/ReceiveStockPage';
 import { ReceivedStockPage } from '@/features/store/pages/ReceivedStockPage';
 import { StockHistoryPage } from '@/features/store/pages/StockHistoryPage';
-import { StoreStockPage } from '@/features/store/pages/StoreStockPage';
+import { PharmacyStockPage, StoreStockPage } from '@/features/store/pages/StoreStockPage';
 import { TransfersPage } from '@/features/store/pages/TransfersPage';
 import { RequireAuth } from './auth/RequireAuth';
 import { ClinicalMastersPage } from '@/features/masters/pages/ClinicalMastersPage';
@@ -100,6 +100,11 @@ export const router = createBrowserRouter([
         element: <RequirePermission code="inventory.view" />,
         children: [
           { path: '/store/stock', element: <StoreStockPage />, handle: meta('Store Stock') },
+          {
+            path: '/pharmacy/stock',
+            element: <PharmacyStockPage />,
+            handle: meta('Pharmacy Stock'),
+          },
         ],
       },
       {

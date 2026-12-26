@@ -230,6 +230,13 @@ export const NAVIGATION: readonly NavSection[] = [
         anyOf: ['inventory.view'],
       },
       {
+        id: 'pharmacy-stock',
+        label: 'Pharmacy Stock',
+        icon: Boxes,
+        to: '/pharmacy/stock',
+        anyOf: ['inventory.view'],
+      },
+      {
         id: 'store-log',
         label: 'Store Log',
         icon: ScrollText,

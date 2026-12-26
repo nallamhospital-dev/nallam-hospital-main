@@ -99,7 +99,11 @@ public interface StockLedger {
    */
   List<BatchStock> suggestFefo(long itemId, long locationId, BigDecimal qtyNeeded);
 
-  /** Finds the batch of this item by number, or adds it; an existing batch keeps its details. */
+  /**
+   * Finds the batch of this item by number and expiry, or adds it; an existing batch keeps its MRP
+   * and rate. The same number with another expiry is another batch, so expired stock never joins
+   * good stock.
+   */
   long findOrCreateBatch(
       long itemId, String batchNo, LocalDate expiryDate, BigDecimal mrp, BigDecimal purchaseRate);
 }

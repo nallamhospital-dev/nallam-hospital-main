@@ -170,10 +170,12 @@ public class Sales {
     if (c.isEmpty()) {
       return Optional.empty();
     }
+    LocalDate today = businessDate.today();
+    // One number can be on an expired and a good batch: the one that may be sold comes first.
     Optional<StockLedger.Balance> batch =
         ledger.balancesAt(pharmacy()).stream()
             .filter(b -> b.batchNo().equalsIgnoreCase(c) && b.qty().signum() > 0)
-            .findFirst();
+            .min(Comparator.comparing(b -> !sellable(b, today)));
     if (batch.isPresent()) {
       List<StockCatalog.ItemRef> items = catalog.items(List.of(batch.get().itemId()));
       return shelf(Set.of(batch.get().itemId()), items).stream()

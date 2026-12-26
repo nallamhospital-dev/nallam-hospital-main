@@ -9,14 +9,17 @@ import com.nallam.hms.platform.api.businessdate.BusinessDateService;
 import com.nallam.hms.platform.api.error.NotFoundException;
 import com.nallam.hms.platform.api.security.UserNames;
 import com.nallam.hms.platform.api.settings.SettingsReader;
+import com.nallam.hms.store.infrastructure.GrnStore;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StoreQueries {
 
+  private final GrnStore grns;
   private final StockLedger ledger;
   private final StockCatalog catalog;
   private final BusinessDateService businessDate;
@@ -32,11 +36,13 @@ public class StoreQueries {
   private final UserNames userNames;
 
   StoreQueries(
+      GrnStore grns,
       StockLedger ledger,
       StockCatalog catalog,
       BusinessDateService businessDate,
       SettingsReader settings,
       UserNames userNames) {
+    this.grns = grns;
     this.ledger = ledger;
     this.catalog = catalog;
     this.businessDate = businessDate;
@@ -44,7 +50,10 @@ public class StoreQueries {
     this.userNames = userNames;
   }
 
-  /** Every active item with its stock at the place; low / out / expiring flags (K09 §8). */
+  /**
+   * Every active item with its stock at the place, and every stopped item that still has some; low
+   * / out / expiring flags (K09 §8).
+   */
   @Transactional(readOnly = true)
   public StoreViews.Shelf shelf(String placeCode) {
     PlaceRef place = catalog.place(placeCode).orElseThrow(NotFoundException::new);
@@ -57,10 +66,15 @@ public class StoreQueries {
         .balancesAt(place.id())
         .forEach(b -> byItem.computeIfAbsent(b.itemId(), k -> new ArrayList<>()).add(b));
     List<StoreViews.ShelfItem> items = new ArrayList<>();
-    for (ItemRef i : catalog.stockItems()) {
+    for (ItemRef i : listed(byItem.keySet())) {
       List<StockLedger.Balance> batches = byItem.getOrDefault(i.id(), List.of());
       BigDecimal qty =
           batches.stream().map(StockLedger.Balance::qty).reduce(BigDecimal.ZERO, BigDecimal::add);
+      BigDecimal usable =
+          batches.stream()
+              .filter(b -> usable(b, today))
+              .map(StockLedger.Balance::qty)
+              .reduce(BigDecimal.ZERO, BigDecimal::add);
       LocalDate nearest =
           batches.stream()
               .map(StockLedger.Balance::expiryDate)
@@ -75,10 +89,12 @@ public class StoreQueries {
               i.name(),
               i.type(),
               i.unit(),
+              i.active(),
               qty,
+              usable,
               level,
               nearest,
-              qty.signum() > 0 && level.signum() > 0 && qty.compareTo(level) <= 0,
+              qty.signum() > 0 && level.signum() > 0 && usable.compareTo(level) <= 0,
               qty.signum() == 0,
               nearest != null && nearest.isAfter(today) && !nearest.isAfter(warn),
               nearest != null && !nearest.isAfter(today),
@@ -95,7 +111,23 @@ public class StoreQueries {
                               b.quarantined()))
                   .toList()));
     }
-    return new StoreViews.Shelf(place.name(), items);
+    return new StoreViews.Shelf(place.name(), grns.countWaiting(place.id()), items);
+  }
+
+  static boolean usable(StockLedger.Balance b, LocalDate today) {
+    return !b.quarantined() && (b.expiryDate() == null || b.expiryDate().isAfter(today));
+  }
+
+  /** A stopped item leaves the lists only once its last unit is gone. */
+  private List<ItemRef> listed(Set<Long> withStock) {
+    List<ItemRef> out = new ArrayList<>(catalog.stockItems());
+    Set<Long> left = new HashSet<>(withStock);
+    out.forEach(i -> left.remove(i.id()));
+    if (!left.isEmpty()) {
+      out.addAll(catalog.items(left));
+      out.sort(Comparator.comparing(ItemRef::name, String.CASE_INSENSITIVE_ORDER));
+    }
+    return out;
   }
 
   @Transactional(readOnly = true)

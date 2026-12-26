@@ -12,6 +12,7 @@ import { Modal } from '@/shared/ui/Modal';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Spinner } from '@/shared/ui/Spinner';
 import { batchAction, fetchShelf, problem, STORE_KEY, ymd, type BatchRow } from '../api';
+import { WaitingBills } from '../components/WaitingBills';
 
 type Act = 'quarantine' | 'release' | 'write-off' | 'supplier-return';
 const TITLE: Record<Act, string> = {
@@ -132,6 +133,7 @@ export function BatchesPage() {
   return (
     <>
       <PageHeader subtitle="Store batches by expiry. Quarantined batches are never sent or sold; expired ones are written off here." />
+      <WaitingBills count={shelf.data?.waitingBills} />
       <section className="inv-workbench card">
         {!shelf.data ? (
           <Spinner dark />

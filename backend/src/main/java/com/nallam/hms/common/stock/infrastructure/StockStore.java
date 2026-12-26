@@ -37,10 +37,13 @@ public class StockStore {
    * A locking read sees rows committed after this transaction began, so a batch another counter
    * added a moment ago is found rather than missed.
    */
-  public Optional<Long> findBatch(long itemId, String batchNo) {
-    return jdbc.sql("SELECT id FROM batches WHERE item_id = :i AND batch_no = :n FOR UPDATE")
+  public Optional<Long> findBatch(long itemId, String batchNo, LocalDate expiry) {
+    return jdbc.sql(
+            "SELECT id FROM batches WHERE item_id = :i AND batch_no = :n AND expiry_date <=> :e"
+                + " FOR UPDATE")
         .param("i", itemId)
         .param("n", batchNo)
+        .param("e", expiry)
         .query(Long.class)
         .optional();
   }

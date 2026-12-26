@@ -1,21 +1,97 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRightLeft, PackagePlus, Search } from 'lucide-react';
-import { useState } from 'react';
+import {
+  ArrowRightLeft,
+  Boxes,
+  ClipboardCheck,
+  ClipboardList,
+  PackagePlus,
+  Search,
+} from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { hasPermission, useCurrentUser } from '@/shared/hooks/useCurrentUser';
 import { formatDate } from '@/shared/lib/format';
+import { Alert } from '@/shared/ui/Alert';
 import { Badge } from '@/shared/ui/Badge';
+import { EmptyState } from '@/shared/ui/EmptyState';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Spinner } from '@/shared/ui/Spinner';
 import { ZoneCard } from '@/shared/ui/ZoneCard';
 import { fetchShelf, STORE_KEY, TYPE_LABEL, type ShelfItem } from '../api';
+import { WaitingBills } from '../components/WaitingBills';
 
 type Flag = '' | 'low' | 'out' | 'expiring';
 
 /** Store Stock (demo store-stock.js): the store's own shelf in four sections with flags. */
 export function StoreStockPage() {
+  const { data: me } = useCurrentUser();
+  return (
+    <ShelfView
+      place="CENTRAL_STORE"
+      here="In store"
+      subtitle="The Central Store's own shelf: what is in stock, what is low, and what is near expiry."
+      actions={
+        <>
+          {hasPermission(me, 'store.transfer') ? (
+            <Link className="btn btn-secondary" to="/transfers">
+              <ArrowRightLeft aria-hidden="true" />
+              Store → Pharmacy
+            </Link>
+          ) : null}
+          {hasPermission(me, 'grn.create') ? (
+            <Link className="btn btn-primary" to="/grn/new">
+              <PackagePlus aria-hidden="true" />
+              Receive Stock
+            </Link>
+          ) : null}
+        </>
+      }
+    />
+  );
+}
+
+/** Pharmacy Stock: the same view of the pharmacy's shelf, expired batches included. */
+export function PharmacyStockPage() {
+  const { data: me } = useCurrentUser();
+  return (
+    <ShelfView
+      place="PHARMACY"
+      here="In pharmacy"
+      subtitle="The pharmacy's own shelf. Expired batches are never sold; take them off with a stock correction."
+      actions={
+        <>
+          {hasPermission(me, 'pharmacy.bill') && hasPermission(me, 'adjustment.request') ? (
+            <Link className="btn btn-secondary" to="/adjustments">
+              <ClipboardCheck aria-hidden="true" />
+              Stock Corrections
+            </Link>
+          ) : null}
+          {hasPermission(me, 'pharmacy.bill') && hasPermission(me, 'stock.request') ? (
+            <Link className="btn btn-primary" to="/requests">
+              <ClipboardList aria-hidden="true" />
+              Ask the store
+            </Link>
+          ) : null}
+        </>
+      }
+    />
+  );
+}
+
+function ShelfView({
+  place,
+  here,
+  subtitle,
+  actions,
+}: {
+  place: 'CENTRAL_STORE' | 'PHARMACY';
+  here: string;
+  subtitle: string;
+  actions: ReactNode;
+}) {
   const query = useQuery({
-    queryKey: [...STORE_KEY, 'shelf', 'CENTRAL_STORE'],
-    queryFn: () => fetchShelf('CENTRAL_STORE'),
+    queryKey: [...STORE_KEY, 'shelf', place],
+    queryFn: () => fetchShelf(place),
   });
   const [flag, setFlag] = useState<Flag>('');
   const [q, setQ] = useState('');
@@ -33,22 +109,9 @@ export function StoreStockPage() {
   const types = ['MEDICINE', 'CONSUMABLE', 'GENERAL'] as const;
   return (
     <>
-      <PageHeader
-        subtitle="The Central Store's own shelf: what is in stock, what is low, and what is near expiry."
-        actions={
-          <>
-            <Link className="btn btn-secondary" to="/transfers">
-              <ArrowRightLeft aria-hidden="true" />
-              Store → Pharmacy
-            </Link>
-            <Link className="btn btn-primary" to="/grn/new">
-              <PackagePlus aria-hidden="true" />
-              Receive Stock
-            </Link>
-          </>
-        }
-      />
-      <section className="inv-zones" aria-label="Store stock overview">
+      <PageHeader subtitle={subtitle} actions={actions} />
+      <WaitingBills count={query.data?.waitingBills} />
+      <section className="inv-zones" aria-label="Stock overview">
         <ZoneCard
           icon="store"
           tone="navy"
@@ -110,8 +173,12 @@ export function StoreStockPage() {
             />
           </div>
         </div>
-        {!query.data ? (
+        {query.isError ? (
+          <Alert tone="danger">The stock could not be loaded. Please refresh the page.</Alert>
+        ) : !query.data ? (
           <Spinner dark />
+        ) : !rows.length ? (
+          <EmptyState icon={Boxes} title="No items to show" />
         ) : (
           types.map((t) => {
             const list = rows.filter((i) => i.type === t);
@@ -123,7 +190,7 @@ export function StoreStockPage() {
                     <thead>
                       <tr>
                         <th>Item</th>
-                        <th className="ta-right">In store</th>
+                        <th className="ta-right">{here}</th>
                         <th className="ta-right">Reorder level</th>
                         <th>Batches</th>
                         <th>Nearest expiry</th>
@@ -139,7 +206,12 @@ export function StoreStockPage() {
                               {i.code ?? ''} · {i.unit}
                             </div>
                           </td>
-                          <td className="ta-right strong">{i.qty}</td>
+                          <td className="ta-right strong">
+                            {i.qty}
+                            {i.usable < i.qty ? (
+                              <div className="cell-sub">{i.usable} usable</div>
+                            ) : null}
+                          </td>
                           <td className="ta-right">{i.reorderLevel}</td>
                           <td className="small">
                             {i.batches.map((b) => `${b.batchNo} (${String(b.qty)})`).join(', ') ||
@@ -147,6 +219,7 @@ export function StoreStockPage() {
                           </td>
                           <td>{i.nearestExpiry ? formatDate(i.nearestExpiry) : '—'}</td>
                           <td>
+                            {!i.active ? <Badge tone="neutral">Stopped</Badge> : null}
                             {i.out ? <Badge tone="danger">Out</Badge> : null}
                             {i.low ? <Badge tone="warning">Low</Badge> : null}
                             {i.expired ? (

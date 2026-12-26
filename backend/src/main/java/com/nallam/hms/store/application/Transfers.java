@@ -214,9 +214,13 @@ public class Transfers {
         .toList();
   }
 
+  /** Usable stock only: expired or quarantined units can be neither sent nor sold. */
   private Map<Long, BigDecimal> totals(long place) {
+    LocalDate today = businessDate.today();
     Map<Long, BigDecimal> out = new HashMap<>();
-    ledger.balancesAt(place).forEach(b -> out.merge(b.itemId(), b.qty(), BigDecimal::add));
+    ledger.balancesAt(place).stream()
+        .filter(b -> StoreQueries.usable(b, today))
+        .forEach(b -> out.merge(b.itemId(), b.qty(), BigDecimal::add));
     return out;
   }
 

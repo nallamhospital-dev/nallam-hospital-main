@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
+import { ClearTestStock } from '@/features/store/components/ClearTestStock';
 import type { Me } from '@/shared/api/auth';
 import { useBranding } from '@/shared/hooks/useBranding';
 import { useLiveNotifications } from '@/shared/hooks/useNotifications';
@@ -82,6 +83,7 @@ export function AppShell({ me }: { me: Me }) {
           <Outlet />
         </main>
       </div>
+      {staging && me.permissions.includes('grn.create') ? <ClearTestStock /> : null}
     </div>
   );
 }

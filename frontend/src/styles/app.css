@@ -247,3 +247,36 @@
 .tm-params .tm-num {
   width: 80px;
 }
+
+/* Staging only (D-060): the owner asked for a floating button that clears test stock. */
+.test-clear {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 30;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--danger);
+  color: #fff;
+  box-shadow: var(--shadow-lg);
+  cursor: pointer;
+}
+/* Room to scroll the page's own last buttons clear of the floating one. */
+.shell:has(.test-clear) .view {
+  padding-bottom: 84px;
+}
+.test-clear-kept {
+  max-height: 180px;
+  overflow-y: auto;
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+@media print {
+  .test-clear {
+    display: none;
+  }
+}

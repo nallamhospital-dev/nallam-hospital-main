@@ -9,8 +9,10 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -51,8 +53,11 @@ public class StockInsights {
     long place = catalog.place(StockCatalog.CENTRAL_STORE).orElseThrow().id();
     LocalDate today = businessDate.today();
     List<StockLedger.Balance> batches = ledger.balancesAt(place);
+    Map<Long, BigDecimal> out30 = ledger.outflow(place, today.minusDays(30), today);
+    Set<Long> shown = new HashSet<>(out30.keySet());
+    batches.forEach(b -> shown.add(b.itemId()));
     Map<Long, ItemRef> items =
-        catalog.stockItems().stream().collect(Collectors.toMap(ItemRef::id, Function.identity()));
+        catalog.items(shown).stream().collect(Collectors.toMap(ItemRef::id, Function.identity()));
     Map<String, BigDecimal> byType = new HashMap<>();
     Map<String, Long> countByType = new HashMap<>();
     Map<Long, BigDecimal> qtyByItem = new HashMap<>();
@@ -73,7 +78,6 @@ public class StockInsights {
         expiring = expiring.add(v);
       }
     }
-    Map<Long, BigDecimal> out30 = ledger.outflow(place, today.minusDays(30), today);
     Map<Long, BigDecimal> out90 = ledger.outflow(place, today.minusDays(90), today);
     List<Mover> fast =
         out30.entrySet().stream()

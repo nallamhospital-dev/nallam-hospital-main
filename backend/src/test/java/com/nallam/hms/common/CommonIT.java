@@ -651,8 +651,15 @@ class CommonIT {
                     LocalDate.now(clock).plusYears(1),
                     new BigDecimal("2.50"),
                     null));
-    assertThat(inTx(() -> stock.findOrCreateBatch(item, "B-101", null, null, null)))
+    LocalDate expiry = LocalDate.now(clock).plusYears(1);
+    assertThat(inTx(() -> stock.findOrCreateBatch(item, "B-101", expiry, null, null)))
         .isEqualTo(batch);
+    long other = inTx(() -> stock.findOrCreateBatch(item, "B-101", expiry.plusDays(1), null, null));
+    assertThat(other).isNotEqualTo(batch);
+    long none = inTx(() -> stock.findOrCreateBatch(item, "B-101", null, null, null));
+    assertThat(none).isNotIn(batch, other);
+    assertThat(inTx(() -> stock.findOrCreateBatch(item, "b-101", null, null, null)))
+        .isEqualTo(none);
     inTx(
         () ->
             stock.move(
