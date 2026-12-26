@@ -3,10 +3,12 @@ import { ArrowRightLeft, Search, Truck } from 'lucide-react';
 import { useState } from 'react';
 import { useToast } from '@/shared/hooks/useToast';
 import { formatDate, formatDateTime } from '@/shared/lib/format';
+import { wholeProblem } from '@/shared/lib/wholeNumber';
 import { Alert } from '@/shared/ui/Alert';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { PageHeader } from '@/shared/ui/PageHeader';
+import { QuantityInput } from '@/shared/ui/QuantityInput';
 import { Spinner } from '@/shared/ui/Spinner';
 import {
   fetchShelf,
@@ -19,6 +21,8 @@ import {
 } from '../api';
 
 type Tab = 'bulk' | 'history';
+
+const SHOWN_LOW = 5;
 
 /**
  * Store → Pharmacy (demo transfers.js): refill suggestions and a batch sheet; the store's stock
@@ -45,9 +49,14 @@ export function TransfersPage() {
     queryFn: () => fetchTransfers(ymd(new Date(Date.now() - 29 * 86_400_000)), today),
     enabled: tab === 'history',
   });
-  const lines = Object.entries(qty)
-    .map(([batchId, v]) => ({ batchId: Number(batchId), qty: Math.floor(Number(v) || 0) }))
-    .filter((l) => l.qty > 0);
+  const inStore = new Map(
+    (shelf.data?.items ?? []).flatMap((i) => i.batches.map((b) => [b.batchId, b.qty] as const)),
+  );
+  const typed = Object.entries(qty).filter(([, v]) => v !== '');
+  const wrongQty = typed.some(
+    ([batchId, v]) => wholeProblem(v, 1, inStore.get(Number(batchId)) ?? 0) !== null,
+  );
+  const lines = typed.map(([batchId, v]) => ({ batchId: Number(batchId), qty: Number(v) }));
   const send = useMutation({
     mutationFn: () => sendToPharmacy(lines, note),
     onSuccess: (t) => {
@@ -93,10 +102,18 @@ export function TransfersPage() {
           <div className="card-body">
             {suggestions.data?.length ? (
               <Alert tone="info">
-                Pharmacy is low on {suggestions.data.length} item(s):{' '}
+                <strong>
+                  The pharmacy is low on {suggestions.data.length}{' '}
+                  {suggestions.data.length === 1 ? 'item' : 'items'}.
+                </strong>{' '}
                 {suggestions.data
-                  .map((s) => `${s.name} (${String(s.pharmacyQty)} / ${String(s.reorderLevel)})`)
+                  .slice(0, SHOWN_LOW)
+                  .map((s) => `${s.name} (${String(s.pharmacyQty)} left)`)
                   .join(', ')}
+                {suggestions.data.length > SHOWN_LOW
+                  ? ` and ${String(suggestions.data.length - SHOWN_LOW)} more`
+                  : ''}
+                . They are first in the list below.
               </Alert>
             ) : null}
             {problem(send.error) ? <Alert tone="danger">{problem(send.error)}</Alert> : null}
@@ -149,16 +166,15 @@ export function TransfersPage() {
                             <td>{b.expiryDate ? formatDate(b.expiryDate) : '—'}</td>
                             <td className="ta-right">{b.qty}</td>
                             <td>
-                              <input
-                                className="input input-sm"
-                                type="number"
-                                min={0}
+                              <QuantityInput
+                                label={`Send ${i.name} batch ${b.batchNo}`}
                                 max={b.qty}
+                                tooMany={`Only ${String(b.qty)} in the store`}
                                 disabled={expired}
-                                aria-label={`Send ${i.name} batch ${b.batchNo}`}
+                                optional
                                 value={qty[b.batchId] ?? ''}
-                                onChange={(e) => {
-                                  setQty((x) => ({ ...x, [b.batchId]: e.target.value }));
+                                onChange={(v) => {
+                                  setQty((x) => ({ ...x, [b.batchId]: v }));
                                 }}
                               />
                             </td>
@@ -183,7 +199,7 @@ export function TransfersPage() {
               />
               <Button
                 variant="primary"
-                disabled={lines.length === 0}
+                disabled={lines.length === 0 || wrongQty}
                 busy={send.isPending}
                 onClick={() => {
                   send.mutate();

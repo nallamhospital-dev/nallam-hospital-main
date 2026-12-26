@@ -5,12 +5,15 @@ import { hasPermission, useCurrentUser } from '@/shared/hooks/useCurrentUser';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import { useToast } from '@/shared/hooks/useToast';
 import { formatDateTime } from '@/shared/lib/format';
+import { wholeProblem } from '@/shared/lib/wholeNumber';
 import { Alert } from '@/shared/ui/Alert';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { Modal } from '@/shared/ui/Modal';
 import { PageHeader } from '@/shared/ui/PageHeader';
+import { QuantityInput } from '@/shared/ui/QuantityInput';
 import { Spinner } from '@/shared/ui/Spinner';
 import {
   askStore,
@@ -31,6 +34,7 @@ import {
   type StockRequest,
 } from '../api';
 
+const MAX_ASK = 5000;
 const KEY = [...STORE_KEY, 'requests'] as const;
 
 function AskModal({
@@ -77,7 +81,9 @@ function AskModal({
           </Button>
           <Button
             variant="primary"
-            disabled={rows.length === 0}
+            disabled={
+              rows.length === 0 || rows.some((r) => wholeProblem(r.qty, 1, MAX_ASK) !== null)
+            }
             busy={save.isPending}
             onClick={() => {
               save.mutate();
@@ -149,17 +155,12 @@ function AskModal({
             <tr key={r.item.id}>
               <td>{r.item.name}</td>
               <td className="col-qty">
-                <input
-                  className="input input-sm"
-                  type="number"
-                  min={1}
-                  max={5000}
-                  aria-label={`Quantity of ${r.item.name}`}
+                <QuantityInput
+                  label={`Quantity of ${r.item.name}`}
+                  max={MAX_ASK}
                   value={r.qty}
-                  onChange={(e) => {
-                    setRows((xs) =>
-                      xs.map((x, j) => (j === k ? { ...x, qty: e.target.value } : x)),
-                    );
+                  onChange={(qty) => {
+                    setRows((xs) => xs.map((x, j) => (j === k ? { ...x, qty } : x)));
                   }}
                 />
               </td>
@@ -213,7 +214,7 @@ function IssueModal({ request: r, onClose }: { request: StockRequest; onClose: (
     mutationFn: () =>
       issueRequest(
         r.id,
-        r.lines.map((l) => ({ itemId: l.itemId, qty: Math.floor(Number(give[l.itemId]) || 0) })),
+        r.lines.map((l) => ({ itemId: l.itemId, qty: Number(give[l.itemId]) })),
         note,
         receiver,
       ),
@@ -240,6 +241,9 @@ function IssueModal({ request: r, onClose }: { request: StockRequest; onClose: (
           <Button
             variant="primary"
             busy={issue.isPending}
+            disabled={r.lines.some(
+              (l) => wholeProblem(give[l.itemId] ?? '', 0, l.askedQty) !== null,
+            )}
             onClick={() => {
               issue.mutate();
             }}
@@ -267,15 +271,13 @@ function IssueModal({ request: r, onClose }: { request: StockRequest; onClose: (
               </td>
               <td className="ta-right">{l.askedQty}</td>
               <td className="col-qty">
-                <input
-                  className="input input-sm"
-                  type="number"
+                <QuantityInput
+                  label={`Give ${l.itemName}`}
                   min={0}
                   max={l.askedQty}
-                  aria-label={`Give ${l.itemName}`}
                   value={give[l.itemId] ?? ''}
-                  onChange={(e) => {
-                    setGive((x) => ({ ...x, [l.itemId]: e.target.value }));
+                  onChange={(v) => {
+                    setGive((x) => ({ ...x, [l.itemId]: v }));
                   }}
                 />
               </td>
@@ -325,7 +327,7 @@ function ReceiveModal({ request: r, onClose }: { request: StockRequest; onClose:
     mutationFn: () =>
       receiveRequest(
         r.id,
-        r.issued.map((i) => ({ batchId: i.batchId, qty: Math.floor(Number(got[i.batchId]) || 0) })),
+        r.issued.map((i) => ({ batchId: i.batchId, qty: Number(got[i.batchId]) })),
       ),
     onSuccess: (x) => {
       void queryClient.invalidateQueries({ queryKey: STORE_KEY });
@@ -348,6 +350,9 @@ function ReceiveModal({ request: r, onClose }: { request: StockRequest; onClose:
           <Button
             variant="primary"
             busy={save.isPending}
+            disabled={r.issued.some(
+              (i) => wholeProblem(got[i.batchId] ?? '', 0, i.issuedQty) !== null,
+            )}
             onClick={() => {
               save.mutate();
             }}
@@ -375,15 +380,13 @@ function ReceiveModal({ request: r, onClose }: { request: StockRequest; onClose:
               </td>
               <td className="ta-right">{i.issuedQty}</td>
               <td className="col-qty">
-                <input
-                  className="input input-sm"
-                  type="number"
+                <QuantityInput
+                  label={`Arrived ${i.itemName} ${i.batchNo}`}
                   min={0}
                   max={i.issuedQty}
-                  aria-label={`Arrived ${i.itemName} ${i.batchNo}`}
                   value={got[i.batchId] ?? ''}
-                  onChange={(e) => {
-                    setGot((x) => ({ ...x, [i.batchId]: e.target.value }));
+                  onChange={(v) => {
+                    setGot((x) => ({ ...x, [i.batchId]: v }));
                   }}
                 />
               </td>
@@ -472,6 +475,7 @@ export function RequestsPage() {
     queryKey: [...KEY, tab],
     queryFn: tab === 'inbox' ? fetchInbox : fetchMyRequests,
   });
+  const [cancelling, setCancelling] = useState<StockRequest | null>(null);
   const cancel = useMutation({
     mutationFn: cancelRequest,
     onSuccess: () => {
@@ -533,7 +537,6 @@ export function RequestsPage() {
             ) : null}
           </div>
         </div>
-        {problem(cancel.error) ? <Alert tone="danger">{problem(cancel.error)}</Alert> : null}
         {!list.data ? (
           <Spinner dark />
         ) : list.data.length ? (
@@ -603,9 +606,9 @@ export function RequestsPage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          busy={cancel.isPending}
                           onClick={() => {
-                            cancel.mutate(r.id);
+                            cancel.reset();
+                            setCancelling(r);
                           }}
                         >
                           Cancel
@@ -650,6 +653,27 @@ export function RequestsPage() {
           request={open.request}
           onClose={() => {
             setOpen(null);
+          }}
+        />
+      ) : null}
+      {cancelling ? (
+        <ConfirmDialog
+          title="Cancel this request?"
+          message={`${cancelling.requestNo} is taken back, and the store will not give it. To ask again, make a new request.`}
+          confirmLabel="Cancel request"
+          cancelLabel="Keep it"
+          tone="danger"
+          busy={cancel.isPending}
+          error={problem(cancel.error) ?? undefined}
+          onConfirm={() => {
+            cancel.mutate(cancelling.id, {
+              onSuccess: () => {
+                setCancelling(null);
+              },
+            });
+          }}
+          onCancel={() => {
+            setCancelling(null);
           }}
         />
       ) : null}

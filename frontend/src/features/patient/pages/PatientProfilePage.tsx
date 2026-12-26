@@ -6,6 +6,9 @@ import {
   IdCard,
   Pencil,
   Phone,
+  Pill,
+  ReceiptText,
+  Stethoscope,
   UserPlus,
   UserX,
 } from 'lucide-react';
@@ -14,7 +17,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiRequestError } from '@/shared/api/http';
 import { hasPermission, useCurrentUser } from '@/shared/hooks/useCurrentUser';
 import { avatarTone } from '@/shared/lib/avatarTone';
-import { formatDate, formatDateTime } from '@/shared/lib/format';
+import { formatDate, formatDateTime, formatRupees } from '@/shared/lib/format';
 import { initials } from '@/shared/lib/initials';
 import { Alert } from '@/shared/ui/Alert';
 import { Badge } from '@/shared/ui/Badge';
@@ -27,8 +30,11 @@ import { fetchPatient, GENDER_LABEL, PATIENTS_KEY, showMobile } from '../api';
 import { CollectFeeModal } from '@/features/payments/components/CollectFeeModal';
 import { PatientCardModal } from '../components/PatientCardModal';
 import { PatientFormModal } from '../components/PatientFormModal';
+import { usePatientHistory } from '../usePatientHistory';
 
-/** Patient profile (demo patients.js renderProfile). Bills and visits join as their modules land. */
+const EVENT_ICON = { visit: Stethoscope, bill: ReceiptText, sale: Pill };
+
+/** Patient profile (demo patients.js renderProfile). */
 export function PatientProfilePage() {
   const { id = '' } = useParams();
   const [params] = useSearchParams();
@@ -43,6 +49,8 @@ export function PatientProfilePage() {
     queryKey: [...PATIENTS_KEY, id],
     queryFn: ({ signal }) => fetchPatient(id, signal),
   });
+
+  const history = usePatientHistory(id);
 
   if (patient.isPending) return <Spinner />;
   if (patient.isError) {
@@ -68,6 +76,15 @@ export function PatientProfilePage() {
     );
   }
   const p = patient.data;
+  // One counter sees only its own bills, and the total must say so.
+  const moneyOf =
+    history.seesBills && history.seesSales
+      ? 'Hospital and pharmacy bills'
+      : history.seesBills
+        ? 'Hospital bills only'
+        : history.seesSales
+          ? 'Pharmacy bills only'
+          : 'Shown to billing staff';
   const address = [p.address, p.city, p.pincode].filter(Boolean).join(', ');
 
   return (
@@ -92,7 +109,7 @@ export function PatientProfilePage() {
           <div className="pt-meta">
             <span className="mono strong">{p.uhid}</span>
             <span>
-              {p.ageYears} years · {GENDER_LABEL[p.gender]}
+              {p.ageText} · {GENDER_LABEL[p.gender]}
             </span>
             <span>
               <Phone className="ic-inline" aria-hidden="true" />
@@ -132,24 +149,38 @@ export function PatientProfilePage() {
           icon="posCart"
           tone="navy"
           label="Pharmacy Bills"
-          value="—"
-          sub="Counted once billing starts"
+          value={history.pharmacyBills ?? '—'}
+          sub={history.seesSales ? 'Cancelled bills left out' : 'Shown to pharmacy staff'}
         />
         <ZoneCard
           icon="analytics"
           tone="teal"
           label="Total Billed"
-          value="—"
-          sub="Counted once billing starts"
+          value={history.billed === null ? '—' : formatRupees(history.billed)}
+          sub={moneyOf}
         />
         <ZoneCard
           icon="closing"
-          tone="ok"
+          tone={history.balance ? 'warn' : 'ok'}
           label="Balance Due"
-          value="—"
-          sub="Counted once billing starts"
+          value={history.balance === null ? '—' : formatRupees(history.balance)}
+          sub={moneyOf}
         />
-        <ZoneCard icon="opQueue" tone="info" label="Last Visit" value="—" sub="No visits yet" />
+        <ZoneCard
+          icon="opQueue"
+          tone="info"
+          label="Last Visit"
+          value={history.lastVisit ? formatDate(history.lastVisit.businessDate) : '—'}
+          sub={
+            history.lastVisit
+              ? history.lastVisit.doctorName
+              : !history.seesVisits
+                ? 'Shown to OP staff'
+                : history.visitsLoaded
+                  ? 'No visits yet'
+                  : ''
+          }
+        />
       </section>
       <div className="grid grid-1-2">
         <Card title="Patient details">
@@ -164,7 +195,7 @@ export function PatientProfilePage() {
             </div>
             <div>
               <dt>Age</dt>
-              <dd>{p.ageYears} years</dd>
+              <dd>{p.ageText}</dd>
             </div>
             <div>
               <dt>Gender</dt>
@@ -242,8 +273,28 @@ export function PatientProfilePage() {
             </div>
           </dl>
         </Card>
-        <Card title="Visit history" sub="All visits and bills under this Patient ID">
+        <Card title="Visit history" sub="The latest visits and bills under this Patient ID">
+          {history.failed ? (
+            <Alert tone="danger">Some visits or bills could not be loaded. Reload the page.</Alert>
+          ) : null}
           <ul className="timeline">
+            {history.events.map((e) => {
+              const Icon = EVENT_ICON[e.kind];
+              return (
+                <li key={e.key}>
+                  <span className="tl-dot">
+                    <Icon aria-hidden="true" />
+                  </span>
+                  <div className="row-between">
+                    <strong>
+                      <Link to={e.to}>{e.title}</Link>
+                    </strong>
+                  </div>
+                  <p>{e.detail}</p>
+                  <p className="tiny">{formatDateTime(e.at)}</p>
+                </li>
+              );
+            })}
             <li>
               <span className="tl-dot success">
                 <UserPlus aria-hidden="true" />
@@ -258,7 +309,9 @@ export function PatientProfilePage() {
               </p>
             </li>
           </ul>
-          <EmptyState icon={History} title="No visits or bills yet" />
+          {history.events.length || history.loading || history.failed ? null : (
+            <EmptyState icon={History} title="No visits or bills yet" />
+          )}
         </Card>
       </div>
       {editing ? (

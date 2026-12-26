@@ -164,6 +164,7 @@ describe('AppShell', () => {
               fullName: 'Lakshmi Narayanan',
               gender: 'F',
               ageYears: 34,
+              ageText: '34y',
               mobile: '9876543210',
               address: null,
               city: 'Hosur',

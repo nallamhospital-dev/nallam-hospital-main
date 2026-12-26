@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
+import { clearSignOutReason, forgetUserOnRequest } from '@/shared/hooks/signOut';
 import { apiError, fakeServer } from '@/test/fakeServer';
 import { aUser } from '@/test/fixtures';
 import { renderRoutes } from '@/test/renderApp';
@@ -45,5 +46,17 @@ describe('RequireAuth', () => {
     renderGuarded('/home');
 
     expect(await screen.findByText(page)).toBeInTheDocument();
+  });
+
+  it('forgets the page after a sign-out the user asked for', async () => {
+    fakeServer({ 'GET /api/v1/auth/me': { status: 200, body: aUser() } });
+    const { router, client } = renderGuarded('/home');
+    await screen.findByText('Home page');
+    act(() => {
+      forgetUserOnRequest(client);
+    });
+    expect(await screen.findByText('Sign-in page')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('');
+    clearSignOutReason();
   });
 });

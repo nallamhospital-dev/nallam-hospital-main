@@ -9,6 +9,7 @@
       "platform :: audit",
       "platform :: businessdate",
       "platform :: error",
+      "platform :: idempotency",
       "platform :: files",
       "platform :: notifications",
       "platform :: numbers",

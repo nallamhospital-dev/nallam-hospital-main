@@ -239,6 +239,7 @@ public class PatientService implements PatientDirectory, PatientRegistration {
         p.dob(),
         p.dobEstimated(),
         PatientRules.ageOn(p.dob(), LocalDate.now(clock)),
+        PatientRules.ageText(p.dob(), p.dobEstimated(), LocalDate.now(clock)),
         p.mobile(),
         p.altMobile(),
         p.email(),
@@ -262,6 +263,7 @@ public class PatientService implements PatientDirectory, PatientRegistration {
         p.fullName(),
         p.gender(),
         PatientRules.ageOn(p.dob(), LocalDate.now(clock)),
+        PatientRules.ageText(p.dob(), p.dobEstimated(), LocalDate.now(clock)),
         p.mobile(),
         p.allergies(),
         p.registrationFeeStatus());

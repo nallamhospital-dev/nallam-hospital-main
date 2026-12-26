@@ -2,6 +2,7 @@ package com.nallam.hms.common.services.web;
 
 import com.nallam.hms.common.services.application.ServiceCounter;
 import com.nallam.hms.masters.api.TariffCatalog.TariffRef;
+import com.nallam.hms.platform.api.idempotency.Idempotent;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -52,6 +53,7 @@ class ServiceController {
   }
 
   @PostMapping("/requests")
+  @Idempotent
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasAuthority('service.request')")
   ServiceCounter.Created request(@Valid @RequestBody RequestForm body) {

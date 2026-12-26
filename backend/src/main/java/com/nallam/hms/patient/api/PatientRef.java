@@ -7,6 +7,8 @@ public record PatientRef(
     String fullName,
     String gender,
     int ageYears,
+    /** As people say it: "34y", "8 months", "12 days". */
+    String ageText,
     String mobile,
     String allergies,
     /** NOT_APPLICABLE, DUE or PAID (K04 §3). */

@@ -113,11 +113,14 @@ export function StartShiftModal({
 export function HandoverModal({
   shift,
   count,
+  canAccept,
   onClose,
   onDone,
 }: {
   shift: ShiftRow;
   count: Count;
+  /** False while the receiver's own shift runs: the cash opens their next shift (D-043). */
+  canAccept: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -152,6 +155,7 @@ export function HandoverModal({
           <Button
             variant="primary"
             busy={answer.isPending}
+            disabled={!canAccept}
             onClick={() => {
               answer.mutate(true);
             }}
@@ -163,6 +167,12 @@ export function HandoverModal({
       }
     >
       {error ? <Alert tone="danger">{error}</Alert> : null}
+      {canAccept ? null : (
+        <Alert tone="info">
+          Your own shift is running. Close it first; then accept this cash and start your next shift
+          with it.
+        </Alert>
+      )}
       <div className="handover-amt">
         <span>Amount handed over</span>
         <strong>{formatRupees(shift.handoverAmount ?? 0)}</strong>

@@ -33,6 +33,13 @@ export function priceChange(rate: string, p: Price | undefined): PriceChange | n
   };
 }
 
+/** Never blocks (free goods and odd bills are real); it only asks the person to look again. */
+export function priceDoubt(rate: string, mrp: string): string | null {
+  if (!RATE.test(rate)) return null;
+  if (paise(rate) === 0) return 'Rate is ₹0. Is it free?';
+  return RATE.test(mrp) && paise(mrp) < paise(rate) ? 'MRP is below the rate' : null;
+}
+
 /** What the bill should add up to with GST: billed quantity, rounded per line like the server. */
 export function billedTotal(rows: Billed[], prices: Map<number, Price>): number {
   return (

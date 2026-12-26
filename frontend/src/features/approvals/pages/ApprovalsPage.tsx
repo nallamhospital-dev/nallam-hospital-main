@@ -13,6 +13,14 @@ import { Spinner } from '@/shared/ui/Spinner';
 import { ZoneCard } from '@/shared/ui/ZoneCard';
 import { APPROVALS_KEY, decide, fetchInbox, type ApprovalItem } from '../api';
 
+/** The pharmacy names its details by field; every other request already uses plain words. */
+const DETAIL_LABEL: Record<string, string> = {
+  billNo: 'Bill no.',
+  returnNo: 'Return no.',
+  lines: 'Items returned',
+  paid: 'Paid so far',
+};
+
 /** Approve or reject one request, with the details the requester gave. */
 function DecideModal({ item, onClose }: { item: ApprovalItem; onClose: () => void }) {
   const toast = useToast();
@@ -83,7 +91,7 @@ function DecideModal({ item, onClose }: { item: ApprovalItem; onClose: () => voi
         ) : null}
         {Object.entries(item.snapshot).map(([k, v]) => (
           <div className="kv" key={k}>
-            <span>{k}</span>
+            <span>{DETAIL_LABEL[k] ?? k}</span>
             <strong>{v}</strong>
           </div>
         ))}

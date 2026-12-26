@@ -1,33 +1,40 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardPlus, FileText, Receipt, Search, Syringe, Trash2, UserRound } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { PayPanel } from '@/features/payments/components/PayPanel';
 import { EMPTY_PAY, partOf, type PayState } from '@/features/payments/pay';
-import type { PatientRow } from '@/features/patient/api';
+import { fetchPatient, type PatientRow } from '@/features/patient/api';
 import {
   categoryLabel,
   fetchAdvised,
   SERVICES_KEY,
   type ServiceItem,
 } from '@/features/services/api';
+import { ShiftNotice } from '@/features/shifts/components/ShiftNotice';
 import { ApiRequestError } from '@/shared/api/http';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import { useToast } from '@/shared/hooks/useToast';
 import { formatRupees } from '@/shared/lib/format';
+import { wholeOrZero, wholeProblem } from '@/shared/lib/wholeNumber';
 import { Alert } from '@/shared/ui/Alert';
 import { Button } from '@/shared/ui/Button';
 import { PageHeader } from '@/shared/ui/PageHeader';
+import { QuantityInput } from '@/shared/ui/QuantityInput';
 import { BILLS_KEY, billKey, createBill, searchTariff, type TariffOption } from '../api';
 import { PatientPicker } from '../components/PatientPicker';
 
 interface Item {
   option: TariffOption;
-  qty: number;
+  /** As typed; the row says what is wrong with it. */
+  qty: string;
   /** Doctor-advised order items this line bills, so the bill reuses them (D-056). */
   requestItems: number[];
 }
 
+const MAX_QTY = 100;
+const least = (i: Item) => Math.max(1, i.requestItems.length);
+const plusOne = (qty: string) => String(Math.min(MAX_QTY, wholeOrZero(qty) + 1));
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
@@ -39,7 +46,16 @@ export function NewBillPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [patient, setPatient] = useState<PatientRow | null>(null);
+  const [params] = useSearchParams();
+  const wanted = params.get('patient');
+  // Undefined until somebody picks or changes the patient; the link's patient is used until then.
+  const [picked, setPatient] = useState<PatientRow | null>();
+  const linked = useQuery({
+    queryKey: ['patients', wanted],
+    queryFn: ({ signal }) => fetchPatient(wanted ?? '', signal),
+    enabled: wanted !== null,
+  });
+  const patient = picked === undefined ? (linked.data ?? null) : picked;
   const [items, setItems] = useState<Item[]>([]);
   const [source, setSource] = useState<'PATIENT' | 'OUTSIDE'>('PATIENT');
   const [doctor, setDoctor] = useState('');
@@ -62,7 +78,8 @@ export function NewBillPage() {
   const taken = new Set(items.flatMap((i) => i.requestItems));
   const waiting = (advised.data ?? []).filter((a) => !taken.has(a.id));
 
-  const gross = round2(items.reduce((t, i) => t + i.option.rate * i.qty, 0));
+  const gross = round2(items.reduce((t, i) => t + i.option.rate * wholeOrZero(i.qty), 0));
+  const wrongQty = items.some((i) => wholeProblem(i.qty, least(i), MAX_QTY) !== null);
   const payable = Math.round(gross);
 
   const save = useMutation({
@@ -74,7 +91,7 @@ export function NewBillPage() {
         outsideDoctor: doctor,
         lines: items.map((i) => ({
           tariffId: i.option.id,
-          qty: i.qty,
+          qty: Number(i.qty),
           ...(i.requestItems.length ? { requestItems: i.requestItems } : {}),
         })),
         payment: collect && payable > 0 ? [partOf(pay, payable)] : null,
@@ -97,8 +114,8 @@ export function NewBillPage() {
     setItems((xs) => {
       const found = xs.find((x) => x.option.id === o.id);
       return found
-        ? xs.map((x) => (x.option.id === o.id ? { ...x, qty: Math.min(100, x.qty + 1) } : x))
-        : [...xs, { option: o, qty: 1, requestItems: [] }];
+        ? xs.map((x) => (x.option.id === o.id ? { ...x, qty: plusOne(x.qty) } : x))
+        : [...xs, { option: o, qty: '1', requestItems: [] }];
     });
     setQ('');
   };
@@ -114,11 +131,15 @@ export function NewBillPage() {
     };
     setItems((xs) => {
       const found = xs.find((x) => x.option.id === option.id);
-      if (!found) return [...xs, { option, qty: 1, requestItems: [a.id] }];
+      if (!found) return [...xs, { option, qty: '1', requestItems: [a.id] }];
       const requestItems = [...found.requestItems, a.id];
       return xs.map((x) =>
         x === found
-          ? { ...x, requestItems, qty: Math.min(100, Math.max(x.qty, requestItems.length)) }
+          ? {
+              ...x,
+              requestItems,
+              qty: String(Math.max(wholeOrZero(x.qty), requestItems.length)),
+            }
           : x,
       );
     });
@@ -127,6 +148,7 @@ export function NewBillPage() {
   return (
     <>
       <PageHeader subtitle="Bill a registered patient who comes only for a service: ECG, injection, dressing, nebulisation, or a test on an outside doctor's prescription." />
+      <ShiftNotice />
       <div className="grid grid-3-1">
         <div className="col-stack">
           <section className="card">
@@ -145,7 +167,7 @@ export function NewBillPage() {
                     <strong>{patient.fullName}</strong>
                     <span className="muted small">
                       {' '}
-                      · {patient.uhid} · {patient.ageYears}y · {patient.mobile}
+                      · {patient.uhid} · {patient.ageText} · {patient.mobile}
                     </span>
                   </div>
                   <Button
@@ -262,28 +284,20 @@ export function NewBillPage() {
                             <div className="cell-sub">{i.option.code}</div>
                           </td>
                           <td>
-                            <input
-                              className="input input-sm"
-                              type="number"
-                              min={Math.max(1, i.requestItems.length)}
-                              max={100}
-                              aria-label={`Quantity of ${i.option.name}`}
+                            <QuantityInput
+                              label={`Quantity of ${i.option.name}`}
+                              min={least(i)}
+                              max={MAX_QTY}
                               value={i.qty}
-                              onChange={(e) => {
-                                const qty = Math.min(
-                                  100,
-                                  Math.max(
-                                    1,
-                                    i.requestItems.length,
-                                    Math.floor(Number(e.target.value) || 1),
-                                  ),
-                                );
+                              onChange={(qty) => {
                                 setItems((xs) => xs.map((x, j) => (j === k ? { ...x, qty } : x)));
                               }}
                             />
                           </td>
                           <td className="ta-right">{formatRupees(i.option.rate)}</td>
-                          <td className="ta-right">{formatRupees(i.option.rate * i.qty)}</td>
+                          <td className="ta-right">
+                            {formatRupees(i.option.rate * wholeOrZero(i.qty))}
+                          </td>
                           <td className="ta-right">
                             <Button
                               variant="ghost"
@@ -367,9 +381,9 @@ export function NewBillPage() {
                 <div className="summary-row" key={i.option.id}>
                   <span>
                     {i.option.name}
-                    {i.qty > 1 ? ` × ${String(i.qty)}` : ''}
+                    {wholeOrZero(i.qty) > 1 ? ` × ${i.qty}` : ''}
                   </span>
-                  <b>{formatRupees(i.option.rate * i.qty)}</b>
+                  <b>{formatRupees(i.option.rate * wholeOrZero(i.qty))}</b>
                 </div>
               ))}
               <div className="summary-row total">
@@ -402,6 +416,7 @@ export function NewBillPage() {
                   size="lg"
                   block
                   busy={save.isPending}
+                  disabled={wrongQty}
                   onClick={() => {
                     save.mutate();
                   }}

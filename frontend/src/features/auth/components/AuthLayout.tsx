@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   UsersRound,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import buildingDesktop from '@/assets/brand/nallam-building.webp';
 import buildingMobile from '@/assets/brand/nallam-building-sm.webp';
 import signInLogo from '@/assets/brand/nallam-logo-signin.png';
@@ -81,6 +81,9 @@ function LoginWaveBackdrop() {
  */
 export function AuthLayout({ children }: { children: ReactNode }) {
   const hospital = useBranding();
+  useEffect(() => {
+    document.title = `Sign in · ${hospital.name}`;
+  }, [hospital.name]);
   return (
     <div className="login login-photo">
       <div className="login-scene" aria-hidden="true">
@@ -129,9 +132,13 @@ export function AuthLayout({ children }: { children: ReactNode }) {
  * One centred card: on its own for the steps a new account must finish before the app opens, or
  * inside the app's page area when a signed-in user opens it from the menu.
  */
-export function AuthCardPage({ children }: { children: ReactNode }) {
+export function AuthCardPage({ title, children }: { title: string; children: ReactNode }) {
   const inApp = useCurrentUser().data?.stage === 'FULL';
   const hospital = useBranding();
+  useEffect(() => {
+    // Inside the app the shell names the tab.
+    if (!inApp) document.title = `${title} · ${hospital.name}`;
+  }, [inApp, title, hospital.name]);
   if (inApp) return <div className="login-main login-main-inapp">{children}</div>;
   return (
     <main className="login-main login-main-full">

@@ -57,6 +57,8 @@ public final class StoreViews {
       LocalDateTime createdAt,
       String createdBy) {}
 
+  public record InvoiceCheck(boolean received) {}
+
   /** GST and the last purchase of an item; the last three are empty when it was never bought. */
   public record Price(
       long itemId,

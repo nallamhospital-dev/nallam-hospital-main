@@ -12,6 +12,9 @@ public enum ShiftError implements ErrorCode {
   HANDOVER_WAITING(
       HttpStatus.CONFLICT,
       "Cash has been handed over to you. Count it and accept or reject it before you start."),
+  CLOSE_FIRST(
+      HttpStatus.CONFLICT,
+      "Your own shift is still running. Close it first, then accept this cash and start your next shift with it."),
   BAD_COUNT(
       HttpStatus.UNPROCESSABLE_CONTENT,
       "Count each note or coin as a whole number, using only the values listed."),

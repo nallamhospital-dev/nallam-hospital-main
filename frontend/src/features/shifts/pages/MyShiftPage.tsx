@@ -40,6 +40,7 @@ export function MyShiftPage() {
   const data = current.data;
   const report = data?.shift ?? null;
   const pending = data?.pendingHandover ?? null;
+  const running = report?.shift.status === 'OPEN';
   const summary = report?.summary;
   const cashNet = summary?.byMode.find((m) => m.mode === 'CASH')?.net ?? 0;
 
@@ -67,7 +68,9 @@ export function MyShiftPage() {
                   {pending.shift.userName} handed over{' '}
                   {formatRupees(pending.shift.handoverAmount ?? 0)}.
                 </strong>{' '}
-                Count it and accept or reject before you start.
+                {running
+                  ? 'Close your running shift first, then count this cash and accept it for your next shift. If the amount is wrong, you can reject it now.'
+                  : 'Count it and accept or reject before you start.'}
               </div>
               <Button
                 variant="primary"
@@ -76,7 +79,7 @@ export function MyShiftPage() {
                   setOpen('handover');
                 }}
               >
-                Count &amp; accept
+                {running ? 'Count' : <>Count &amp; accept</>}
               </Button>
             </div>
           ) : null}
@@ -226,6 +229,7 @@ export function MyShiftPage() {
         <HandoverModal
           shift={pending.shift}
           count={pending.count}
+          canAccept={!running}
           onClose={() => {
             setOpen(null);
           }}

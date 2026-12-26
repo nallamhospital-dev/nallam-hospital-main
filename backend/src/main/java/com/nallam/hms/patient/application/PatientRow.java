@@ -10,6 +10,7 @@ public record PatientRow(
     String fullName,
     String gender,
     int ageYears,
+    String ageText,
     String mobile,
     String address,
     String city,

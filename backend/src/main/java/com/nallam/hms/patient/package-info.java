@@ -8,6 +8,7 @@
       "platform :: audit",
       "platform :: businessdate",
       "platform :: error",
+      "platform :: idempotency",
       "platform :: numbers",
       "platform :: security",
       "platform :: settings"

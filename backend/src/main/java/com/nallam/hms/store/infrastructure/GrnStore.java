@@ -53,6 +53,7 @@ public class GrnStore {
       BigDecimal amount,
       Long batchId) {}
 
+  /** A free line (rate 0) is a gift, not a price to compare the next bill with. */
   public record LastPrice(long itemId, BigDecimal rate, LocalDate invoiceDate, long supplierId) {}
 
   private static final String COLUMNS =
@@ -63,6 +64,16 @@ public class GrnStore {
 
   GrnStore(JdbcClient jdbc) {
     this.jdbc = jdbc;
+  }
+
+  /** The key is emptied when a bill is rejected, so a rejected bill can be entered again. */
+  public boolean received(long supplierId, String invoiceNo) {
+    return jdbc.sql("SELECT COUNT(*) FROM grns WHERE supplier_id = :s AND invoice_key = :i")
+            .param("s", supplierId)
+            .param("i", invoiceNo)
+            .query(Long.class)
+            .single()
+        > 0;
   }
 
   /** Empty when the same supplier's invoice number is already in. */
@@ -172,7 +183,7 @@ public class GrnStore {
                 ROW_NUMBER() OVER (PARTITION BY l.item_id
                   ORDER BY g.posted_at DESC, g.id DESC, l.line_no DESC) AS newest
               FROM grn_lines l JOIN grns g ON g.id = l.grn_id
-              WHERE g.status = 'POSTED' AND l.item_id IN (:ids)) p
+              WHERE g.status = 'POSTED' AND l.rate > 0 AND l.item_id IN (:ids)) p
             WHERE newest = 1
             """)
         .param("ids", itemIds)

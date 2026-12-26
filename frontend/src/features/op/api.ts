@@ -40,7 +40,7 @@ export interface Visit {
   uhid: string;
   patientName: string;
   gender: string;
-  age: number;
+  age: string;
   mobile: string;
   allergies: string | null;
   doctorId: number;
@@ -259,6 +259,12 @@ export const completeVisit = (
 
 export const fetchDisplay = (signal?: AbortSignal) =>
   apiFetch<DisplayDoctor[]>('/api/v1/op/display', signal ? { signal } : {});
+
+export const fetchPatientVisits = (patientId: number) =>
+  apiFetch<Visit[]>(`/api/v1/op/patients/${String(patientId)}/visits`);
+
+export const fetchVisitedThisMonth = () =>
+  apiFetch<{ patients: number }>('/api/v1/op/visited-this-month');
 
 export const searchMedicines = (q: string, signal?: AbortSignal) =>
   apiFetch<Option[]>(`/api/v1/op/medicines?q=${encodeURIComponent(q)}`, signal ? { signal } : {});

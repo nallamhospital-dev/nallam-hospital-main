@@ -180,6 +180,11 @@ export const searchItems = (q: string, signal?: AbortSignal) =>
     signal ? { signal } : {},
   );
 export const fetchSuppliers = () => apiFetch<Option[]>('/api/v1/store/suppliers');
+export const checkInvoice = (supplierId: number, invoiceNo: string) =>
+  apiFetch<{ received: boolean }>(
+    `/api/v1/store/grns/invoice-check?${new URLSearchParams({ supplierId: String(supplierId), invoiceNo }).toString()}`,
+  );
+
 export const receiveGrn = (body: {
   supplierId: number;
   invoiceNo: string;

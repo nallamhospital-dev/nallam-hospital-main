@@ -51,7 +51,7 @@ export function ChangePasswordPage() {
   });
 
   return (
-    <AuthCardPage>
+    <AuthCardPage title="Change password">
       <form className="login-card" noValidate onSubmit={(e) => void onSubmit(e)}>
         <div className="login-head">
           <h2>{forced ? 'Choose your own password' : 'Change password'}</h2>

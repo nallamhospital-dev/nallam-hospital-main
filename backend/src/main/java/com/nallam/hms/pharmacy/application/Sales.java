@@ -73,6 +73,7 @@ public class Sales {
   static final String REF_TYPE = "PHARMACY_SALE";
   static final String BATCH_OVERRIDE = "pharmacy.batch.override";
   private static final int EXPIRING_DAYS = 30;
+  private static final int PATIENT_ROWS = 20;
   private static final Pattern PHONE = Pattern.compile("^[6-9]\\d{9}$");
   private static final Logger log = LoggerFactory.getLogger(Sales.class);
 
@@ -141,6 +142,25 @@ public class Sales {
   public List<PharmacyViews.ShelfItem> search(String q) {
     List<StockCatalog.ItemRef> items = catalog.searchItems(q, 20);
     return shelf(items.stream().map(StockCatalog.ItemRef::id).collect(Collectors.toSet()), items);
+  }
+
+  /**
+   * The shelf of the medicines on a prescription, found by item and never by their printed name.
+   */
+  @Transactional(readOnly = true)
+  public List<PharmacyViews.ShelfItem> shelfOf(Set<Long> itemIds) {
+    return shelf(itemIds, catalog.items(itemIds));
+  }
+
+  /** The patient's latest sales and what all of them come to (patient profile). */
+  @Transactional(readOnly = true)
+  public PharmacyViews.PatientSales ofPatient(long patientId) {
+    SaleStore.Totals t = store.patientTotals(patientId);
+    return new PharmacyViews.PatientSales(
+        t.sales(),
+        t.billed(),
+        t.balance(),
+        store.ofPatient(patientId, PATIENT_ROWS).stream().map(Sales::row).toList());
   }
 
   /** A hospital sticker carries the batch number (that batch); else the item code or name. */

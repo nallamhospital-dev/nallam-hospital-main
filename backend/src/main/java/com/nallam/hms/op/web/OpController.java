@@ -5,6 +5,7 @@ import com.nallam.hms.op.application.CaseSheets;
 import com.nallam.hms.op.application.OpViews;
 import com.nallam.hms.op.application.OpVisits;
 import com.nallam.hms.op.infrastructure.VisitStore;
+import com.nallam.hms.platform.api.idempotency.Idempotent;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -75,6 +76,7 @@ class OpController {
   }
 
   @PostMapping("/visits")
+  @Idempotent
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasAuthority('op.register')")
   OpViews.Visit create(@Valid @RequestBody VisitForm form) {
@@ -111,6 +113,18 @@ class OpController {
             text),
         Math.max(0, Math.min(page, 100_000)),
         Math.max(1, Math.min(size, 100)));
+  }
+
+  @GetMapping("/patients/{patientId}/visits")
+  @PreAuthorize("hasAuthority('op.view')")
+  List<OpViews.Visit> ofPatient(@PathVariable long patientId) {
+    return visits.ofPatient(patientId);
+  }
+
+  @GetMapping("/visited-this-month")
+  @PreAuthorize("hasAuthority('op.view')")
+  OpViews.Visited visitedThisMonth() {
+    return visits.visitedThisMonth();
   }
 
   @GetMapping("/visits/{id}")

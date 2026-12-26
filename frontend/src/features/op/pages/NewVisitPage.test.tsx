@@ -16,6 +16,7 @@ const patients = {
         fullName: 'Sample Patient',
         gender: 'F',
         ageYears: 34,
+        ageText: '34y',
         mobile: '9876543210',
         address: null,
         city: null,

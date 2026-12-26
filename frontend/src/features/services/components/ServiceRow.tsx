@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { hasPermission, useCurrentUser } from '@/shared/hooks/useCurrentUser';
 import { formatDateTime, formatRelative } from '@/shared/lib/format';
 import { Badge } from '@/shared/ui/Badge';
 import type { ServiceItem } from '../api';
@@ -24,6 +25,8 @@ const lookOf = (category: string) => LOOK[category] ?? { cls: 'cat-other', icon:
 
 /** One line of the demo's work list (service-counter.js): what, who, why it is or is not ready. */
 export function ServiceRow({ item, action }: { item: ServiceItem; action?: ReactNode }) {
+  const { data: me } = useCurrentUser();
+  const canOpenBill = ['hbill.view', 'billing.view'].some((c) => hasPermission(me, c));
   const look = lookOf(item.category);
   const Icon = look.icon;
   return (
@@ -42,9 +45,13 @@ export function ServiceRow({ item, action }: { item: ServiceItem; action?: React
           {item.billId !== null && item.billNo ? (
             <>
               bill{' '}
-              <Link className="mono" to={`/billing/bills/${String(item.billId)}`}>
-                {item.billNo}
-              </Link>
+              {canOpenBill ? (
+                <Link className="mono" to={`/billing/bills/${String(item.billId)}`}>
+                  {item.billNo}
+                </Link>
+              ) : (
+                <span className="mono">{item.billNo}</span>
+              )}
             </>
           ) : (
             <>

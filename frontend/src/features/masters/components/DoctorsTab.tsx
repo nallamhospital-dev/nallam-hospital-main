@@ -88,7 +88,10 @@ export function DoctorsTab() {
                       </td>
                       <td>{d.departmentName}</td>
                       <td>
-                        {[d.room, d.start && d.end ? `${d.start}–${d.end}` : null]
+                        {[
+                          d.room,
+                          d.start && d.end ? `${d.start.slice(0, 5)}–${d.end.slice(0, 5)}` : null,
+                        ]
                           .filter(Boolean)
                           .join(' · ')}
                         <div className="cell-sub">{d.days.map((x) => DAYS[x]).join(', ')}</div>
@@ -215,6 +218,7 @@ function Departments({ list }: { list: Department[] }) {
           placeholder="Code, e.g. GM"
           value={code}
           onChange={(e) => {
+            add.reset();
             setCode(e.target.value.toUpperCase());
           }}
         />
@@ -225,6 +229,7 @@ function Departments({ list }: { list: Department[] }) {
           placeholder="Department name, e.g. General Medicine"
           value={name}
           onChange={(e) => {
+            add.reset();
             setName(e.target.value);
           }}
         />

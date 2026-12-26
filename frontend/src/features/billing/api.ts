@@ -123,6 +123,16 @@ export const STATUS_TONE: Record<BillStatus, BadgeTone> = {
   CANCELLED: 'muted',
 };
 
+export interface PatientBills {
+  count: number;
+  billed: number;
+  balance: number;
+  latest: BillRow[];
+}
+
+export const fetchPatientBills = (patientId: number) =>
+  apiFetch<PatientBills>(`/api/v1/bills/by-patient/${String(patientId)}`);
+
 export const searchTariff = (q: string, signal?: AbortSignal) =>
   apiFetch<TariffOption[]>(
     `/api/v1/bills/tariff?${new URLSearchParams({ q }).toString()}`,

@@ -1,11 +1,11 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Fragment } from 'react';
-import { Link, NavLink } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import type { Me } from '@/shared/api/auth';
 import { useBranding } from '@/shared/hooks/useBranding';
 import { initials } from '@/shared/lib/initials';
 import { BrandMark } from '@/shared/ui/BrandMark';
-import { visibleNavigation } from './navigation';
+import { activeItem, visibleNavigation } from './navigation';
 
 interface SidebarProps {
   me: Me;
@@ -17,6 +17,7 @@ interface SidebarProps {
 /** The demo's sidebar: brand, menu by responsibility, signed-in user, collapse button. */
 export function Sidebar({ me, collapsed, onToggleCollapsed, onNavigate }: SidebarProps) {
   const sections = visibleNavigation(me.permissions);
+  const active = activeItem(sections, useLocation().pathname);
   const hospital = useBranding();
   const CollapseIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   return (
@@ -32,16 +33,17 @@ export function Sidebar({ me, collapsed, onToggleCollapsed, onNavigate }: Sideba
           <Fragment key={section.title ?? 'main'}>
             {section.title ? <div className="nav-section">{section.title}</div> : null}
             {section.items.map((item) => (
-              <NavLink
+              <Link
                 key={item.id}
                 to={item.to}
-                className="nav-link"
+                className={item.id === active ? 'nav-link active' : 'nav-link'}
+                aria-current={item.id === active ? 'page' : undefined}
                 title={item.label}
                 onClick={onNavigate}
               >
                 <item.icon aria-hidden="true" />
                 <span className="nav-label">{item.label}</span>
-              </NavLink>
+              </Link>
             ))}
           </Fragment>
         ))}

@@ -312,6 +312,86 @@ class CommonIT {
   }
 
   @Test
+  void aPaymentSentTwiceIsTakenOnce() throws Exception {
+    Person p = person("RECEPTION");
+    startShift(p.browser(), Map.of(100, 10)).andExpect(status().isCreated());
+    String name = "Pressed Twice " + System.nanoTime();
+    String key = "press-" + System.nanoTime();
+    Map<String, Object> body =
+        Map.of(
+            "patient", patient(name, uniqueMobile()),
+            "differentPerson", true,
+            "payment", List.of(cash("100", null)));
+    ExecutorService pool = Executors.newFixedThreadPool(3);
+    List<String> receipts = new ArrayList<>();
+    try {
+      Callable<String> press =
+          () ->
+              read(
+                  p.browser()
+                      .postOnce("/api/v1/registrations", key, body)
+                      .andExpect(status().isCreated()),
+                  "$.receiptNo");
+      for (Future<String> f : pool.invokeAll(List.of(press, press, press))) {
+        receipts.add(f.get());
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+    assertThat(receipts).hasSize(3).containsOnly(receipts.getFirst());
+    assertThat(
+            jdbc.sql("SELECT COUNT(*) FROM patients WHERE full_name = :n")
+                .param("n", name)
+                .query(Integer.class)
+                .single())
+        .isEqualTo(1);
+
+    ResultActions again =
+        p.browser()
+            .postOnce("/api/v1/registrations", key + "-new", body)
+            .andExpect(status().isCreated());
+    assertThat(CommonIT.<String>read(again, "$.receiptNo")).isNotEqualTo(receipts.getFirst());
+    p.browser().postOnce("/api/v1/registrations", "no", body).andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void aRefusedPostingKeepsNothingSoTheSameKeyMayTryAgain() throws Exception {
+    Person p = person("RECEPTION");
+    String key = "retry-" + System.nanoTime();
+    Map<String, Object> body =
+        Map.of(
+            "patient", patient("No Shift Yet", uniqueMobile()),
+            "differentPerson", true,
+            "payment", List.of(cash("100", null)));
+    p.browser().postOnce("/api/v1/registrations", key, body).andExpect(status().is4xxClientError());
+    startShift(p.browser(), Map.of(100, 10)).andExpect(status().isCreated());
+    p.browser().postOnce("/api/v1/registrations", key, body).andExpect(status().isCreated());
+    person("DOCTOR")
+        .browser()
+        .postOnce("/api/v1/registrations", key, body)
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void aDrawerCannotBeTakenOverWhileYourOwnShiftRuns() throws Exception {
+    Person first = person("RECEPTION");
+    Person next = person("RECEPTION");
+    Map<Integer, Integer> cash = Map.of(500, 2);
+    startShift(next.browser(), cash).andExpect(status().isCreated());
+    int shiftId = read(startShift(first.browser(), cash), "$.shift.id");
+    first
+        .browser()
+        .post(
+            "/api/v1/shifts/" + shiftId + "/close",
+            Map.of("version", 0, "count", cash, "handoverTo", next.user().getId()))
+        .andExpect(status().isOk());
+    next.browser()
+        .post("/api/v1/shifts/" + shiftId + "/handover/accept", Map.of())
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("CLOSE_FIRST"));
+  }
+
+  @Test
   void parallelReceiptsAreNumberedWithoutGapsOrRepeats() throws Exception {
     int counters = 8;
     List<Person> people = new ArrayList<>();

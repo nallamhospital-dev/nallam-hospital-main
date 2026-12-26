@@ -109,6 +109,13 @@ export interface SaleRow {
   createdAt: string;
 }
 
+export interface PatientSales {
+  count: number;
+  billed: number;
+  balance: number;
+  latest: SaleRow[];
+}
+
 export interface SalePage {
   rows: SaleRow[];
   total: number;
@@ -176,6 +183,12 @@ export const searchShelf = (q: string, signal?: AbortSignal) =>
     `/api/v1/pharmacy/shelf?q=${encodeURIComponent(q)}`,
     signal ? { signal } : {},
   );
+
+export const fetchShelfItems = (ids: number[]) =>
+  apiFetch<ShelfItem[]>(`/api/v1/pharmacy/shelf/items?ids=${ids.join(',')}`);
+
+export const fetchPatientSales = (patientId: number) =>
+  apiFetch<PatientSales>(`/api/v1/pharmacy/patients/${String(patientId)}/sales`);
 
 export const scanCode = (code: string) =>
   apiFetch<{ item: ShelfItem; batchId: number | null } | null>(

@@ -6,12 +6,15 @@ import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
 import { ApiRequestError } from '@/shared/api/http';
 import { useToast } from '@/shared/hooks/useToast';
+import { useUnsavedGuard } from '@/shared/hooks/useUnsavedGuard';
 import { Alert } from '@/shared/ui/Alert';
 import { Button } from '@/shared/ui/Button';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
+import { LeaveDialog } from '@/shared/ui/LeaveDialog';
 import { FEE_KEY, fetchFee, registerWithFee } from '@/features/payments/api';
 import { PayPanel } from '@/features/payments/components/PayPanel';
 import { EMPTY_PAY, partOf, type PayState } from '@/features/payments/pay';
+import { ShiftNotice } from '@/features/shifts/components/ShiftNotice';
 import { formatRupees } from '@/shared/lib/format';
 import { PATIENTS_KEY } from '../api';
 import { PatientFields } from '../components/PatientFields';
@@ -39,14 +42,17 @@ export function RegisterPatientPage() {
     control,
     setValue,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<PatientForm>({ resolver: zodResolver(patientSchema), defaultValues: emptyPatient });
+
+  const guard = useUnsavedGuard(isDirty);
 
   const save = useMutation({
     mutationFn: ({ form, different }: { form: PatientForm; different: boolean }) =>
       registerWithFee(requestOf(form), different, takesFee ? [partOf(pay, amount)] : null),
     onSuccess: (p, { form }) => {
       setPending(null);
+      guard.release();
       void queryClient.invalidateQueries({ queryKey: PATIENTS_KEY });
       toast(
         p.receiptNo
@@ -87,6 +93,7 @@ export function RegisterPatientPage() {
             })(e)
           }
         >
+          <ShiftNotice />
           {failure ? (
             <Alert tone="danger">
               {failure instanceof ApiRequestError
@@ -167,6 +174,10 @@ export function RegisterPatientPage() {
           </ol>
         </div>
       </aside>
+      <LeaveDialog
+        guard={guard}
+        message="This patient is not registered yet. What you typed will be lost."
+      />
       {pending ? (
         <ConfirmDialog
           title="Register as a new patient?"

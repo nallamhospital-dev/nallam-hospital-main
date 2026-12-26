@@ -299,6 +299,34 @@ class StoreIT {
   }
 
   @Test
+  void aReceivedInvoiceIsKnownAndFreeGoodsAreNotALastPrice() throws Exception {
+    Person store = person("STORE_INCHARGE");
+    long med = item(store.user(), "MEDICINE", "0");
+    long sup = supplier(store.user(), "ACTIVE");
+    String expiry = LocalDate.now().plusYears(2).toString();
+    String invoice = "INV-" + unique();
+    String check = "/api/v1/store/grns/invoice-check?supplierId=" + sup + "&invoiceNo=" + invoice;
+    store.browser().get(check).andExpect(jsonPath("$.received").value(false));
+    store
+        .browser()
+        .post(
+            "/api/v1/store/grns", grn(sup, invoice, List.of(line(med, "f1", expiry, 9, 9, "2.00"))))
+        .andExpect(status().isCreated());
+    store.browser().get(check).andExpect(jsonPath("$.received").value(true));
+    store
+        .browser()
+        .post(
+            "/api/v1/store/grns",
+            grn(sup, "INV-" + unique(), List.of(line(med, "f2", expiry, 9, 9, "0"))))
+        .andExpect(status().isCreated());
+    store
+        .browser()
+        .get("/api/v1/store/items/prices?ids=" + med)
+        .andExpect(jsonPath("$[0].lastRate").value(2.0));
+    person("DOCTOR").browser().get(check).andExpect(status().isForbidden());
+  }
+
+  @Test
   void aWrongBillTotalIsOnlyMarkedAndTheLastPriceComesFromPostedBills() throws Exception {
     Person store = person("STORE_INCHARGE");
     long med = item(store.user(), "MEDICINE", "0");

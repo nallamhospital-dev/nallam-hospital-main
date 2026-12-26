@@ -1,5 +1,6 @@
 package com.nallam.hms.masters.application;
 
+import com.nallam.hms.masters.domain.ItemName;
 import com.nallam.hms.masters.domain.MasterError;
 import com.nallam.hms.masters.domain.MasterRules;
 import com.nallam.hms.masters.infrastructure.CatalogStore;
@@ -262,7 +263,7 @@ public class CatalogService {
   }
 
   private static String describe(CatalogStore.Item i) {
-    return i.strength() == null ? i.brandName() : i.brandName() + " " + i.strength();
+    return ItemName.of(i.brandName(), i.strength());
   }
 
   private static List<String> changed(CatalogStore.Item a, CatalogStore.Item b) {

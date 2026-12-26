@@ -5,6 +5,7 @@ import com.nallam.hms.common.bills.application.HospitalBilling;
 import com.nallam.hms.common.bills.domain.BillStatus;
 import com.nallam.hms.common.payments.api.PaymentMode;
 import com.nallam.hms.common.payments.api.PaymentService.Part;
+import com.nallam.hms.platform.api.idempotency.Idempotent;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -70,6 +71,7 @@ class BillController {
   }
 
   @PostMapping
+  @Idempotent
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasAnyAuthority('hbill.create', 'billing.walkin')")
   BillViews.Bill create(@Valid @RequestBody CreateRequest body) {
@@ -90,6 +92,12 @@ class BillController {
   @PreAuthorize("hasAnyAuthority('hbill.collect', 'op.bill')")
   List<BillViews.Row> desk() {
     return billing.desk();
+  }
+
+  @GetMapping("/by-patient/{patientId}")
+  @PreAuthorize("hasAnyAuthority('hbill.view', 'billing.view')")
+  BillViews.PatientBills ofPatient(@PathVariable long patientId) {
+    return billing.ofPatient(patientId);
   }
 
   @PostMapping("/{id}/credit")
@@ -116,6 +124,7 @@ class BillController {
   }
 
   @PostMapping("/{id}/payments")
+  @Idempotent
   @PreAuthorize("hasAnyAuthority('hbill.collect', 'op.bill')")
   BillViews.Bill pay(@PathVariable long id, @Valid @RequestBody PayRequest body) {
     return billing.collect(id, body.payment().stream().map(PartForm::part).toList());
@@ -128,6 +137,7 @@ class BillController {
   }
 
   @PostMapping("/{id}/refund")
+  @Idempotent
   @PreAuthorize("hasAnyAuthority('hbill.collect', 'op.bill')")
   BillViews.Bill refund(@PathVariable long id, @Valid @RequestBody PayRequest body) {
     return billing.payRefund(id, body.payment().stream().map(PartForm::part).toList());

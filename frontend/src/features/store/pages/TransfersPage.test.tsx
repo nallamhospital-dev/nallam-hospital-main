@@ -61,7 +61,7 @@ describe('TransfersPage', () => {
       },
     });
     renderRoutes([{ path: '/transfers', element: <TransfersPage /> }], '/transfers');
-    expect(await screen.findByText(/Pharmacy is low on 1 item/)).toBeInTheDocument();
+    expect(await screen.findByText(/The pharmacy is low on 1 item/)).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Send Paracetamol 500mg batch PCM01'), '30');
     await userEvent.click(screen.getByRole('button', { name: /Send 1 line\(s\) to pharmacy/ }));
     expect(await screen.findByText(/TRF-2026-0001 sent to the pharmacy/)).toBeInTheDocument();

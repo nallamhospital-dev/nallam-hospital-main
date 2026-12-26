@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import type { Me } from '@/shared/api/auth';
 import { ApiRequestError } from '@/shared/api/http';
 import { CURRENT_USER_KEY } from './useCurrentUser';
 
@@ -8,6 +9,8 @@ import { CURRENT_USER_KEY } from './useCurrentUser';
   the server's plain-words reason is kept to show there.
 */
 let reason: string | undefined;
+let lastUserId: number | undefined;
+let chosen = false;
 
 export const IDLE_SIGN_OUT_MESSAGE =
   'You were signed out after a period of inactivity. Please sign in again.';
@@ -26,8 +29,25 @@ export function handleSignedOut(error: unknown, client: QueryClient): void {
   forgetUser(client, SESSION_ENDED_CODES.has(error.code) ? error.message : undefined);
 }
 
+/** Sign-out from the menu: the next sign-in starts at Home, not at the page that was open. */
+export function forgetUserOnRequest(client: QueryClient): void {
+  forgetUser(client);
+  chosen = true;
+}
+
+export function signedOutOnRequest(): boolean {
+  return chosen;
+}
+
+/** The page asked for before signing in, unless it was left open by somebody else. */
+export function pageAfterSignIn(next: string, userId: number): string {
+  return lastUserId === undefined || lastUserId === userId ? next : '/home';
+}
+
 export function forgetUser(client: QueryClient, why?: string): void {
   reason = why;
+  chosen = false;
+  lastUserId = client.getQueryData<Me | null>(CURRENT_USER_KEY)?.id ?? lastUserId;
   client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
   client.setQueryData(CURRENT_USER_KEY, null);
 }
@@ -38,4 +58,5 @@ export function signOutReason(): string | undefined {
 
 export function clearSignOutReason(): void {
   reason = undefined;
+  chosen = false;
 }

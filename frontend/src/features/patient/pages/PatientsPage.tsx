@@ -16,6 +16,7 @@ import { sortParam, type SortState } from '@/shared/lib/sort';
 import { SortableTh } from '@/shared/ui/SortableTh';
 import { ZoneCard } from '@/shared/ui/ZoneCard';
 import { fetchPatients, fetchSummary, showMobile } from '../api';
+import { fetchVisitedThisMonth } from '@/features/op/api';
 
 /** The server's own order when no sort is sent: newest registration first, as in the demo. */
 const DEFAULT_SORT: SortState = { key: 'registered', dir: 'desc' };
@@ -48,6 +49,12 @@ export function PatientsPage() {
     queryKey: ['patients', 'list', search, gender, page, sortBy],
     queryFn: ({ signal }) => fetchPatients(search, gender, page, signal, sortBy),
     placeholderData: keepPreviousData,
+  });
+  const seesVisits = hasPermission(me, 'op.view');
+  const visited = useQuery({
+    queryKey: ['patients', 'visited'],
+    queryFn: fetchVisitedThisMonth,
+    enabled: seesVisits,
   });
   const data = rows.data;
   const pages = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
@@ -84,8 +91,8 @@ export function PatientsPage() {
           icon="opQueue"
           tone="info"
           label="Visited This Month"
-          value="—"
-          sub="Counted once OP and billing start"
+          value={visited.data ? visited.data.patients : '—'}
+          sub={seesVisits ? 'Different patients seen in OP' : 'Shown to OP staff'}
         />
         <ZoneCard
           icon="alerts"
@@ -183,7 +190,7 @@ export function PatientsPage() {
                         </div>
                       </td>
                       <td>
-                        {p.ageYears} y · {p.gender}
+                        {p.ageText} · {p.gender}
                       </td>
                       <td>
                         <span className="mono small">{showMobile(p.mobile)}</span>

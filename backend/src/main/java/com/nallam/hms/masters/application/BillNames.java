@@ -1,6 +1,7 @@
 package com.nallam.hms.masters.application;
 
 import com.nallam.hms.masters.domain.ItemMatcher;
+import com.nallam.hms.masters.domain.ItemName;
 import com.nallam.hms.masters.domain.MasterError;
 import com.nallam.hms.masters.infrastructure.CatalogStore;
 import com.nallam.hms.platform.api.audit.AuditTrail;
@@ -85,7 +86,7 @@ public class BillNames {
   }
 
   private static Found found(CatalogStore.Item i) {
-    String name = i.strength() == null ? i.brandName() : i.brandName() + " " + i.strength();
-    return new Found(i.id(), i.code(), name, i.itemType(), i.unit());
+    return new Found(
+        i.id(), i.code(), ItemName.of(i.brandName(), i.strength()), i.itemType(), i.unit());
   }
 }

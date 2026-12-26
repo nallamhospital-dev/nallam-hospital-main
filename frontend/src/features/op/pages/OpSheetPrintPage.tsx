@@ -75,7 +75,7 @@ export function OpSheetPrintPage() {
             left={[
               ['Patient Name', v.patientName],
               ['Patient ID', v.uhid],
-              ['Gender | Age', `${GENDER[v.gender] ?? v.gender} | ${String(v.age)}`],
+              ['Gender | Age', `${GENDER[v.gender] ?? v.gender} | ${v.age}`],
               ['Mobile', v.mobile],
               ['Allergies', v.allergies ?? 'None known'],
             ]}

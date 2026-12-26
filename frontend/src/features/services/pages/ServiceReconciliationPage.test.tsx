@@ -43,7 +43,7 @@ describe('ServiceReconciliationPage', () => {
               patientUhid: 'NH-UH-000123',
               patientName: 'Meena R',
               patientGender: 'F',
-              patientAge: 52,
+              patientAge: '52y',
               doctor: 'Dr. Rao',
               orderNo: 'ORD-000009',
               orderedAt: '2026-12-16T09:00:00',

@@ -1,6 +1,7 @@
 package com.nallam.hms.masters.application;
 
 import com.nallam.hms.masters.api.StockCatalog;
+import com.nallam.hms.masters.domain.ItemName;
 import com.nallam.hms.masters.infrastructure.CatalogStore;
 import java.util.Collection;
 import java.util.List;
@@ -74,14 +75,10 @@ class StockLookup implements StockCatalog {
   }
 
   private static ItemRef ref(CatalogStore.Item i) {
-    String name =
-        i.strength() == null || i.strength().isBlank()
-            ? i.brandName()
-            : i.brandName() + " " + i.strength();
     return new ItemRef(
         i.id(),
         i.code(),
-        name,
+        ItemName.of(i.brandName(), i.strength()),
         i.itemType(),
         i.category(),
         i.unit(),

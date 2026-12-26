@@ -294,7 +294,7 @@ function Duplicates({
               <div>
                 <strong>{p.fullName}</strong> <span className="mono small">{p.uhid}</span>
                 <div className="small">
-                  {p.ageYears} y · {p.gender} · {showMobile(p.mobile)}
+                  {p.ageText} · {p.gender} · {showMobile(p.mobile)}
                 </div>
               </div>
               {onUseExisting ? (

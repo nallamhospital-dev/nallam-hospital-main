@@ -107,7 +107,11 @@ export function ServiceReconciliationPage() {
                 <div className="section-title">Advised but not billed</div>
                 <div className="todo-list">
                   {report.data.unbilled.map((i) => (
-                    <Link className="todo" to="/billing/new" key={i.id}>
+                    <Link
+                      className="todo"
+                      to={`/billing/new?patient=${String(i.patientId)}`}
+                      key={i.id}
+                    >
                       <span className="todo-txt">
                         <strong>
                           {i.name} — {i.patientName}
