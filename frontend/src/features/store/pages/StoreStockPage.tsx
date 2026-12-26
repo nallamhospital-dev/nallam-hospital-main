@@ -12,7 +12,7 @@ import { Link } from 'react-router';
 import { hasPermission, useCurrentUser } from '@/shared/hooks/useCurrentUser';
 import { formatDate } from '@/shared/lib/format';
 import { Alert } from '@/shared/ui/Alert';
-import { Badge } from '@/shared/ui/Badge';
+import { Tag } from '@/shared/ui/Badge';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Spinner } from '@/shared/ui/Spinner';
@@ -184,7 +184,7 @@ function ShelfView({
             const list = rows.filter((i) => i.type === t);
             return list.length ? (
               <div key={t} className="mb-2">
-                <h3 className="section-title">{TYPE_LABEL[t]}</h3>
+                <h3 className="section-title shelf-title">{TYPE_LABEL[t]}</h3>
                 <div className="table-scroll">
                   <table className="table dense">
                     <thead>
@@ -219,14 +219,16 @@ function ShelfView({
                           </td>
                           <td>{i.nearestExpiry ? formatDate(i.nearestExpiry) : '—'}</td>
                           <td>
-                            {!i.active ? <Badge tone="neutral">Stopped</Badge> : null}
-                            {i.out ? <Badge tone="danger">Out</Badge> : null}
-                            {i.low ? <Badge tone="warning">Low</Badge> : null}
-                            {i.expired ? (
-                              <Badge tone="danger">Expired</Badge>
-                            ) : i.expiring ? (
-                              <Badge tone="warning">Expiring</Badge>
-                            ) : null}
+                            <div className="shelf-flags">
+                              {!i.active ? <Tag tone="neutral">Stopped</Tag> : null}
+                              {i.out ? <Tag tone="danger">Out</Tag> : null}
+                              {i.low ? <Tag tone="warning">Low</Tag> : null}
+                              {i.expired ? (
+                                <Tag tone="danger">Expired</Tag>
+                              ) : i.expiring ? (
+                                <Tag tone="warning">Expiring</Tag>
+                              ) : null}
+                            </div>
                           </td>
                         </tr>
                       ))}
