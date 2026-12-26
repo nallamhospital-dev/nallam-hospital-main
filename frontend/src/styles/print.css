@@ -210,14 +210,27 @@
 
 @page {
   size: A4;
+  margin: 12mm;
+}
+/* The bill sheet has its own margins inside. */
+@page sheet {
+  size: A4;
   margin: 0;
 }
 @media print {
-  body * {
+  html,
+  body {
+    background: #fff;
+  }
+  body:has(.pk-print) {
+    page: sheet;
+  }
+  /* Only for bill sheets: the patient card, received stock and the shift reports print the page itself. */
+  body:has(.pk-print) * {
     visibility: hidden;
   }
-  .pk-print,
-  .pk-print * {
+  body:has(.pk-print) .pk-print,
+  body:has(.pk-print) .pk-print * {
     visibility: visible;
   }
   .pk-print {
