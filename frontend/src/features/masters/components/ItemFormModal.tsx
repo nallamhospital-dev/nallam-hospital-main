@@ -98,8 +98,8 @@ function problemOf(f: ItemRequest): string | null {
   if (!Number.isInteger(f.conversion) || f.conversion < 1)
     return 'Unit conversion must be 1 or more.';
   if (!/^(\d{4,8})?$/.test(f.hsnCode.trim())) return 'HSN is 4 to 8 digits.';
-  if (!/^\d{1,7}(\.\d{1,3})?$/.test(f.reorderLevel.trim()))
-    return 'Enter the reorder level (0 or more).';
+  if (!/^(\d{1,7}(\.\d{1,3})?)?$/.test(f.reorderLevel.trim()))
+    return 'Reorder level must be 0 or more.';
   if (!/^(\d{1,7}(\.\d{1,3})?)?$/.test(f.minStockLevel.trim()))
     return 'Minimum stock must be 0 or more.';
   return null;
@@ -192,6 +192,7 @@ export function ItemFormModal({
             save.mutate({
               ...form,
               hsnCode: form.hsnCode.trim(),
+              reorderLevel: form.reorderLevel.trim() || '0',
               minStockLevel: form.minStockLevel.trim() || '0',
             });
           }
@@ -317,7 +318,7 @@ export function ItemFormModal({
         <Field className="col-3" label="GST %" htmlFor="item-gstPct">
           {select('gstPct', GST_RATES)}
         </Field>
-        <Field className="col-3" label={<>Reorder Level {req}</>} htmlFor="item-reorderLevel">
+        <Field className="col-3" label="Reorder Level" htmlFor="item-reorderLevel">
           <Input
             id="item-reorderLevel"
             type="number"

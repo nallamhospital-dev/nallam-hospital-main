@@ -398,18 +398,24 @@ class MastersIT {
     Browser store = as("STORE_INCHARGE");
     String brand = "Zq" + Long.toString(System.nanoTime(), 36).replaceAll("[0-9]", "x");
 
+    Map<String, Object> noReorderLevel = medicine(brand + " 500", "500 mg", "Paracetamol");
+    noReorderLevel.remove("reorderLevel");
     ResultActions added =
         store
             .post(
                 "/api/v1/masters/items/bulk",
                 Map.of(
                     "items",
-                    List.of(
-                        medicine(brand + " 650", "650 mg", "Paracetamol"),
-                        medicine(brand + " 500", "500 mg", "Paracetamol"))))
+                    List.of(medicine(brand + " 650", "650 mg", "Paracetamol"), noReorderLevel)))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.length()").value(2));
     int first = read(added, "$[0].id");
+    assertThat(
+            jdbc.sql("SELECT reorder_level FROM items WHERE brand_name = :b")
+                .param("b", brand + " 500")
+                .query(BigDecimal.class)
+                .single())
+        .isZero();
 
     store
         .post(

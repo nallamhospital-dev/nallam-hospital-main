@@ -112,7 +112,7 @@ export function missing(d: NewDetails): (keyof NewDetails)[] {
   if (d.type !== 'GENERAL') need.push('generic', 'manufacturer');
   if (d.type === 'MEDICINE') need.push('strength');
   return need.filter((k) =>
-    k === 'reorder' ? !/^\d{1,7}(\.\d{1,3})?$/.test(d.reorder.trim()) : d[k].trim() === '',
+    k === 'reorder' ? !/^(\d{1,7}(\.\d{1,3})?)?$/.test(d.reorder.trim()) : d[k].trim() === '',
   );
 }
 
@@ -132,7 +132,7 @@ export function newItem(d: NewDetails, hsn: string): NewItem {
     conversion: 1,
     hsnCode: /^\d{4,8}$/.test(hsn) ? hsn : '',
     gstPct: d.gst,
-    reorderLevel: d.reorder.trim(),
+    reorderLevel: d.reorder.trim() || '0',
     version: 0,
   };
 }

@@ -411,7 +411,8 @@ function NewItems({
           Fill all
         </Button>
         <span className="muted small">
-          Tip: copy a column from Excel and paste it into the first box. It fills downwards.
+          Tip: copy a column from Excel and paste it into the first box. It fills downwards. Reorder
+          level can stay blank: it is saved as 0 (no low-stock warning).
         </span>
       </div>
       {save.error ? <Alert tone="danger">{problem(save.error)}</Alert> : null}
@@ -428,7 +429,7 @@ function NewItems({
               <th>Form</th>
               <th>Unit *</th>
               <th>GST % *</th>
-              <th>Reorder *</th>
+              <th>Reorder</th>
               <th aria-label="Actions" />
             </tr>
           </thead>

@@ -49,7 +49,7 @@ class CatalogController {
       @Min(1) @Max(100000) int conversion,
       @Pattern(regexp = "(\\d{4,8})?", message = "HSN is 4 to 8 digits.") String hsnCode,
       @NotNull BigDecimal gstPct,
-      @NotNull @DecimalMin("0") @DecimalMax("9999999") BigDecimal reorderLevel,
+      @DecimalMin("0") @DecimalMax("9999999") BigDecimal reorderLevel,
       @DecimalMin("0") @DecimalMax("9999999") BigDecimal minStockLevel,
       @Size(max = 80) String storage,
       @Size(max = 40) String barcode,

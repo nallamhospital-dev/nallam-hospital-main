@@ -51,7 +51,7 @@ describe('new items', () => {
     const [line] = toLines([good], [{ how: null, item: null, suggestions: [] }]);
     const d = line?.fresh as NewDetails;
     expect(d).toMatchObject({ form: 'Tablet', unit: 'Strip', gst: '5', reorder: '' });
-    expect(missing(d)).toEqual(['reorder', 'generic', 'manufacturer', 'strength']);
+    expect(missing(d)).toEqual(['generic', 'manufacturer', 'strength']);
     const full = {
       ...d,
       reorder: '20',
@@ -61,6 +61,9 @@ describe('new items', () => {
     };
     expect(missing(full)).toEqual([]);
     expect(newItem(full, '3004')).toMatchObject({ hsnCode: '3004', gstPct: '5' });
+    expect(missing({ ...full, reorder: '' })).toEqual([]);
+    expect(newItem({ ...full, reorder: '' }, '').reorderLevel).toBe('0');
+    expect(missing({ ...full, reorder: '-5' })).toEqual(['reorder']);
     expect(missing({ ...full, type: 'GENERAL', generic: '', strength: '' })).toEqual([]);
   });
 });
