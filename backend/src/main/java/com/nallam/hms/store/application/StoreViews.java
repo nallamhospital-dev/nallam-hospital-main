@@ -35,6 +35,8 @@ public final class StoreViews {
       BigDecimal subtotal,
       BigDecimal tax,
       BigDecimal total,
+      BigDecimal billTotal,
+      BigDecimal billDiff,
       String exceptions,
       String status,
       LocalDateTime createdAt,
@@ -49,10 +51,19 @@ public final class StoreViews {
       String invoiceNo,
       LocalDate invoiceDate,
       BigDecimal total,
+      BigDecimal billDiff,
       String status,
       String exceptions,
       LocalDateTime createdAt,
       String createdBy) {}
+
+  /** GST and the last purchase of an item; the last three are empty when it was never bought. */
+  public record Price(
+      long itemId,
+      BigDecimal gstPct,
+      BigDecimal lastRate,
+      LocalDate lastDate,
+      String lastSupplier) {}
 
   public record BatchRow(
       long batchId,

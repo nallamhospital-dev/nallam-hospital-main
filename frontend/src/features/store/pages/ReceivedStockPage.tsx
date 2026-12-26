@@ -9,6 +9,7 @@ import { EmptyState } from '@/shared/ui/EmptyState';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Spinner } from '@/shared/ui/Spinner';
 import { discardDraft, fetchDrafts, fetchGrns, GRN_LABEL, GRN_TONE, STORE_KEY, ymd } from '../api';
+import { billDiffers } from '../billMoney';
 
 /** Received Stock (demo grn.js renderList): every supplier bill taken in. */
 export function ReceivedStockPage() {
@@ -129,7 +130,8 @@ export function ReceivedStockPage() {
                     </td>
                     <td className="ta-right">{formatRupees(g.total)}</td>
                     <td>
-                      <Badge tone={GRN_TONE[g.status]}>{GRN_LABEL[g.status]}</Badge>
+                      <Badge tone={GRN_TONE[g.status]}>{GRN_LABEL[g.status]}</Badge>{' '}
+                      {billDiffers(g.billDiff) ? <Badge tone="warning">Total differs</Badge> : null}
                     </td>
                     <td className="small">
                       {formatDateTime(g.createdAt)}

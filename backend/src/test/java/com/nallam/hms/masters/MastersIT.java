@@ -400,6 +400,7 @@ class MastersIT {
 
     Map<String, Object> noReorderLevel = medicine(brand + " 500", "500 mg", "Paracetamol");
     noReorderLevel.remove("reorderLevel");
+    noReorderLevel.remove("genericName");
     ResultActions added =
         store
             .post(

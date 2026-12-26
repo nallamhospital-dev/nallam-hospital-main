@@ -1,9 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Check, PackageCheck, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useToast } from '@/shared/hooks/useToast';
-import { formatRupees } from '@/shared/lib/format';
+import { formatDate, formatRupees } from '@/shared/lib/format';
 import { Alert } from '@/shared/ui/Alert';
 import { Button } from '@/shared/ui/Button';
 import { PageHeader } from '@/shared/ui/PageHeader';
@@ -11,6 +11,7 @@ import { Spinner } from '@/shared/ui/Spinner';
 import {
   discardDraft,
   fetchDrafts,
+  fetchPrices,
   fetchSuppliers,
   matchNames,
   problem,
@@ -22,6 +23,7 @@ import {
 } from '../api';
 import { toLines, type Line } from '../billCheck';
 import { readBillFile } from '../billFile';
+import { billDiffers, billedTotal, priceChange, type PriceChange } from '../billMoney';
 import { BillDrop } from '../components/BillDrop';
 import { BillReview, type Reviewing } from '../components/BillReview';
 import { ItemFinder } from '../components/ItemFinder';
@@ -51,7 +53,28 @@ interface Saved {
   invoiceNo?: string;
   invoiceDate?: string;
   docsNote?: string;
+  billTotal?: string;
   rows?: Row[];
+}
+
+function Moved({ change }: { change: PriceChange }) {
+  return (
+    <span className={change.up ? 'price-up' : 'price-down'}>
+      {change.up ? '▲' : '▼'} {change.pct ? `${change.pct}%` : change.up ? 'higher' : 'lower'}
+    </span>
+  );
+}
+
+function Was({ change }: { change: PriceChange | undefined }) {
+  if (!change) return null;
+  return (
+    <div
+      className="price-was"
+      title={`Last bought on ${formatDate(change.date)} from ${change.supplier}`}
+    >
+      was {formatRupees(change.last)} <Moved change={change} />
+    </div>
+  );
 }
 
 /** Receive Stock (demo grn.js renderWizard): bill, items, then check and post in three steps. */
@@ -88,6 +111,7 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
   const [docsNote, setDocsNote] = useState(
     saved.docsNote ?? 'Invoice copy received with the delivery',
   );
+  const [billTotal, setBillTotal] = useState(saved.billTotal ?? '');
   const [rows, setRows] = useState<Row[]>(saved.rows ?? []);
   const suppliers = useQuery({ queryKey: [...STORE_KEY, 'suppliers'], queryFn: fetchSuppliers });
   const keep = useMutation({
@@ -96,7 +120,7 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
       return saveDraft(
         draftId,
         title,
-        JSON.stringify({ supplierId, invoiceNo, invoiceDate, docsNote, rows }),
+        JSON.stringify({ supplierId, invoiceNo, invoiceDate, docsNote, billTotal, rows }),
       );
     },
     onSuccess: (d) => {
@@ -147,6 +171,27 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
     );
   };
 
+  const typed = num(billTotal);
+  const ids = [...new Set(rows.map((r) => r.item.id))].sort((a, b) => a - b);
+  const prices = useQuery({
+    queryKey: [...STORE_KEY, 'prices', ids],
+    queryFn: () => fetchPrices(ids),
+    enabled: ids.length > 0,
+    placeholderData: keepPreviousData,
+  });
+  const priceOf = new Map((prices.data ?? []).map((p) => [p.itemId, p]));
+  const changes = rows.flatMap((r, i) => {
+    const change = priceChange(r.rate, priceOf.get(r.item.id));
+    return change
+      ? [{ key: r.key, line: i + 1, name: r.item.name, rate: num(r.rate), change }]
+      : [];
+  });
+  const changeOf = new Map(changes.map((c) => [c.key, c.change]));
+  const higher = changes.filter((c) => c.change.up).length;
+  const priced = ids.every((id) => priceOf.has(id));
+  const expected = billedTotal(rows, priceOf);
+  const diff = typed > 0 && priced ? typed - expected : null;
+
   const post = useMutation({
     mutationFn: () =>
       receiveGrn({
@@ -154,6 +199,7 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
         invoiceNo,
         invoiceDate,
         docsNote,
+        billTotal: typed > 0 ? typed.toFixed(2) : null,
         lines: rows.map((r) => ({
           itemId: r.item.id,
           batchNo: r.batchNo,
@@ -337,6 +383,21 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
                 />
               </>
             )}
+            {changes.length ? (
+              <Alert tone="warning">
+                <strong>
+                  {changes.length} {changes.length === 1 ? 'price has' : 'prices have'} changed
+                </strong>{' '}
+                since the last purchase: {higher} higher, {changes.length - higher} lower. Look
+                under the Rate box. You can still continue.
+              </Alert>
+            ) : null}
+            {prices.isError ? (
+              <Alert tone="info">
+                The last prices could not be loaded, so price changes are not shown. You can still
+                continue.
+              </Alert>
+            ) : null}
             {review && !rows.length ? null : (
               <div className="table-scroll mt-1">
                 <table className="table dense bill-lines">
@@ -385,6 +446,7 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
                                   update(r.key, { [field]: e.target.value });
                                 }}
                               />
+                              {field === 'rate' ? <Was change={changeOf.get(r.key)} /> : null}
                             </td>
                           ))}
                           <td className="ta-right">
@@ -447,6 +509,73 @@ function GrnWizard({ draftId: startDraft, saved }: { draftId: number | null; sav
             <p className="muted small mt-1">
               GST is added from each item&apos;s rate in the Item List.
             </p>
+            <div className="bill-total">
+              <label htmlFor="grn-total">Total printed on the supplier&apos;s bill, with GST</label>
+              <input
+                id="grn-total"
+                className="input"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="Optional"
+                value={billTotal}
+                onChange={(e) => {
+                  setBillTotal(e.target.value);
+                }}
+              />
+              {priced ? (
+                <span className="muted small">
+                  The billed quantities come to {formatRupees(expected)} with GST.
+                </span>
+              ) : null}
+            </div>
+            {diff == null ? null : billDiffers(diff) ? (
+              <Alert tone="warning">
+                <strong>The total does not match.</strong> The supplier&apos;s bill is{' '}
+                {formatRupees(Math.abs(diff))} {diff > 0 ? 'more' : 'less'} than these lines. You
+                can still post it: the bill will be marked so it can be checked later.
+              </Alert>
+            ) : (
+              <Alert tone="success">The total matches the supplier&apos;s bill.</Alert>
+            )}
+            {changes.length ? (
+              <div className="price-changes">
+                <h3>Price changes ({changes.length})</h3>
+                <div className="table-scroll bi-scroll">
+                  <table className="table dense">
+                    <thead>
+                      <tr>
+                        <th>Line</th>
+                        <th>Item</th>
+                        <th>Last purchase</th>
+                        <th className="ta-right">Last rate</th>
+                        <th className="ta-right">This bill</th>
+                        <th className="ta-right">Change</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[...changes]
+                        .sort((a, b) => b.rate - b.change.last - (a.rate - a.change.last))
+                        .map((c) => (
+                          <tr key={c.key}>
+                            <td>{c.line}</td>
+                            <td>{c.name}</td>
+                            <td>
+                              {formatDate(c.change.date)}
+                              <div className="cell-sub">{c.change.supplier}</div>
+                            </td>
+                            <td className="ta-right">{formatRupees(c.change.last)}</td>
+                            <td className="ta-right">{formatRupees(c.rate)}</td>
+                            <td className="ta-right">
+                              <Moved change={c.change} />
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : null}
             {supplier?.type === 'INACTIVE' || warnings.length ? (
               <Alert tone="warning">
                 This bill goes to the owner for approval before stock moves:{' '}

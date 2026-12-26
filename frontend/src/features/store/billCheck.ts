@@ -109,11 +109,24 @@ export function stageOf(l: Line, today: string): Stage {
 
 export function missing(d: NewDetails): (keyof NewDetails)[] {
   const need: (keyof NewDetails)[] = ['name', 'unit', 'gst', 'reorder'];
-  if (d.type !== 'GENERAL') need.push('generic', 'manufacturer');
+  if (d.type !== 'GENERAL') need.push('manufacturer');
   if (d.type === 'MEDICINE') need.push('strength');
   return need.filter((k) =>
     k === 'reorder' ? !/^(\d{1,7}(\.\d{1,3})?)?$/.test(d.reorder.trim()) : d[k].trim() === '',
   );
+}
+
+export type FillMode = 'blank' | 'selected' | 'all';
+
+/** Gives many new items the same values. Only "blank" leaves alone what is already there. */
+export function fill(
+  d: NewDetails,
+  values: Pick<NewDetails, 'gst' | 'unit' | 'reorder'>,
+  mode: FillMode,
+): NewDetails {
+  const pick = (field: 'gst' | 'unit' | 'reorder') =>
+    values[field] === '' || (mode === 'blank' && d[field].trim() !== '') ? d[field] : values[field];
+  return { ...d, gst: pick('gst'), unit: pick('unit'), reorder: pick('reorder') };
 }
 
 export const sameName = (a: string, b: string) =>

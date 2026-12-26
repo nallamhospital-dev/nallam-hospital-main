@@ -37,6 +37,9 @@ export interface Grn {
   subtotal: number;
   tax: number;
   total: number;
+  /** Printed on the supplier's bill, and how far it is from the entered lines. */
+  billTotal: number | null;
+  billDiff: number | null;
   exceptions: string | null;
   status: GrnStatus;
   createdAt: string;
@@ -52,10 +55,19 @@ export interface GrnRow {
   invoiceNo: string;
   invoiceDate: string;
   total: number;
+  billDiff: number | null;
   status: GrnStatus;
   exceptions: string | null;
   createdAt: string;
   createdBy: string;
+}
+
+export interface Price {
+  itemId: number;
+  gstPct: number;
+  lastRate: number | null;
+  lastDate: string | null;
+  lastSupplier: string | null;
 }
 
 export interface NewGrnLine {
@@ -173,8 +185,11 @@ export const receiveGrn = (body: {
   invoiceNo: string;
   invoiceDate: string;
   docsNote: string;
+  billTotal: string | null;
   lines: NewGrnLine[];
 }) => apiFetch<Grn>('/api/v1/store/grns', { method: 'POST', body });
+export const fetchPrices = (ids: number[]) =>
+  apiFetch<Price[]>(`/api/v1/store/items/prices?ids=${ids.join(',')}`);
 export const fetchGrns = (from: string, to: string) =>
   apiFetch<GrnRow[]>(`/api/v1/store/grns?${new URLSearchParams({ from, to }).toString()}`);
 export const fetchGrn = (id: string) =>

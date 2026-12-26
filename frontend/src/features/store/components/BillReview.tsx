@@ -9,12 +9,14 @@ import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { addItems, problem, rememberNames, STORE_KEY, ymd, type Option } from '../api';
 import {
+  fill,
   issues,
   missing,
   newItem,
   sameName,
   stageOf,
   type Field,
+  type FillMode,
   type Line,
   type NewDetails,
   type Stage,
@@ -159,11 +161,15 @@ const ChooseCard = memo(function ChooseCard({
 
 const NewRow = memo(function NewRow({
   line,
+  selected,
+  onSelect,
   patch,
   onPaste,
   onRemove,
 }: {
   line: Line;
+  selected: boolean;
+  onSelect: (key: number, on: boolean) => void;
   patch: Patch;
   onPaste: (key: number, field: keyof NewDetails, values: string[]) => void;
   onRemove: (key: number) => void;
@@ -213,6 +219,14 @@ const NewRow = memo(function NewRow({
   return (
     <tr>
       <td className="bi-state">
+        <input
+          type="checkbox"
+          aria-label={`Select ${line.row.name}`}
+          checked={selected}
+          onChange={(e) => {
+            onSelect(line.key, e.target.checked);
+          }}
+        />
         {gaps.length ? (
           <span className="bi-dot" title={`${String(gaps.length)} to fill`} />
         ) : (
@@ -280,7 +294,9 @@ function NewItems({
   const [gst, setGst] = useState('');
   const [unit, setUnit] = useState('');
   const [reorder, setReorder] = useState('');
+  const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set());
   const unique = lines.filter((l, i) => lines.findIndex((x) => sameBill(x, l)) === i);
+  const selected = unique.filter((l) => ticked.has(l.key));
   const complete = unique.filter((l) => missing(l.fresh).length === 0);
   const save = useMutation({
     mutationFn: async (wanted: Line[]) => ({
@@ -315,6 +331,26 @@ function NewItems({
     },
   });
 
+  const onSelect = useCallback((key: number, on: boolean) => {
+    setTicked((old) => {
+      const next = new Set(old);
+      if (on) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, []);
+  const fillLines = (mode: FillMode) => {
+    const from = mode === 'selected' ? selected : unique;
+    setLines((xs) =>
+      xs.map((x) =>
+        !x.item && x.isNew && from.some((l) => sameBill(l, x))
+          ? { ...x, fresh: fill(x.fresh, { gst, unit, reorder }, mode) }
+          : x,
+      ),
+    );
+  };
+  const nothing = !gst && !unit && !reorder;
+
   const onPaste = useCallback(
     (key: number, field: keyof NewDetails, values: string[]) => {
       const keys = unique.map((l) => l.key);
@@ -346,10 +382,10 @@ function NewItems({
   return (
     <>
       <div className="bi-fill">
-        <strong>Same for all {unique.length}</strong>
+        <strong>Fill many at once</strong>
         <select
           className="input input-sm"
-          aria-label="GST % for all"
+          aria-label="GST % to fill"
           value={gst}
           onChange={(e) => {
             setGst(e.target.value);
@@ -364,7 +400,7 @@ function NewItems({
         </select>
         <select
           className="input input-sm"
-          aria-label="Unit for all"
+          aria-label="Unit to fill"
           value={unit}
           onChange={(e) => {
             setUnit(e.target.value);
@@ -379,7 +415,7 @@ function NewItems({
           className="input input-sm"
           type="number"
           min="0"
-          aria-label="Reorder level for all"
+          aria-label="Reorder level to fill"
           placeholder="Reorder level"
           value={reorder}
           onChange={(e) => {
@@ -388,31 +424,39 @@ function NewItems({
         />
         <Button
           size="sm"
-          disabled={!gst && !unit && !reorder}
+          variant="primary"
+          disabled={nothing}
+          title="Only the empty boxes. What is already filled stays."
           onClick={() => {
-            const keys = new Set(lines.map((l) => l.key));
-            setLines((xs) =>
-              xs.map((x) =>
-                keys.has(x.key)
-                  ? {
-                      ...x,
-                      fresh: {
-                        ...x.fresh,
-                        gst: gst || x.fresh.gst,
-                        unit: unit || x.fresh.unit,
-                        reorder: reorder || x.fresh.reorder,
-                      },
-                    }
-                  : x,
-              ),
-            );
+            fillLines('blank');
           }}
         >
-          Fill all
+          Fill blanks
+        </Button>
+        <Button
+          size="sm"
+          disabled={nothing || selected.length === 0}
+          title="Replaces the values in the rows you ticked"
+          onClick={() => {
+            fillLines('selected');
+          }}
+        >
+          Fill selected ({selected.length})
+        </Button>
+        <Button
+          size="sm"
+          disabled={nothing}
+          title="Replaces the values in every row"
+          onClick={() => {
+            fillLines('all');
+          }}
+        >
+          Fill all ({unique.length})
         </Button>
         <span className="muted small">
-          Tip: copy a column from Excel and paste it into the first box. It fills downwards. Reorder
-          level can stay blank: it is saved as 0 (no low-stock warning).
+          Fill blanks keeps what is already there. Fill selected and Fill all replace it. Tip: copy
+          a column from Excel and paste it into the first box. It fills downwards. Reorder level can
+          stay blank: it is saved as 0 (no low-stock warning).
         </span>
       </div>
       {save.error ? <Alert tone="danger">{problem(save.error)}</Alert> : null}
@@ -420,10 +464,19 @@ function NewItems({
         <table className="table dense bi-new">
           <thead>
             <tr>
-              <th aria-label="Complete" />
+              <th className="bi-state">
+                <input
+                  type="checkbox"
+                  aria-label="Select all new items"
+                  checked={unique.length > 0 && selected.length === unique.length}
+                  onChange={(e) => {
+                    setTicked(new Set(e.target.checked ? unique.map((l) => l.key) : []));
+                  }}
+                />
+              </th>
               <th>Item name *</th>
               <th>Type</th>
-              <th>Generic name *</th>
+              <th>Generic name</th>
               <th>Strength *</th>
               <th>Manufacturer *</th>
               <th>Form</th>
@@ -435,7 +488,15 @@ function NewItems({
           </thead>
           <tbody>
             {unique.map((l) => (
-              <NewRow key={l.key} line={l} patch={patch} onPaste={onPaste} onRemove={onRemove} />
+              <NewRow
+                key={l.key}
+                line={l}
+                selected={ticked.has(l.key)}
+                onSelect={onSelect}
+                patch={patch}
+                onPaste={onPaste}
+                onRemove={onRemove}
+              />
             ))}
           </tbody>
         </table>

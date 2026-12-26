@@ -25,6 +25,18 @@ describe('ReceiveStockPage', () => {
         status: 200,
         body: [{ id: 9, code: 'MED-1', name: 'Paracetamol 500mg', type: 'MEDICINE', unit: 'TAB' }],
       },
+      'GET /api/v1/store/items/prices?ids=9': {
+        status: 200,
+        body: [
+          {
+            itemId: 9,
+            gstPct: 12,
+            lastRate: 1.6,
+            lastDate: '2026-11-02',
+            lastSupplier: 'Salem Pharma',
+          },
+        ],
+      },
       'POST /api/v1/store/grns': {
         status: 201,
         body: { id: 4, grnNo: 'GRN-2026-0001', status: 'POSTED', lines: [] },
@@ -42,14 +54,25 @@ describe('ReceiveStockPage', () => {
     await userEvent.type(screen.getByLabelText('Invoice qty for Paracetamol 500mg'), '100');
     await userEvent.type(screen.getByLabelText('Received qty for Paracetamol 500mg'), '100');
     await userEvent.type(screen.getByLabelText('Rate for Paracetamol 500mg'), '2');
+    expect(await screen.findByText('1 price has changed')).toBeInTheDocument();
+    expect(screen.getByText('▲ 25%')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Next: Check & Post/ }));
     expect(screen.getByText(/adds the stock to the Central Store at once/)).toBeInTheDocument();
+    expect(screen.getByText('Salem Pharma')).toBeInTheDocument();
+    const total = screen.getByLabelText(/Total printed on the supplier/);
+    await userEvent.type(total, '224');
+    expect(screen.getByText(/The total matches/)).toBeInTheDocument();
+    await userEvent.clear(total);
+    await userEvent.type(total, '1224');
+    expect(screen.getByText('The total does not match.')).toBeInTheDocument();
+    expect(screen.getByText(/₹1,000.00 more than these lines/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Post to Central Store/ }));
     expect(await screen.findByText('GRN page')).toBeInTheDocument();
     const post = calls.find((c) => c.method === 'POST' && c.path === '/api/v1/store/grns');
     expect(post?.body).toMatchObject({
       supplierId: 3,
       invoiceNo: 'INV-77',
+      billTotal: '1224.00',
       lines: [
         {
           itemId: 9,
@@ -121,12 +144,11 @@ describe('ReceiveStockPage', () => {
     expect(screen.getByRole('button', { name: /Next: Check & Post/ })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: /Pan 40/ }));
 
-    await userEvent.type(screen.getByLabelText('Generic name for Zincovit Tablet'), 'Multivitamin');
     await userEvent.type(screen.getByLabelText('Strength for Zincovit Tablet'), 'x');
     await userEvent.type(screen.getByLabelText('Manufacturer for Zincovit Tablet'), 'Apex');
-    await userEvent.selectOptions(screen.getByLabelText('GST % for all'), '5');
-    await userEvent.type(screen.getByLabelText('Reorder level for all'), '20');
-    await userEvent.click(screen.getByRole('button', { name: 'Fill all' }));
+    await userEvent.selectOptions(screen.getByLabelText('GST % to fill'), '5');
+    await userEvent.type(screen.getByLabelText('Reorder level to fill'), '20');
+    await userEvent.click(screen.getByRole('button', { name: 'Fill blanks' }));
     await userEvent.click(screen.getByRole('button', { name: /Add 1 to Item List/ }));
 
     expect(await screen.findByText('4 of 5 items are ready')).toBeInTheDocument();

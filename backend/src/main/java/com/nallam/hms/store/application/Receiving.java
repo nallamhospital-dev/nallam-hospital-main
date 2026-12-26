@@ -65,6 +65,7 @@ public class Receiving {
       String invoiceNo,
       LocalDate invoiceDate,
       String docsNote,
+      BigDecimal billTotal,
       List<NewLine> lines) {}
 
   private final GrnStore store;
@@ -131,6 +132,7 @@ public class Receiving {
     List<GrnStore.Line> rows = new ArrayList<>();
     BigDecimal subtotal = BigDecimal.ZERO;
     BigDecimal tax = BigDecimal.ZERO;
+    BigDecimal billed = BigDecimal.ZERO;
     int no = 1;
     for (NewLine l : in.lines()) {
       ItemRef item = items.get(l.itemId());
@@ -154,6 +156,9 @@ public class Receiving {
       BigDecimal amount = GrnRules.amount(l.receivedQty(), l.rate());
       subtotal = subtotal.add(amount);
       tax = tax.add(GrnRules.tax(amount, item.gstPct()));
+      // The supplier's printed total counts what was billed, not what arrived.
+      BigDecimal onBill = GrnRules.amount(l.invoiceQty(), l.rate());
+      billed = billed.add(onBill).add(GrnRules.tax(onBill, item.gstPct()));
       rows.add(
           new GrnStore.Line(
               no,
@@ -189,6 +194,8 @@ public class Receiving {
                     subtotal,
                     tax,
                     total,
+                    in.billTotal(),
+                    in.billTotal() == null ? null : in.billTotal().subtract(billed),
                     exceptions.isEmpty() ? null : String.join("; ", exceptions),
                     exceptions.isEmpty() ? "POSTED" : "PENDING_APPROVAL",
                     null,
@@ -210,6 +217,8 @@ public class Receiving {
             rows.size(),
             "total",
             total.toPlainString(),
+            "billTotal",
+            in.billTotal() == null ? "" : in.billTotal().toPlainString(),
             "exceptions",
             exceptions.size()));
     if (exceptions.isEmpty()) {
@@ -319,6 +328,8 @@ public class Receiving {
         h.subtotal(),
         h.tax(),
         h.total(),
+        h.billTotal(),
+        h.billDiff(),
         h.exceptions(),
         h.status(),
         h.createdAt(),
@@ -365,10 +376,33 @@ public class Receiving {
                     h.invoiceNo(),
                     h.invoiceDate(),
                     h.total(),
+                    h.billDiff(),
                     h.status(),
                     h.exceptions(),
                     h.createdAt(),
                     names.getOrDefault(h.createdBy(), "")))
+        .toList();
+  }
+
+  /** For the price change alert and the bill total on Receive Stock, before anything is posted. */
+  @Transactional(readOnly = true)
+  public List<StoreViews.Price> prices(Set<Long> itemIds) {
+    Map<Long, GrnStore.LastPrice> last =
+        store.lastPrices(itemIds).stream()
+            .collect(Collectors.toMap(GrnStore.LastPrice::itemId, Function.identity()));
+    Map<Long, String> suppliers =
+        catalog.suppliers().stream().collect(Collectors.toMap(SupplierRef::id, SupplierRef::name));
+    return catalog.items(itemIds).stream()
+        .map(
+            i -> {
+              GrnStore.LastPrice p = last.get(i.id());
+              return new StoreViews.Price(
+                  i.id(),
+                  i.gstPct(),
+                  p == null ? null : p.rate(),
+                  p == null ? null : p.invoiceDate(),
+                  p == null ? null : suppliers.get(p.supplierId()));
+            })
         .toList();
   }
 
