@@ -196,7 +196,8 @@
   letter-spacing: 0.1em;
 }
 
-@media (max-width: 860px) {
+/* Screens only: paper is narrower than this too, and the phone layout made every bill far too tall. */
+@media screen and (max-width: 860px) {
   .pk-sheet {
     width: auto;
     min-height: 0;
@@ -239,9 +240,49 @@
     top: 0;
     width: 100%;
   }
+  /* A short bill must fit half an A4 page (QA bug 6). */
   .pk-sheet {
     box-shadow: none;
     margin: 0;
+    min-height: 0;
+    padding: 7mm 12mm 0;
+    line-height: 1.35;
+  }
+  .pk-hd {
+    padding-bottom: 6px;
+  }
+  .pk-hd img {
+    height: 50px;
+  }
+  .pk-ttl h1 {
+    margin-bottom: 2px;
+  }
+  .pk-facts {
+    margin: 7px 0 8px;
+  }
+  .pk-items th,
+  .pk-table th {
+    padding: 4px 6px;
+  }
+  .pk-items td {
+    padding: 2px 6px;
+  }
+  .pk-table td {
+    padding: 4px 6px;
+  }
+  .pk-sum {
+    margin-top: 7px;
+  }
+  .pk-words,
+  .pk-note {
+    margin: 6px 0;
+  }
+  .pk-grow {
+    min-height: 0;
+  }
+  .pk-ft {
+    margin-top: 6px;
+    padding-top: 5px;
   }
 }
 .pk-total-line {
