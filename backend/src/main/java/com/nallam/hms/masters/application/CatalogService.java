@@ -207,9 +207,6 @@ public class CatalogService {
     String generic = MasterRules.text(in.genericName());
     String strength = MasterRules.text(in.strength());
     String maker = MasterRules.text(in.manufacturer());
-    if (!general && generic == null) {
-      throw new BusinessRuleException(MasterError.GENERIC_REQUIRED);
-    }
     if ("MEDICINE".equals(type) && strength == null) {
       throw new BusinessRuleException(MasterError.STRENGTH_REQUIRED);
     }

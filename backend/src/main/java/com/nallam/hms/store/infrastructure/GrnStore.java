@@ -5,6 +5,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.dao.DuplicateKeyException;
@@ -28,6 +29,8 @@ public class GrnStore {
       BigDecimal subtotal,
       BigDecimal tax,
       BigDecimal total,
+      BigDecimal billTotal,
+      BigDecimal billDiff,
       String exceptions,
       String status,
       Long approvalId,
@@ -50,9 +53,11 @@ public class GrnStore {
       BigDecimal amount,
       Long batchId) {}
 
+  public record LastPrice(long itemId, BigDecimal rate, LocalDate invoiceDate, long supplierId) {}
+
   private static final String COLUMNS =
       "id, grn_no, supplier_id, invoice_no, invoice_date, location_id, docs_note, subtotal, tax,"
-          + " total, exceptions, status, approval_id, created_at, created_by, posted_at, version";
+          + " total, bill_total, bill_diff, exceptions, status, approval_id, created_at, created_by, posted_at, version";
 
   private final JdbcClient jdbc;
 
@@ -67,10 +72,10 @@ public class GrnStore {
       jdbc.sql(
               """
               INSERT INTO grns (grn_no, supplier_id, invoice_no, invoice_key, invoice_date,
-                location_id, docs_note, subtotal, tax, total, exceptions, status, created_at,
-                created_by, posted_at, business_date)
+                location_id, docs_note, subtotal, tax, total, bill_total, bill_diff, exceptions,
+                status, created_at, created_by, posted_at, business_date)
               VALUES (:no, :supplier, :invoice, :invoice, :invoiceDate, :place, :docs, :subtotal,
-                :tax, :total, :exceptions, :status, :at, :by, :posted, :day)
+                :tax, :total, :billTotal, :billDiff, :exceptions, :status, :at, :by, :posted, :day)
               """)
           .param("no", h.grnNo())
           .param("supplier", h.supplierId())
@@ -81,6 +86,8 @@ public class GrnStore {
           .param("subtotal", h.subtotal())
           .param("tax", h.tax())
           .param("total", h.total())
+          .param("billTotal", h.billTotal())
+          .param("billDiff", h.billDiff())
           .param("exceptions", h.exceptions())
           .param("status", h.status())
           .param("at", h.createdAt())
@@ -153,6 +160,32 @@ public class GrnStore {
         .list();
   }
 
+  /** What each item cost on the newest posted bill, whoever supplied it. */
+  public List<LastPrice> lastPrices(Collection<Long> itemIds) {
+    if (itemIds.isEmpty()) {
+      return List.of();
+    }
+    return jdbc.sql(
+            """
+            SELECT item_id, rate, invoice_date, supplier_id FROM (
+              SELECT l.item_id, l.rate, g.invoice_date, g.supplier_id,
+                ROW_NUMBER() OVER (PARTITION BY l.item_id
+                  ORDER BY g.posted_at DESC, g.id DESC, l.line_no DESC) AS newest
+              FROM grn_lines l JOIN grns g ON g.id = l.grn_id
+              WHERE g.status = 'POSTED' AND l.item_id IN (:ids)) p
+            WHERE newest = 1
+            """)
+        .param("ids", itemIds)
+        .query(
+            (rs, row) ->
+                new LastPrice(
+                    rs.getLong(1),
+                    rs.getBigDecimal(2),
+                    rs.getObject(3, LocalDate.class),
+                    rs.getLong(4)))
+        .list();
+  }
+
   public void setLineBatch(long grnId, int lineNo, long batchId) {
     jdbc.sql("UPDATE grn_lines SET batch_id = :b WHERE grn_id = :g AND line_no = :n")
         .param("b", batchId)
@@ -216,6 +249,8 @@ public class GrnStore {
         rs.getBigDecimal("subtotal"),
         rs.getBigDecimal("tax"),
         rs.getBigDecimal("total"),
+        rs.getBigDecimal("bill_total"),
+        rs.getBigDecimal("bill_diff"),
         rs.getString("exceptions"),
         rs.getString("status"),
         (Long) rs.getObject("approval_id", Long.class),

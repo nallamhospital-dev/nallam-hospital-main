@@ -299,6 +299,66 @@ class StoreIT {
   }
 
   @Test
+  void aWrongBillTotalIsOnlyMarkedAndTheLastPriceComesFromPostedBills() throws Exception {
+    Person store = person("STORE_INCHARGE");
+    long med = item(store.user(), "MEDICINE", "0");
+    long sup = supplier(store.user(), "ACTIVE");
+    String expiry = LocalDate.now().plusYears(2).toString();
+    String prices = "/api/v1/store/items/prices?ids=" + med;
+    store
+        .browser()
+        .get(prices)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].gstPct").value(12.0))
+        .andExpect(jsonPath("$[0].lastRate").isEmpty());
+
+    Map<String, Object> bill =
+        new HashMap<>(
+            grn(sup, "INV-" + unique(), List.of(line(med, "p1", expiry, 100, 95, "2.00"))));
+    bill.put("billTotal", "1224.00");
+    ResultActions made =
+        store
+            .browser()
+            .post("/api/v1/store/grns", bill)
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.status").value("POSTED"))
+            .andExpect(jsonPath("$.total").value(212.8))
+            .andExpect(jsonPath("$.billTotal").value(1224.0))
+            .andExpect(jsonPath("$.billDiff").value(1000.0));
+    int id = read(made, "$.id");
+    assertThat(qtyAt("CENTRAL_STORE", med)).isEqualByComparingTo("95");
+    // Other tests move the shared clock forward, so the bill may be dated days ahead.
+    String later = LocalDate.now().plusDays(60).toString();
+    store
+        .browser()
+        .get("/api/v1/store/grns?from=" + LocalDate.now().minusDays(1) + "&to=" + later)
+        .andExpect(jsonPath("$[?(@.id == " + id + ")].billDiff").value(1000.0));
+
+    String shortDated = LocalDate.now().plusDays(10).toString();
+    store
+        .browser()
+        .post(
+            "/api/v1/store/grns",
+            grn(sup, "INV-" + unique(), List.of(line(med, "p2", shortDated, 10, 10, "9.00"))))
+        .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
+        .andExpect(jsonPath("$.billDiff").isEmpty());
+    store.browser().get(prices).andExpect(jsonPath("$[0].lastRate").value(2.0));
+    store
+        .browser()
+        .post(
+            "/api/v1/store/grns",
+            grn(sup, "INV-" + unique(), List.of(line(med, "p3", expiry, 10, 10, "2.50"))))
+        .andExpect(status().isCreated());
+    store
+        .browser()
+        .get(prices)
+        .andExpect(jsonPath("$[0].lastRate").value(2.5))
+        .andExpect(
+            jsonPath("$[0].lastSupplier").value(org.hamcrest.Matchers.startsWith("Supplier")));
+    person("RECEPTION").browser().get(prices).andExpect(status().isForbidden());
+  }
+
+  @Test
   void otherRolesCannotReceiveOrMoveStock() throws Exception {
     Person reception = person("RECEPTION");
     reception.browser().get("/api/v1/store/shelf/CENTRAL_STORE").andExpect(status().isForbidden());

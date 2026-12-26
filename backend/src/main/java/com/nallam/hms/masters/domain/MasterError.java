@@ -34,7 +34,6 @@ public enum MasterError implements ErrorCode {
       HttpStatus.UNPROCESSABLE_CONTENT,
       "Only an account whose role can consult (op.consult) can be linked to a doctor."),
   LOGIN_TAKEN(HttpStatus.CONFLICT, "That login is already linked to another doctor."),
-  GENERIC_REQUIRED(HttpStatus.UNPROCESSABLE_CONTENT, "Enter the generic name."),
   STRENGTH_REQUIRED(HttpStatus.UNPROCESSABLE_CONTENT, "Enter the strength of the medicine."),
   MAKER_REQUIRED(HttpStatus.UNPROCESSABLE_CONTENT, "Enter the manufacturer."),
   BAD_GST(HttpStatus.UNPROCESSABLE_CONTENT, "GST must be 0, 5, 12, 18 or 28 per cent."),

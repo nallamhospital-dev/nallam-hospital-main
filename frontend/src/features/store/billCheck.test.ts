@@ -1,5 +1,5 @@
 import type { Option } from './api';
-import { issues, missing, newItem, stageOf, toLines, type NewDetails } from './billCheck';
+import { fill, issues, missing, newItem, stageOf, toLines, type NewDetails } from './billCheck';
 import { readBillText, type BillRow } from './billFile';
 
 const TODAY = '2026-12-26';
@@ -46,16 +46,27 @@ describe('stages', () => {
   });
 });
 
+describe('fill', () => {
+  const [line] = toLines([good], [{ how: null, item: null, suggestions: [] }]);
+  const d = line?.fresh as NewDetails;
+  const values = { gst: '12', unit: 'Bottle', reorder: '10' };
+
+  it('fills only the blank boxes, or replaces what is there when asked to', () => {
+    expect(fill(d, values, 'blank')).toMatchObject({ gst: '5', unit: 'Strip', reorder: '10' });
+    expect(fill(d, values, 'all')).toMatchObject(values);
+    expect(fill(d, { ...values, gst: '' }, 'selected')).toMatchObject({ gst: '5', unit: 'Bottle' });
+  });
+});
+
 describe('new items', () => {
   it('takes from the bill only what it says and asks for the rest', () => {
     const [line] = toLines([good], [{ how: null, item: null, suggestions: [] }]);
     const d = line?.fresh as NewDetails;
     expect(d).toMatchObject({ form: 'Tablet', unit: 'Strip', gst: '5', reorder: '' });
-    expect(missing(d)).toEqual(['generic', 'manufacturer', 'strength']);
+    expect(missing(d)).toEqual(['manufacturer', 'strength']);
     const full = {
       ...d,
       reorder: '20',
-      generic: 'Paracetamol',
       manufacturer: 'M',
       strength: '650 mg',
     };

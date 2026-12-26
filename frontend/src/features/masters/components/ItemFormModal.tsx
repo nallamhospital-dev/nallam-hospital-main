@@ -92,7 +92,6 @@ function initial(item: Item | null, type: ItemType): ItemRequest {
 function problemOf(f: ItemRequest): string | null {
   const general = f.itemType === 'GENERAL';
   if (!f.brandName.trim()) return 'Enter the item name.';
-  if (!general && !f.genericName.trim()) return 'Enter the generic name.';
   if (f.itemType === 'MEDICINE' && !f.strength.trim()) return 'Enter the strength of the medicine.';
   if (!general && !f.manufacturer.trim()) return 'Enter the manufacturer.';
   if (!Number.isInteger(f.conversion) || f.conversion < 1)
@@ -245,7 +244,7 @@ export function ItemFormModal({
         </Field>
         {general ? null : (
           <>
-            <Field className="col-4" label={<>Generic Name {req}</>} htmlFor="item-genericName">
+            <Field className="col-4" label="Generic Name" htmlFor="item-genericName">
               {text('genericName', 160)}
             </Field>
             <Field className="col-8" label="Composition" htmlFor="item-composition">

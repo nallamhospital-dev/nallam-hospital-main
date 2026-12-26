@@ -7,6 +7,7 @@ import { Alert } from '@/shared/ui/Alert';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Spinner } from '@/shared/ui/Spinner';
+import { billDiffers } from '../billMoney';
 import {
   docUrl,
   fetchDocs,
@@ -65,6 +66,13 @@ export function GrnPage() {
         <Alert tone={g.status === 'POSTED' ? 'info' : 'warning'}>
           {g.status === 'POSTED' ? 'Approved by the owner: ' : 'Needs the owner: '}
           {g.exceptions}
+        </Alert>
+      ) : null}
+      {g.billTotal != null && billDiffers(g.billDiff) ? (
+        <Alert tone="warning">
+          <strong>Bill total does not match.</strong> The supplier&apos;s bill says{' '}
+          {formatRupees(g.billTotal)}, which is {formatRupees(Math.abs(g.billDiff))}{' '}
+          {g.billDiff > 0 ? 'more' : 'less'} than the billed quantities below come to with GST.
         </Alert>
       ) : null}
       <section className="card mt-2">

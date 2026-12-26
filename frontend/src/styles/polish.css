@@ -201,7 +201,7 @@
   background-position: right 5px center;
 }
 .bi-new th:nth-child(1) {
-  width: 26px;
+  width: 48px;
 }
 .bi-new th:nth-child(2) {
   width: 176px;
@@ -274,6 +274,39 @@
 }
 .bill-lines th:nth-child(10) {
   width: 48px;
+}
+.price-was {
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.price-up,
+.price-down {
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--h-red);
+}
+.price-down {
+  color: var(--h-green);
+}
+.price-changes {
+  margin-top: 14px;
+}
+.bill-total {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.bill-total .input {
+  width: 150px;
+}
+.bi-state .bi-ok,
+.bi-state .bi-dot {
+  display: inline-block;
+  margin-left: 8px;
+  vertical-align: middle;
 }
 .bi-ok {
   width: 16px;

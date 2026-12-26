@@ -8,11 +8,14 @@ import com.nallam.hms.store.application.StoreQueries;
 import com.nallam.hms.store.application.StoreViews;
 import com.nallam.hms.store.application.Transfers;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -45,6 +48,7 @@ class StoreController {
       @Size(max = 40) String invoiceNo,
       LocalDate invoiceDate,
       @Size(max = 200) String docsNote,
+      @DecimalMin("0") @Digits(integer = 12, fraction = 2) BigDecimal billTotal,
       @NotNull @Size(min = 1, max = 200) List<@Valid @NotNull GrnLineForm> lines) {}
 
   record TransferLineForm(long batchId, @NotNull BigDecimal qty) {}
@@ -86,6 +90,12 @@ class StoreController {
     return queries.items(q);
   }
 
+  @GetMapping("/items/prices")
+  @PreAuthorize("hasAuthority('grn.create')")
+  List<StoreViews.Price> prices(@RequestParam @Size(min = 1, max = 200) Set<Long> ids) {
+    return receiving.prices(ids);
+  }
+
   @GetMapping("/suppliers")
   @PreAuthorize("hasAuthority('grn.create')")
   List<StoreViews.Option> suppliers() {
@@ -102,6 +112,7 @@ class StoreController {
             f.invoiceNo(),
             f.invoiceDate(),
             f.docsNote(),
+            f.billTotal(),
             f.lines().stream()
                 .map(
                     l ->
