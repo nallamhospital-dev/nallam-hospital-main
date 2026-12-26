@@ -248,6 +248,10 @@
     padding: 7mm 12mm 0;
     line-height: 1.35;
   }
+  .pk-sheet.pk-full {
+    min-height: 296mm;
+    padding-bottom: 6mm;
+  }
   .pk-hd {
     padding-bottom: 6px;
   }

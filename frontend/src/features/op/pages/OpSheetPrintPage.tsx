@@ -65,7 +65,7 @@ export function OpSheetPrintPage() {
         </Link>
       </div>
       <div className="pk-print">
-        <PrintSheet>
+        <PrintSheet full>
           <PrintHeader
             title={isRx ? 'PRESCRIPTION' : 'OP SHEET'}
             unit="Outpatient Department"

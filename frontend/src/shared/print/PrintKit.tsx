@@ -8,9 +8,13 @@ import { usePrintProfile } from './printProfile';
   piece here and every document follows; wording and hospital details come from Settings.
 */
 
-/** One A4 sheet. Only `.pk-print` is printed; the app around it is hidden by print.css. */
-export function PrintSheet({ children }: { children: ReactNode }) {
-  return <article className="pk-sheet">{children}</article>;
+/**
+ * One A4 sheet. `full` keeps the whole page (doctors write on the OP sheet); bills end where their
+ * text ends, so a short one fits half a page. Only `.pk-print` is printed; the app around it is hidden by
+ * print.css.
+ */
+export function PrintSheet({ children, full = false }: { children: ReactNode; full?: boolean }) {
+  return <article className={full ? 'pk-sheet pk-full' : 'pk-sheet'}>{children}</article>;
 }
 
 export function PrintHeader({ title, unit, copy }: { title: string; unit: string; copy?: string }) {
