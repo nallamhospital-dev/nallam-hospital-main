@@ -52,6 +52,12 @@ class ServiceController {
         .toList();
   }
 
+  @GetMapping("/advising-doctors")
+  @PreAuthorize("hasAuthority('service.request')")
+  List<ServiceCounter.AdvisingDoctor> advisingDoctors() {
+    return counter.advisingDoctors();
+  }
+
   @PostMapping("/requests")
   @Idempotent
   @ResponseStatus(HttpStatus.CREATED)

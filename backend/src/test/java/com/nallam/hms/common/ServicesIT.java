@@ -358,6 +358,84 @@ class ServicesIT {
         .andExpect(jsonPath("$.code").value("NOT_WITHDRAWABLE"));
   }
 
+  /** A doctor in the master; {@code active} false hides it from the Doctor field. */
+  private long doctor(String name, boolean active) {
+    String dep = Long.toString(System.nanoTime(), 36).toUpperCase(java.util.Locale.ROOT);
+    dep = dep.substring(dep.length() - 4);
+    jdbc.sql("INSERT INTO departments (code, name) VALUES (:c, :n)")
+        .param("c", dep)
+        .param("n", "Dept " + dep)
+        .update();
+    long fee = tariff("Fee " + name, "CONSULTATION", "300.00");
+    jdbc.sql(
+            """
+            INSERT INTO doctors (department_id, name, fee_new_tariff_id, fee_revisit_tariff_id,
+              ip_visit_tariff_id, active)
+            SELECT id, :n, :f, :f, :f, :a FROM departments WHERE code = :c
+            """)
+        .param("n", name)
+        .param("f", fee)
+        .param("a", active)
+        .param("c", dep)
+        .update();
+    return jdbc.sql("SELECT id FROM doctors WHERE name = :n")
+        .param("n", name)
+        .query(Long.class)
+        .single();
+  }
+
+  @Test
+  void aRequestNamesTheAdvisingDoctorFromTheMaster() throws Exception {
+    Person counter = person("SERVICE_COUNTER");
+    Person reception = person("RECEPTION");
+    long patientId = patient(reception);
+    long ecg = tariff("ECG doc " + System.nanoTime(), "INVESTIGATION", "300.00");
+    String name = "Dr Advising " + System.nanoTime();
+    long doctorId = doctor(name, true);
+    String retired = "Dr Retired " + System.nanoTime();
+    doctor(retired, false);
+
+    String list =
+        counter
+            .browser()
+            .get("/api/v1/orders/advising-doctors")
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(list).contains(name).doesNotContain(retired);
+    reception.browser().get("/api/v1/orders/advising-doctors").andExpect(status().isForbidden());
+
+    counter
+        .browser()
+        .post(
+            "/api/v1/orders/requests",
+            Map.of(
+                "patientId",
+                patientId,
+                "doctorId",
+                doctorId,
+                "lines",
+                List.of(Map.of("tariffId", ecg, "qty", 1))))
+        .andExpect(status().isCreated());
+    reception
+        .browser()
+        .get("/api/v1/orders/advised?patientId=" + patientId)
+        .andExpect(jsonPath("$[0].doctor").value(name));
+    counter
+        .browser()
+        .post(
+            "/api/v1/orders/requests",
+            Map.of(
+                "patientId",
+                patientId,
+                "doctorId",
+                Long.MAX_VALUE,
+                "lines",
+                List.of(Map.of("tariffId", ecg, "qty", 1))))
+        .andExpect(status().isUnprocessableContent());
+  }
+
   @Test
   void rulesAndPermissionsAreCheckedOnTheServer() throws Exception {
     Person reception = person("RECEPTION");
