@@ -29,7 +29,10 @@ import { TokenDisplayPage } from '@/features/op/pages/TokenDisplayPage';
 import { VisitPage } from '@/features/op/pages/VisitPage';
 import { VitalsQueuePage } from '@/features/op/pages/VitalsQueuePage';
 import { LabTestEditorPage } from '@/features/lab/pages/LabTestEditorPage';
+import { LabDisplayPage } from '@/features/lab/pages/LabDisplayPage';
+import { LabLabelsPage } from '@/features/lab/pages/LabLabelsPage';
 import { LabTestsPage } from '@/features/lab/pages/LabTestsPage';
+import { LabWorklistPage } from '@/features/lab/pages/LabWorklistPage';
 import { ServiceCounterPage } from '@/features/services/pages/ServiceCounterPage';
 import { ServiceReconciliationPage } from '@/features/services/pages/ServiceReconciliationPage';
 import { PharmacyInsightsPage } from '@/features/pharmacy/pages/PharmacyInsightsPage';
@@ -209,6 +212,18 @@ export const router = createBrowserRouter([
             element: <ServiceReconciliationPage />,
             handle: meta('Services: Requested vs Billed vs Done'),
           },
+        ],
+      },
+      {
+        element: <RequirePermission code="lab.view" />,
+        children: [
+          { path: '/lab', element: <LabWorklistPage />, handle: meta('Lab Worklist') },
+          {
+            path: '/lab/visits/:id/labels',
+            element: <LabLabelsPage />,
+            handle: meta('Labels & Sheet'),
+          },
+          { path: '/lab/display', element: <LabDisplayPage />, handle: meta('Lab Token Screen') },
         ],
       },
       {
