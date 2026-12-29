@@ -12,6 +12,7 @@ import { Button } from '@/shared/ui/Button';
 import { Modal } from '@/shared/ui/Modal';
 import {
   categoryLabel,
+  fetchAdvisingDoctors,
   requestServices,
   SERVICES_KEY,
   searchRequestable,
@@ -24,6 +25,12 @@ export function RequestServicesDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const [patient, setPatient] = useState<PatientRow | null>(null);
   const [picked, setPicked] = useState<RequestOption[]>([]);
+  const [doctorId, setDoctorId] = useState<number | null>(null);
+  const doctors = useQuery({
+    queryKey: [...SERVICES_KEY, 'advising-doctors'],
+    queryFn: ({ signal }) => fetchAdvisingDoctors(signal),
+    staleTime: 300_000,
+  });
   const [q, setQ] = useState('');
   const needle = useDebouncedValue(q.trim(), 200);
   const options = useQuery({
@@ -37,6 +44,7 @@ export function RequestServicesDialog({ onClose }: { onClose: () => void }) {
       if (!picked.length) throw new Error('Choose at least one service.');
       return requestServices({
         patientId: patient.id,
+        doctorId,
         lines: picked.map((o) => ({ tariffId: o.id, qty: 1 })),
       });
     },
@@ -99,6 +107,24 @@ export function RequestServicesDialog({ onClose }: { onClose: () => void }) {
         ) : (
           <PatientPicker onPick={setPatient} />
         )}
+      </div>
+      <div className="field mt-1">
+        <label htmlFor="svc-doctor">Doctor</label>
+        <select
+          id="svc-doctor"
+          className="input"
+          value={doctorId ?? ''}
+          onChange={(e) => {
+            setDoctorId(e.target.value ? Number(e.target.value) : null);
+          }}
+        >
+          <option value="">Advising doctor</option>
+          {doctors.data?.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name} · {d.department}
+            </option>
+          ))}
+        </select>
       </div>
       <div className="field mt-1">
         <label htmlFor="svc-find">Services</label>

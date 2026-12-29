@@ -85,8 +85,19 @@ export const searchRequestable = (q: string, signal?: AbortSignal) =>
     signal ? { signal } : {},
   );
 
+export interface AdvisingDoctor {
+  id: number;
+  name: string;
+  department: string;
+}
+
+/** Active doctors from the master for the request's Doctor field (K20 C-8). */
+export const fetchAdvisingDoctors = (signal?: AbortSignal) =>
+  apiFetch<AdvisingDoctor[]>('/api/v1/orders/advising-doctors', signal ? { signal } : {});
+
 export const requestServices = (body: {
   patientId: number;
+  doctorId: number | null;
   lines: { tariffId: number; qty: number }[];
 }) =>
   apiFetch<{ orderId: number; orderNo: string; items: number }>('/api/v1/orders/requests', {

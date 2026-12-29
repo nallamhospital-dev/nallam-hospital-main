@@ -57,6 +57,9 @@ public class ServiceCounter {
 
   public record NewRequest(long patientId, Long doctorId, List<RequestLine> lines) {}
 
+  /** A doctor who may be named as advising a request (K20 C-8: always from the doctor master). */
+  public record AdvisingDoctor(long id, String name, String department) {}
+
   public record Created(long orderId, String orderNo, int items) {}
 
   /** One unit of a service or test, as the counter and New Bill show it. */
@@ -144,6 +147,16 @@ public class ServiceCounter {
     this.audit = audit;
     this.notifications = notifications;
     this.clock = clock;
+  }
+
+  /** Active doctors for the Doctor field of a request, by name. */
+  @Transactional(readOnly = true)
+  public List<AdvisingDoctor> advisingDoctors() {
+    return doctors.doctors().stream()
+        .filter(DoctorCatalog.DoctorRef::active)
+        .map(d -> new AdvisingDoctor(d.id(), d.name(), d.departmentName()))
+        .sorted(java.util.Comparator.comparing(AdvisingDoctor::name))
+        .toList();
   }
 
   /** The price-list rows a request may name: counter services and lab tests. */
