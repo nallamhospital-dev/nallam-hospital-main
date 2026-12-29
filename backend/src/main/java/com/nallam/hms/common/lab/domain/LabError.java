@@ -19,7 +19,15 @@ public enum LabError implements ErrorCode {
       HttpStatus.UNPROCESSABLE_CONTENT,
       "Fill the consent for %s: who counselled, counselling done and signed form received."),
   CONSENT_STATE(HttpStatus.CONFLICT, "This visit is not waiting for a consent form."),
-  UNKNOWN_PATIENT(HttpStatus.UNPROCESSABLE_CONTENT, "No such patient.");
+  UNKNOWN_PATIENT(HttpStatus.UNPROCESSABLE_CONTENT, "No such patient."),
+  NOT_CLEARED(
+      HttpStatus.CONFLICT,
+      "Do not collect this sample: %s. Send the patient to the main counter first."),
+  WRONG_LABEL(
+      HttpStatus.UNPROCESSABLE_CONTENT,
+      "This label does not belong to this patient. Check the tube."),
+  NO_CALL(HttpStatus.CONFLICT, "Only a waiting counter token can be called."),
+  CHANGED(HttpStatus.CONFLICT, "This visit changed a moment ago. Reload and try again.");
 
   private final HttpStatus status;
   private final String messageTemplate;
