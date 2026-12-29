@@ -12,4 +12,6 @@ public record PatientRef(
     String mobile,
     String allergies,
     /** NOT_APPLICABLE, DUE or PAID (K04 §3). */
-    String registrationFeeStatus) {}
+    String registrationFeeStatus,
+    /** For age on a given day, e.g. the lab's reference range on the collection date (LR-29). */
+    java.time.LocalDate dob) {}

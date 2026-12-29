@@ -39,6 +39,7 @@ public class LabDeskStore {
       int tubes,
       int collected,
       int onTheWay,
+      int toEnter,
       int version) {}
 
   public record TubeRow(
@@ -71,7 +72,11 @@ public class LabDeskStore {
         (SELECT COUNT(*) FROM lab_samples s
           WHERE s.lab_visit_id = v.id AND s.collected_at IS NOT NULL) AS collected,
         (SELECT COUNT(*) FROM lab_samples s WHERE s.lab_visit_id = v.id
-          AND s.collected_at IS NOT NULL AND s.received_at IS NULL) AS on_the_way
+          AND s.collected_at IS NOT NULL AND s.received_at IS NULL) AS on_the_way,
+        (SELECT COUNT(*) FROM lab_samples s JOIN lab_sample_orders so ON so.sample_id = s.id
+          JOIN order_items i ON i.id = so.order_item_id
+          WHERE s.lab_visit_id = v.id AND s.received_at IS NOT NULL AND i.status <> 'CANCELLED'
+            AND NOT EXISTS (SELECT 1 FROM lab_result_sets r WHERE r.order_item_id = i.id)) AS to_enter
       FROM lab_visits v LEFT JOIN bills b ON b.id = v.bill_id
       """;
 
@@ -86,9 +91,15 @@ public class LabDeskStore {
     return jdbc.sql(
             SELECT
                 + """
-                WHERE v.status = 'OPEN' AND EXISTS (
+                WHERE v.status = 'OPEN' AND (EXISTS (
                   SELECT 1 FROM lab_samples s WHERE s.lab_visit_id = v.id
                     AND (s.collected_at IS NULL OR s.received_at IS NULL))
+                  OR EXISTS (
+                  SELECT 1 FROM lab_samples s JOIN lab_sample_orders so ON so.sample_id = s.id
+                    JOIN order_items i ON i.id = so.order_item_id
+                  WHERE s.lab_visit_id = v.id AND s.received_at IS NOT NULL
+                    AND i.status <> 'CANCELLED'
+                    AND NOT EXISTS (SELECT 1 FROM lab_result_sets r WHERE r.order_item_id = i.id)))
                 ORDER BY v.id
                 LIMIT :max
                 """)
@@ -207,6 +218,7 @@ public class LabDeskStore {
         rs.getInt("tubes"),
         rs.getInt("collected"),
         rs.getInt("on_the_way"),
+        rs.getInt("to_enter"),
         rs.getInt("version"));
   }
 }

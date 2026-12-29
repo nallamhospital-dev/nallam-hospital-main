@@ -76,12 +76,13 @@ public class LabDesk {
       int tubes,
       int collected,
       int onTheWay,
+      int toEnter,
       LocalDateTime waitingSince,
       boolean overTat,
       String billNo,
       int version) {}
 
-  public record Worklist(List<Row> collect, List<Row> receive, List<Row> hold) {}
+  public record Worklist(List<Row> collect, List<Row> receive, List<Row> results, List<Row> hold) {}
 
   public record Visit(
       long id,
@@ -142,10 +143,11 @@ public class LabDesk {
     LocalDateTime now = LocalDateTime.now(clock);
     List<Row> collect = new ArrayList<>();
     List<Row> receive = new ArrayList<>();
+    List<Row> results = new ArrayList<>();
     List<Row> hold = new ArrayList<>();
     for (DeskRow r : rows) {
       Stage stage = LabDeskRules.stage(facts(r));
-      if (stage == Stage.NONE) {
+      if (stage == Stage.NONE && r.toEnter() == 0) {
         continue;
       }
       Row row = row(r, stage, tubes.getOrDefault(r.id(), List.of()), people, now);
@@ -157,13 +159,17 @@ public class LabDesk {
       if (r.onTheWay() > 0) {
         receive.add(row);
       }
+      if (r.toEnter() > 0) {
+        results.add(row);
+      }
     }
     Comparator<Row> queue = LabDeskRules.queue(Row::priority, Row::token, Row::id);
     collect.sort(queue);
     hold.sort(queue);
     receive.sort(
         Comparator.comparing(Row::waitingSince, Comparator.nullsLast(Comparator.naturalOrder())));
-    return new Worklist(collect, receive, hold);
+    results.sort(queue);
+    return new Worklist(collect, receive, results, hold);
   }
 
   @Transactional(readOnly = true)
@@ -307,6 +313,7 @@ public class LabDesk {
         r.tubes(),
         r.collected(),
         r.onTheWay(),
+        r.toEnter(),
         since,
         r.reportDueAt() != null && now.isAfter(r.reportDueAt()),
         r.billNo(),
