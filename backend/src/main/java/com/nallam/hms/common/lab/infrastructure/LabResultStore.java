@@ -50,7 +50,16 @@ public class LabResultStore {
       String reportNo,
       String signerName,
       String signerQualification,
-      String signerRegNo) {}
+      String signerRegNo,
+      Long signatureFileId,
+      Head head,
+      int printCount,
+      int amendmentNo,
+      LocalDateTime amendedAt) {}
+
+  /** The test as it was named and described when the report was signed. */
+  public record Head(
+      String code, String name, String department, String sampleType, String method, String note) {}
 
   public record Call(
       long orderItemId,
@@ -261,7 +270,8 @@ public class LabResultStore {
         .sql(
             """
             SELECT order_item_id, format, entered_by, entered_at, critical, critical_since, version,
-              verified_at, report_no, signer_name, signer_qualification, signer_reg_no
+              verified_at, report_no, signer_name, signer_qualification, signer_reg_no,
+              signature_file_id, report_head, print_count, amendment_no, amended_at
             FROM lab_result_sets WHERE order_item_id IN (:ids)
             """)
         .param("ids", itemIds)
@@ -279,7 +289,12 @@ public class LabResultStore {
                     rs.getString(9),
                     rs.getString(10),
                     rs.getString(11),
-                    rs.getString(12)))
+                    rs.getString(12),
+                    rs.getObject(13, Long.class),
+                    rs.getString(14) == null ? null : JSON.readValue(rs.getString(14), Head.class),
+                    rs.getInt(15),
+                    rs.getInt(16),
+                    rs.getObject(17, LocalDateTime.class)))
         .list()
         .stream()
         .collect(Collectors.toMap(ResultSet::orderItemId, s -> s));
@@ -415,12 +430,13 @@ public class LabResultStore {
   }
 
   /** False when the results changed since {@code version} was read, or are already released. */
-  public boolean verify(long itemId, int version, String reportNo, Signature s, LocalDateTime at) {
+  public boolean verify(
+      long itemId, int version, String reportNo, Signature s, Head head, LocalDateTime at) {
     return jdbc.sql(
                 """
                 UPDATE lab_result_sets SET verified_by = :by, verified_at = :at, report_no = :no,
                   signer_name = :name, signer_qualification = :q, signer_reg_no = :reg,
-                  signature_file_id = :file, version = version + 1
+                  signature_file_id = :file, report_head = :head, version = version + 1
                 WHERE order_item_id = :i AND version = :version AND verified_at IS NULL
                 """)
             .param("by", s.by())
@@ -430,6 +446,7 @@ public class LabResultStore {
             .param("q", s.qualification())
             .param("reg", s.regNo())
             .param("file", s.signatureFileId())
+            .param("head", JSON.writeValueAsString(head))
             .param("i", itemId)
             .param("version", version)
             .update()
@@ -487,12 +504,13 @@ public class LabResultStore {
   }
 
   /** Critical since before {@code limit}, no read-back call since, owner not yet told. */
-  public List<Overdue> overdueCriticals(LocalDateTime limit) {
+  public List<Overdue> overdueCriticals(LocalDateTime limit, LocalDateTime oldest) {
     return jdbc.sql(
             """
             SELECT r.order_item_id, v.id, v.sid, r.critical_since FROM lab_result_sets r
               JOIN lab_visits v ON v.id = r.lab_visit_id
-            WHERE r.critical AND r.critical_since <= :limit AND v.status = 'OPEN'
+            WHERE r.critical AND r.critical_since <= :limit AND r.critical_since > :oldest
+              AND v.status = 'OPEN'
               AND (r.escalated_at IS NULL OR r.escalated_at < r.critical_since)
               AND NOT EXISTS (SELECT 1 FROM lab_critical_calls c
                 WHERE c.order_item_id = r.order_item_id AND c.outcome = 'INFORMED'
@@ -500,6 +518,7 @@ public class LabResultStore {
             ORDER BY r.critical_since LIMIT 100
             """)
         .param("limit", limit)
+        .param("oldest", oldest)
         .query(
             (rs, n) ->
                 new Overdue(

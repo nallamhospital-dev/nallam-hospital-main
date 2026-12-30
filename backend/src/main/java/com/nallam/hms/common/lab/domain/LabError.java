@@ -52,6 +52,23 @@ public enum LabError implements ErrorCode {
   NOT_CRITICAL(HttpStatus.CONFLICT, "This test has no critical value to report by phone."),
   READ_BACK(HttpStatus.UNPROCESSABLE_CONTENT, "Tick read back: the doctor must repeat the value."),
   CALL_TO(HttpStatus.UNPROCESSABLE_CONTENT, "Enter who you spoke to or tried to reach."),
+  NOT_RELEASED(HttpStatus.CONFLICT, "Only a verified report can be amended."),
+  AMEND_REASON(HttpStatus.UNPROCESSABLE_CONTENT, "Give the reason for amending the report."),
+  AMEND_NOTHING(HttpStatus.UNPROCESSABLE_CONTENT, "Change at least one value to amend the report."),
+  REPORT_NOT_READY(
+      HttpStatus.CONFLICT, "Some tests are still waiting; hand over when every test is verified."),
+  BALANCE_DUE(HttpStatus.CONFLICT, "₹%s is due on this bill. Collect it before the hand-over."),
+  HANDED_OVER(HttpStatus.CONFLICT, "This report is already handed over."),
+  HAND_TO_NAME(HttpStatus.UNPROCESSABLE_CONTENT, "Enter the name of the person collecting."),
+  LAB_HANDS_OVER(
+      HttpStatus.FORBIDDEN, "A confidential report is handed over in person by the lab only."),
+  COUNSELLING(
+      HttpStatus.UNPROCESSABLE_CONTENT, "Post-test counselling must be done before the hand-over."),
+  AUTHORISATION(
+      HttpStatus.UNPROCESSABLE_CONTENT,
+      "Someone else is collecting: see the patient's written authorisation first."),
+  PORTAL_ID(HttpStatus.UNPROCESSABLE_CONTENT, "Enter the ID given by the government portal."),
+  NOT_PENDING(HttpStatus.CONFLICT, "This case is not waiting to be reported."),
   PREGNANCY_SEX(HttpStatus.UNPROCESSABLE_CONTENT, "Only a female patient can be marked pregnant.");
 
   private final HttpStatus status;

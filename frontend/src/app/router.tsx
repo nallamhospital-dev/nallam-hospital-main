@@ -5,6 +5,7 @@ import { ProfilePage } from '@/features/auth/pages/ProfilePage';
 import { TwoStepSetupPage } from '@/features/auth/pages/TwoStepSetupPage';
 import { RolesPage } from '@/features/users/pages/RolesPage';
 import { UsersPage } from '@/features/users/pages/UsersPage';
+import { LabSettingsPage } from '@/features/settings/pages/LabSettingsPage';
 import { HospitalSettingsPage } from '@/features/settings/pages/HospitalSettingsPage';
 import { AuditLogPage } from '@/features/audit/pages/AuditLogPage';
 import { PatientProfilePage } from '@/features/patient/pages/PatientProfilePage';
@@ -31,8 +32,11 @@ import { VitalsQueuePage } from '@/features/op/pages/VitalsQueuePage';
 import { LabTestEditorPage } from '@/features/lab/pages/LabTestEditorPage';
 import { LabDisplayPage } from '@/features/lab/pages/LabDisplayPage';
 import { LabLabelsPage } from '@/features/lab/pages/LabLabelsPage';
+import { LabReportPage } from '@/features/lab/pages/LabReportPage';
 import { LabTestsPage } from '@/features/lab/pages/LabTestsPage';
 import { LabVisitPage } from '@/features/lab/pages/LabVisitPage';
+import { NotifiablePage } from '@/features/lab/pages/NotifiablePage';
+import { ReportDeskPage } from '@/features/lab/pages/ReportDeskPage';
 import { LabWorklistPage } from '@/features/lab/pages/LabWorklistPage';
 import { ServiceCounterPage } from '@/features/services/pages/ServiceCounterPage';
 import { ServiceReconciliationPage } from '@/features/services/pages/ServiceReconciliationPage';
@@ -221,11 +225,32 @@ export const router = createBrowserRouter([
           { path: '/lab', element: <LabWorklistPage />, handle: meta('Lab Worklist') },
           { path: '/lab/visits/:id', element: <LabVisitPage />, handle: meta('Lab Patient') },
           {
+            path: '/lab/visits/:id/report',
+            element: <LabReportPage />,
+            handle: meta('Lab Report'),
+          },
+          {
             path: '/lab/visits/:id/labels',
             element: <LabLabelsPage />,
             handle: meta('Labels & Sheet'),
           },
           { path: '/lab/display', element: <LabDisplayPage />, handle: meta('Lab Token Screen') },
+        ],
+      },
+      {
+        element: <RequirePermission code="lab.deliver" />,
+        children: [
+          { path: '/lab/reports', element: <ReportDeskPage />, handle: meta('Report Desk') },
+        ],
+      },
+      {
+        element: <RequirePermission code="lab.work" />,
+        children: [
+          {
+            path: '/lab/notifiable',
+            element: <NotifiablePage />,
+            handle: meta('Notification Register'),
+          },
         ],
       },
       {
@@ -361,6 +386,7 @@ export const router = createBrowserRouter([
         element: <RequirePermission code="settings.manage" />,
         children: [
           { path: '/settings', element: <HospitalSettingsPage />, handle: meta('Settings') },
+          { path: '/settings/lab', element: <LabSettingsPage />, handle: meta('Settings') },
           {
             path: '/settings/security',
             element: <SecuritySettingsPage />,

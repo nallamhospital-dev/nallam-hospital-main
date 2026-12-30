@@ -77,6 +77,16 @@ export function saveSessionLimit(
   });
 }
 
+export const LAB_SETTINGS_KEY = ['settings', 'lab'] as const;
+
+export function fetchLabSettings(signal?: AbortSignal): Promise<SettingValue[]> {
+  return apiFetch('/api/v1/settings/lab', signal ? { signal } : {});
+}
+
+export function saveLabSettings(changes: SettingValue[]): Promise<SettingValue[]> {
+  return apiFetch('/api/v1/settings/lab', { method: 'PATCH', body: { changes } });
+}
+
 export const HOSPITAL_SETTINGS_KEY = ['settings', 'hospital'] as const;
 export const NETWORKS_KEY = ['settings', 'networks'] as const;
 

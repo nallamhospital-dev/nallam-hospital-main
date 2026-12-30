@@ -54,13 +54,38 @@ class SettingsController {
       @AuthenticationPrincipal AuthenticatedUser me,
       @Valid @RequestBody ChangesRequest body,
       HttpServletRequest request) {
+    change(me, SettingKey.Section.HOSPITAL, body, request);
+    return hospital();
+  }
+
+  /** The lab's signing, critical call, hand-over and reporting rules (07-lab-part2 §16). */
+  @GetMapping("/lab")
+  @PreAuthorize("hasAuthority('settings.manage')")
+  List<SettingsService.Value> lab() {
+    return List.copyOf(settings.section(SettingKey.Section.LAB).values());
+  }
+
+  @PatchMapping("/lab")
+  @PreAuthorize("hasAuthority('settings.manage')")
+  List<SettingsService.Value> changeLab(
+      @AuthenticationPrincipal AuthenticatedUser me,
+      @Valid @RequestBody ChangesRequest body,
+      HttpServletRequest request) {
+    change(me, SettingKey.Section.LAB, body, request);
+    return lab();
+  }
+
+  private void change(
+      AuthenticatedUser me,
+      SettingKey.Section section,
+      ChangesRequest body,
+      HttpServletRequest request) {
     settings.change(
         me,
-        SettingKey.Section.HOSPITAL,
+        section,
         body.changes().stream()
             .map(c -> new SettingsService.Change(c.key(), c.value(), c.version()))
             .toList(),
         clientIp.resolve(request));
-    return hospital();
   }
 }

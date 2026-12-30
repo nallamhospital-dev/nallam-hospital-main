@@ -43,6 +43,7 @@ const test = (over: Partial<ResultTest>): ResultTest => ({
   reportNo: null,
   verifiedAt: null,
   signer: null,
+  amendments: [],
   ...over,
 });
 
@@ -58,6 +59,10 @@ const visit = (t: ResultTest): ResultVisit => ({
   tests: [t],
   signAs: 'Dr. Rao — MD (Pathology), Reg. No. TNMC 1',
   verifiers: ['Dr. Rao'],
+  canAmend: false,
+  confidential: false,
+  handedOverAt: null,
+  handedToName: null,
 });
 
 const routes = [{ path: '/lab/visits/:id', element: <LabVisitPage /> }];
@@ -183,5 +188,69 @@ describe('LabVisitPage', () => {
       expect.objectContaining({ toName: 'Dr. Kumar', outcome: 'INFORMED', readBack: true }),
       { version: 0 },
     ]);
+  });
+
+  it('amends a released report with a reason and hands the new copy over', async () => {
+    const released = test({
+      status: 'COMPLETED',
+      block: 'NONE',
+      version: 1,
+      reportNo: 'LR-2026-00001',
+      verifiedAt: '2026-12-30T10:00:00',
+      rows: [{ ...hb, value: '14' }],
+    });
+    const before = {
+      ...visit(released),
+      canAmend: true,
+      handedOverAt: '2026-12-30T11:00:00',
+      handedToName: 'Ravi',
+    };
+    const after = {
+      ...before,
+      tests: [
+        {
+          ...released,
+          version: 2,
+          amendments: [
+            {
+              no: 1,
+              reason: 'Typing error',
+              changes: 'Haemoglobin 14 → 15',
+              by: 'Dr. Rao',
+              at: '2026-12-30T12:00:00',
+            },
+          ],
+        },
+      ],
+    };
+    const calls = fakeServer({
+      'GET /api/v1/auth/me': {
+        status: 200,
+        body: aUser({ permissions: ['lab.view', 'lab.verify', 'lab.deliver'] }),
+      },
+      'GET /api/v1/lab/results/visits/7': { status: 200, body: before },
+      'POST /api/v1/lab/results/orders/31/amendments': { status: 200, body: after },
+    });
+    renderRoutes(routes, '/lab/visits/7');
+    expect(await screen.findByText('Handed over to Ravi')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Hand over' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Amend' }));
+    const input = screen.getByLabelText('Blood count Haemoglobin');
+    await userEvent.clear(input);
+    await userEvent.type(input, '15');
+    await userEvent.click(screen.getByRole('button', { name: 'Save amendment' }));
+    await userEvent.type(
+      await screen.findByLabelText(/Why are you amending the report/),
+      'Typing error',
+    );
+    const buttons = screen.getAllByRole('button', { name: 'Save amendment' });
+    await userEvent.click(buttons[buttons.length - 1] ?? input);
+    expect(await screen.findByText(/Ravi has the old copy/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hand over' })).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      version: 1,
+      values: { Haemoglobin: '15' },
+      reason: 'Typing error',
+    });
   });
 });

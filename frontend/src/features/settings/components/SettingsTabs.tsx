@@ -1,4 +1,4 @@
-import { Building2, MapPin, Monitor, Network, ShieldCheck } from 'lucide-react';
+import { Building2, FlaskConical, MapPin, Monitor, Network, ShieldCheck } from 'lucide-react';
 import { hasPermission, useCurrentUser } from '@/shared/hooks/useCurrentUser';
 import { Tabs, type TabLink } from '@/shared/ui/Tabs';
 
@@ -9,6 +9,7 @@ export function SettingsTabs() {
   if (hasPermission(me, 'settings.manage')) {
     items.push({ to: '/settings', label: 'Hospital', icon: Building2 });
     items.push({ to: '/settings/security', label: 'Security', icon: ShieldCheck });
+    items.push({ to: '/settings/lab', label: 'Lab rules', icon: FlaskConical });
     items.push({ to: '/settings/stock-places', label: 'Stock places', icon: MapPin });
   }
   if (hasPermission(me, 'network.manage')) {

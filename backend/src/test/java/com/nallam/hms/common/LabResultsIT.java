@@ -47,6 +47,7 @@ class LabResultsIT {
   @Autowired PasswordService passwords;
   @Autowired TransactionTemplate tx;
   @Autowired com.nallam.hms.common.lab.application.LabVerification verification;
+  @Autowired com.nallam.hms.common.lab.application.LabRegister register;
 
   private record Person(UserAccount user, Browser browser) {}
 
@@ -91,10 +92,11 @@ class LabResultsIT {
 
   /** CBC-like test: Hb with a child range and critical limits, plus a text row. */
   private static int bloodTest(Person admin) throws Exception {
-    return bloodTest(admin, false);
+    return bloodTest(admin, false, null);
   }
 
-  private static int bloodTest(Person admin, boolean confidential) throws Exception {
+  private static int bloodTest(Person admin, boolean confidential, String notifiable)
+      throws Exception {
     Map<String, Object> hb = new HashMap<>();
     hb.put("name", "Haemoglobin");
     hb.put("kind", "NUM");
@@ -128,6 +130,7 @@ class LabResultsIT {
     t.put("rxRequired", false);
     t.put("consentRequired", false);
     t.put("confidential", confidential);
+    t.put("notifiable", notifiable);
     t.put("parameters", List.of(hb, look));
     return read(
         admin.browser().post("/api/v1/lab/tests", t).andExpect(status().isCreated()), "$.id");
@@ -317,7 +320,8 @@ class LabResultsIT {
         .browser()
         .post("/api/v1/shifts", Map.of("slotName", "Morning", "count", Map.of(500, 2)))
         .andExpect(status().isCreated());
-    Visit v = paidAndCollected(reception, lab, patient(reception, "M", 30), bloodTest(admin, true));
+    Visit v =
+        paidAndCollected(reception, lab, patient(reception, "M", 30), bloodTest(admin, true, null));
     lab.browser()
         .post("/api/v1/lab/samples/receive", Map.of("code", v.sid() + "-1"))
         .andExpect(status().isOk());
@@ -499,5 +503,239 @@ class LabResultsIT {
         .post(order + "/verify", Map.of("version", 0))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("OWN_ENTRY"));
+  }
+
+  /** A visit whose only test is verified, with Hb 14 and the given smear. */
+  private Visit released(Person reception, Person lab, Person doctor, int test, String smear)
+      throws Exception {
+    Visit v = paidAndCollected(reception, lab, patient(reception, "M", 40), test);
+    lab.browser().post("/api/v1/lab/samples/receive", Map.of("code", v.sid() + "-1"));
+    lab.browser()
+        .put("/api/v1/lab/results/orders/" + v.item(), results(0, "14", smear, null))
+        .andExpect(status().isOk());
+    doctor
+        .browser()
+        .post("/api/v1/lab/results/orders/" + v.item() + "/verify", Map.of("version", 0))
+        .andExpect(status().isOk());
+    clock.advance(java.time.Duration.ofMinutes(5));
+    return v;
+  }
+
+  private static void openShift(Person reception) throws Exception {
+    reception
+        .browser()
+        .post("/api/v1/shifts", Map.of("slotName", "Morning", "count", Map.of(500, 2)))
+        .andExpect(status().isCreated());
+  }
+
+  private static void refusedHandOver(Person p, Visit v, Map<String, Object> body, String code)
+      throws Exception {
+    p.browser()
+        .post("/api/v1/lab/reports/visits/" + v.id() + "/handover", body)
+        .andExpect(jsonPath("$.code").value(code));
+  }
+
+  private static Map<String, Object> handTo(String to, boolean counselled, boolean authorised) {
+    return Map.of("to", to, "name", "Ravi", "counselled", counselled, "authorised", authorised);
+  }
+
+  @Test
+  void aReleasedReportIsPrintedHandedOverAndChangedOnlyByAnAmendment() throws Exception {
+    Person admin = person("ADMIN");
+    Person reception = person("RECEPTION");
+    Person lab = person("LAB");
+    Person doctor = signatory();
+    openShift(reception);
+    Visit v = released(reception, lab, doctor, bloodTest(admin), "Normal");
+    String report = "/api/v1/lab/reports/visits/" + v.id();
+    String amend = "/api/v1/lab/results/orders/" + v.item() + "/amendments";
+
+    reception
+        .browser()
+        .get(report)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.locked").value(false))
+        .andExpect(jsonPath("$.copies").value(0))
+        .andExpect(jsonPath("$.pending.length()").value(0))
+        .andExpect(jsonPath("$.tests[0].rows[0].value").value("14"));
+    reception.browser().post(report + "/printed", Map.of()).andExpect(status().isNoContent());
+    reception.browser().get(report).andExpect(jsonPath("$.copies").value(1));
+
+    int bill =
+        jdbc.sql("SELECT bill_id FROM lab_visits WHERE id = :v")
+            .param("v", v.id())
+            .query(Integer.class)
+            .single();
+    jdbc.sql("UPDATE bills SET paid = paid - 50 WHERE id = :b").param("b", bill).update();
+    refusedHandOver(reception, v, handTo("SELF", false, false), "BALANCE_DUE");
+    jdbc.sql("UPDATE bills SET paid = paid + 50 WHERE id = :b").param("b", bill).update();
+    reception
+        .browser()
+        .post(report + "/handover", handTo("ATTENDER", false, false))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.handedToName").value("Ravi"));
+    refusedHandOver(reception, v, handTo("SELF", false, false), "HANDED_OVER");
+
+    clock.advance(java.time.Duration.ofMinutes(5));
+    lab.browser()
+        .post(amend, results(1, "4", "Normal", "Typing error"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("NOT_SIGNATORY"));
+    doctor
+        .browser()
+        .post(amend, results(1, "4", "Normal", " "))
+        .andExpect(jsonPath("$.code").value("AMEND_REASON"));
+    doctor
+        .browser()
+        .post(amend, results(1, "14", "Normal", "Nothing"))
+        .andExpect(jsonPath("$.code").value("AMEND_NOTHING"));
+    doctor
+        .browser()
+        .post(amend, results(0, "4", "Normal", "Old page"))
+        .andExpect(jsonPath("$.code").value("CHANGED"));
+    doctor
+        .browser()
+        .post(amend, results(1, "4", "Normal", "Typing error"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.tests[0].callNeeded").value(true))
+        .andExpect(jsonPath("$.tests[0].amendments[0].changes").value("Haemoglobin 14 → 4"));
+    ResultActions now =
+        lab.browser()
+            .get(report)
+            .andExpect(jsonPath("$.superseded").value(false))
+            .andExpect(jsonPath("$.tests[0].rows[0].value").value("4"))
+            .andExpect(jsonPath("$.tests[0].rows[0].amended").value(true));
+    String at = read(now, "$.tests[0].amendments[0].at");
+    lab.browser()
+        .get(report + "?asOf=" + at)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.superseded").value(true))
+        .andExpect(jsonPath("$.tests[0].amendments.length()").value(0))
+        .andExpect(jsonPath("$.tests[0].rows[0].value").value("14"));
+
+    List<Boolean> stale =
+        read(
+            reception.browser().get("/api/v1/lab/reports").andExpect(status().isOk()),
+            "$[?(@.id == " + v.id() + " && @.status == 'READY')].amendedSinceHandover");
+    assertThat(stale).containsExactly(true);
+    reception
+        .browser()
+        .post(report + "/handover", handTo("SELF", false, false))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void aConfidentialReportIsLockedOutsideTheLabAndHandedOverAfterCounselling() throws Exception {
+    Person admin = person("ADMIN");
+    Person reception = person("RECEPTION");
+    Person lab = person("LAB");
+    Person doctor = signatory();
+    openShift(reception);
+    Visit v = released(reception, lab, doctor, bloodTest(admin, true, null), "Normal");
+    reception
+        .browser()
+        .get("/api/v1/lab/reports/visits/" + v.id())
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.locked").value(true))
+        .andExpect(jsonPath("$.patientName").doesNotExist())
+        .andExpect(jsonPath("$.tests.length()").value(0));
+    reception
+        .browser()
+        .post("/api/v1/lab/reports/visits/" + v.id() + "/printed", Map.of())
+        .andExpect(status().isNotFound());
+    refusedHandOver(reception, v, handTo("SELF", true, true), "LAB_HANDS_OVER");
+    refusedHandOver(lab, v, handTo("SELF", false, false), "COUNSELLING");
+    refusedHandOver(lab, v, handTo("ATTENDER", true, false), "AUTHORISATION");
+    lab.browser()
+        .post("/api/v1/lab/reports/visits/" + v.id() + "/handover", handTo("SELF", true, false))
+        .andExpect(status().isOk());
+    assertThat(
+            jdbc.sql(
+                    "SELECT COUNT(*) FROM audit_logs WHERE action = 'LAB_REPORT_VIEW_REFUSED'"
+                        + " AND entity_id = :v")
+                .param("v", Integer.toString(v.id()))
+                .query(Long.class)
+                .single())
+        .isEqualTo(1L);
+  }
+
+  @Test
+  void aPositiveNotifiableResultWaitsOnTheRegisterUntilThePortalIdIsRecorded() throws Exception {
+    Person admin = person("ADMIN");
+    Person reception = person("RECEPTION");
+    Person lab = person("LAB");
+    Person doctor = signatory();
+    openShift(reception);
+    int test = bloodTest(admin, false, "TB");
+    Visit negative = released(reception, lab, doctor, test, "Normal");
+    Visit positive = released(reception, lab, doctor, test, "Seen 1+");
+    Visit corrected = released(reception, lab, doctor, test, "Seen 1+");
+    String path = "/api/v1/lab/notifiables";
+    reception.browser().get(path).andExpect(status().isForbidden());
+    assertThat(cases(lab)).contains(positive.item(), corrected.item());
+    assertThat(cases(lab)).doesNotContain(negative.item());
+
+    doctor
+        .browser()
+        .post(
+            "/api/v1/lab/results/orders/" + corrected.item() + "/amendments",
+            results(1, "14", "Normal", "Wrong slide"))
+        .andExpect(status().isOk());
+    assertThat(cases(lab)).doesNotContain(corrected.item());
+
+    clock.advance(java.time.Duration.ofHours(25));
+    assertThat(register.tellOverdue()).isEqualTo(1);
+    assertThat(register.tellOverdue()).isZero();
+    lab = person("LAB"); // yesterday's sign-in has expired
+    lab.browser()
+        .post(path + "/" + positive.item() + "/reported", Map.of("portalRef", " "))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("PORTAL_ID"));
+    List<String> done =
+        read(
+            lab.browser()
+                .post(path + "/" + positive.item() + "/reported", Map.of("portalRef", "NIK-1"))
+                .andExpect(status().isOk()),
+            "$[?(@.orderItemId == " + positive.item() + ")].status");
+    assertThat(done).containsExactly("REPORTED");
+    lab.browser()
+        .post(path + "/" + positive.item() + "/reported", Map.of("portalRef", "NIK-2"))
+        .andExpect(jsonPath("$.code").value("NOT_PENDING"));
+  }
+
+  private static List<Integer> cases(Person lab) throws Exception {
+    return read(
+        lab.browser().get("/api/v1/lab/notifiables").andExpect(status().isOk()),
+        "$[*].orderItemId");
+  }
+
+  @Test
+  void theOwnerChangesTheLabRulesWithinTheirLimits() throws Exception {
+    Person owner = person("SUPER_ADMIN");
+    ResultActions all =
+        owner
+            .browser()
+            .get("/api/v1/settings/lab")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(7));
+    List<Integer> version = read(all, "$[?(@.key == 'lab.criticalEscalateMins')].version");
+    owner
+        .browser()
+        .patch("/api/v1/settings/lab", change("lab.criticalEscalateMins", "0", version.getFirst()))
+        .andExpect(status().isUnprocessableContent());
+    owner
+        .browser()
+        .patch("/api/v1/settings/lab", change("lab.criticalEscalateMins", "20", version.getFirst()))
+        .andExpect(status().isOk());
+    owner
+        .browser()
+        .patch(
+            "/api/v1/settings/lab",
+            change("lab.criticalEscalateMins", "15", version.getFirst() + 1))
+        .andExpect(status().isOk());
+  }
+
+  private static Map<String, Object> change(String key, String value, int version) {
+    return Map.of("changes", List.of(Map.of("key", key, "value", value, "version", version)));
   }
 }
