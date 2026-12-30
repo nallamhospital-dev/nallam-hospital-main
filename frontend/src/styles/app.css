@@ -311,3 +311,11 @@ nav.h-tabs {
 .doc .doc-head + p {
   margin-top: 14px;
 }
+
+/* One kit of a lab test: item, units, remove, on one line. */
+.kit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px auto;
+  gap: 8px;
+  align-items: center;
+}

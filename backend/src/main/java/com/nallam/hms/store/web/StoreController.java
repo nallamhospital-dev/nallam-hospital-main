@@ -87,8 +87,10 @@ class StoreController {
 
   @GetMapping("/items")
   @PreAuthorize("hasAnyAuthority('grn.create', 'inventory.view')")
-  List<StoreViews.Option> items(@RequestParam(defaultValue = "") @Size(max = 60) String q) {
-    return queries.items(q);
+  List<StoreViews.Option> items(
+      @RequestParam(defaultValue = "") @Size(max = 60) String q,
+      @RequestParam(defaultValue = "false") boolean receiving) {
+    return queries.items(q, receiving);
   }
 
   @GetMapping("/items/prices")

@@ -72,6 +72,30 @@ class StockBook implements StockLedger {
   }
 
   @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public BigDecimal takeUpTo(
+      long itemId,
+      long locationId,
+      BigDecimal qty,
+      MovementType type,
+      String refType,
+      Long refId,
+      String reason) {
+    BigDecimal left = qty;
+    for (BatchStock b : suggestFefo(itemId, locationId, null)) {
+      BigDecimal take = store.lockBalance(b.batchId(), locationId, itemId).min(left);
+      if (take.signum() > 0) {
+        move(new Move(itemId, b.batchId(), locationId, type, null, take, refType, refId, reason));
+        left = left.subtract(take);
+      }
+      if (left.signum() == 0) {
+        break;
+      }
+    }
+    return qty.subtract(left);
+  }
+
+  @Override
   @Transactional(readOnly = true)
   public List<Balance> balancesAt(long locationId) {
     return store.balancesAt(locationId);

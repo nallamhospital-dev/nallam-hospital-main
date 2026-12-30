@@ -126,7 +126,11 @@ public class PlaceStock {
 
   private PlaceRef own(String code) {
     return requests.myPlaces().stream()
-        .filter(p -> p.code().equals(code) && !StockCatalog.PHARMACY.equals(p.code()))
+        .filter(
+            p ->
+                p.code().equals(code)
+                    && !StockCatalog.PHARMACY.equals(p.code())
+                    && !StockRequests.LAB.equals(p.code()))
         .findFirst()
         .orElseThrow(() -> new PermissionDeniedException(StoreError.NOT_YOUR_PLACE));
   }

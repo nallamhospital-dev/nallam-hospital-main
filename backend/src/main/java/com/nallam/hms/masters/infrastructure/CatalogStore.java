@@ -205,11 +205,13 @@ public class CatalogStore {
   private static final int MAX_WORDS = 8;
 
   /**
-   * Active non-lab items; {@code q} null lists all of them (store screens). Every word typed must
-   * be in the code, brand, generic name or strength, so "dolo 650 mg" finds brand Dolo, 650 mg.
+   * Active items, lab items only with {@code labToo}; {@code q} null lists all of them (store
+   * screens). Every word typed must be in the code, brand, generic name or strength, so "dolo 650
+   * mg" finds brand Dolo, 650 mg.
    */
-  public List<Item> searchStockItems(String q, int limit) {
-    StringBuilder where = new StringBuilder(" WHERE active = TRUE AND item_type <> 'LAB'");
+  public List<Item> searchStockItems(String q, int limit, boolean labToo) {
+    StringBuilder where =
+        new StringBuilder(" WHERE active = TRUE" + (labToo ? "" : " AND item_type <> 'LAB'"));
     Map<String, Object> words = new HashMap<>();
     if (q != null && !q.isBlank()) {
       for (String word : q.strip().split("\\s+", MAX_WORDS)) {

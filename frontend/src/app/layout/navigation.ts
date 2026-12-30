@@ -233,6 +233,13 @@ export const NAVIGATION: readonly NavSection[] = [
         anyOf: ['lab.work'],
       },
       {
+        id: 'lab-stock',
+        label: 'Lab Stock',
+        icon: Boxes,
+        to: '/lab/stock',
+        anyOf: ['lab.kits'],
+      },
+      {
         id: 'lab-tests',
         label: 'Lab Tests',
         icon: FlaskConical,

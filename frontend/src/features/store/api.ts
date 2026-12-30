@@ -191,6 +191,13 @@ export const checkInvoice = (supplierId: number, invoiceNo: string) =>
     `/api/v1/store/grns/invoice-check?${new URLSearchParams({ supplierId: String(supplierId), invoiceNo }).toString()}`,
   );
 
+/** For goods receipt: lab items too. */
+export const searchReceivable = (q: string, signal?: AbortSignal) =>
+  apiFetch<Option[]>(
+    `/api/v1/store/items?${new URLSearchParams({ q, receiving: 'true' }).toString()}`,
+    signal ? { signal } : {},
+  );
+
 export const receiveGrn = (body: {
   supplierId: number;
   invoiceNo: string;

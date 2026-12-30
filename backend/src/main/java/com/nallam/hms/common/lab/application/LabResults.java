@@ -139,6 +139,7 @@ public class LabResults {
 
   private final LabResultStore store;
   private final LabReportStore reports;
+  private final LabKits kits;
   private final LabTestCatalog catalog;
   private final PatientDirectory patients;
   private final NotificationService notifications;
@@ -150,6 +151,7 @@ public class LabResults {
   LabResults(
       LabResultStore store,
       LabReportStore reports,
+      LabKits kits,
       LabTestCatalog catalog,
       PatientDirectory patients,
       NotificationService notifications,
@@ -159,6 +161,7 @@ public class LabResults {
       Clock clock) {
     this.store = store;
     this.reports = reports;
+    this.kits = kits;
     this.catalog = catalog;
     this.patients = patients;
     this.notifications = notifications;
@@ -200,6 +203,7 @@ public class LabResults {
       throw new ConflictException(LabError.RELEASED, "A test in tube " + t.code());
     }
     store.reject(t.sampleId(), t.visitId(), reason, LocalDateTime.now(clock), currentUser.id());
+    kits.rejected(t.sampleId());
     audit.record(
         "LAB_TUBE_REJECTED",
         "LAB_VISIT",

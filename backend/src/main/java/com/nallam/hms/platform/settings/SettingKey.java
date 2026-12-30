@@ -62,6 +62,14 @@ public enum SettingKey {
       true,
       false,
       Pattern.compile("^[1-9][0-9]{0,2}$")),
+  LAB_KIT_TOLERANCE(
+      "lab.kitVarianceTolerance",
+      Section.LAB,
+      Type.TEXT,
+      3,
+      true,
+      false,
+      Pattern.compile("^[0-9]{1,3}$")),
   LAB_KEEP_DAYS(
       "lab.reportKeepDays",
       Section.LAB,

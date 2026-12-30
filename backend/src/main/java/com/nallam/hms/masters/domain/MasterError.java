@@ -43,6 +43,7 @@ public enum MasterError implements ErrorCode {
   LAB_ITEMS_ELSEWHERE(
       HttpStatus.UNPROCESSABLE_CONTENT, "Lab items are kept in the lab's own item list."),
   LAB_TEST(HttpStatus.UNPROCESSABLE_CONTENT, "%s."),
+  LAB_ITEM(HttpStatus.UNPROCESSABLE_CONTENT, "%s."),
   REASON(
       HttpStatus.UNPROCESSABLE_CONTENT,
       "Write the reason for this change; it is kept in the history."),

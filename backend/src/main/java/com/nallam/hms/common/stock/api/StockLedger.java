@@ -70,6 +70,20 @@ public interface StockLedger {
 
   Movement move(Move move);
 
+  /**
+   * Takes up to {@code qty}, first expiry first, never expired or quarantined stock, and gives how
+   * much was really taken: less when the place has less. Parallel takers wait for each other, so
+   * this never fails because someone else used the stock a moment ago.
+   */
+  BigDecimal takeUpTo(
+      long itemId,
+      long locationId,
+      BigDecimal qty,
+      MovementType type,
+      String refType,
+      Long refId,
+      String reason);
+
   /** Every batch with stock above zero at the place. */
   List<Balance> balancesAt(long locationId);
 

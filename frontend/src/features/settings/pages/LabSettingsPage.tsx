@@ -41,6 +41,7 @@ const NUMBERS = [
   ],
   ['lab.notifyWithinHours', 'Report a notifiable disease within', 'hours'],
   ['lab.reportKeepDays', 'List a report as not collected after', 'days'],
+  ['lab.kitVarianceTolerance', 'Tell me about a stock count short by more than', 'units'],
 ] as const;
 
 /** Settings → Lab rules (07-lab-part2 §16). */
@@ -84,7 +85,10 @@ function Rules({ values }: { values: SettingValue[] }) {
   const changes = values
     .filter((v) => draft[v.key] !== undefined && draft[v.key] !== v.value)
     .map((v) => ({ ...v, value: draft[v.key] ?? v.value }));
-  const bad = NUMBERS.some(([key]) => !/^[1-9]\d{0,2}$/.test(now(key)));
+  const bad = NUMBERS.some(
+    ([key]) =>
+      !(key === 'lab.kitVarianceTolerance' ? /^\d{1,3}$/ : /^[1-9]\d{0,2}$/).test(now(key)),
+  );
   return (
     <section className="card">
       <div className="card-body">
@@ -121,7 +125,7 @@ function Rules({ values }: { values: SettingValue[] }) {
             </div>
           ))}
         </div>
-        {bad ? <Alert tone="danger">Enter whole numbers from 1 to 999.</Alert> : null}
+        {bad ? <Alert tone="danger">Enter whole numbers, at most 999.</Alert> : null}
         <div className="mt-2">
           <Button
             variant="primary"
