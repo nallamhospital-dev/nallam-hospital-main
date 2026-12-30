@@ -56,7 +56,8 @@ public enum LabError implements ErrorCode {
   AMEND_REASON(HttpStatus.UNPROCESSABLE_CONTENT, "Give the reason for amending the report."),
   AMEND_NOTHING(HttpStatus.UNPROCESSABLE_CONTENT, "Change at least one value to amend the report."),
   REPORT_NOT_READY(
-      HttpStatus.CONFLICT, "Some tests are still waiting; hand over when every test is verified."),
+      HttpStatus.CONFLICT,
+      "Some tests are still waiting; the report goes out when every test is verified."),
   BALANCE_DUE(HttpStatus.CONFLICT, "₹%s is due on this bill. Collect it before the hand-over."),
   HANDED_OVER(HttpStatus.CONFLICT, "This report is already handed over."),
   HAND_TO_NAME(HttpStatus.UNPROCESSABLE_CONTENT, "Enter the name of the person collecting."),
@@ -81,6 +82,15 @@ public enum LabError implements ErrorCode {
       "%s was never received by the lab. Confirm the delivery from the store first."),
   COUNT_REVIEWED(HttpStatus.CONFLICT, "This count is not waiting for a review."),
   RANGE(HttpStatus.UNPROCESSABLE_CONTENT, "Choose a period of at most 92 days."),
+  NO_CONSENT(
+      HttpStatus.CONFLICT,
+      "This patient did not agree to WhatsApp messages. Change it in the patient's details first."),
+  BAD_MOBILE(HttpStatus.UNPROCESSABLE_CONTENT, "Enter a 10-digit mobile number."),
+  NEVER_SENT(
+      HttpStatus.CONFLICT,
+      "A confidential test is never sent by message. Hand the report over in person."),
+  NOTHING_TO_RECOLLECT(HttpStatus.CONFLICT, "No sample of this visit waits to be drawn again."),
+  DOCTOR_NAME(HttpStatus.UNPROCESSABLE_CONTENT, "Enter the doctor's name."),
   PREGNANCY_SEX(HttpStatus.UNPROCESSABLE_CONTENT, "Only a female patient can be marked pregnant.");
 
   private final HttpStatus status;

@@ -717,7 +717,7 @@ class LabResultsIT {
             .browser()
             .get("/api/v1/settings/lab")
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(8));
+            .andExpect(jsonPath("$.length()").value(13));
     List<Integer> version = read(all, "$[?(@.key == 'lab.criticalEscalateMins')].version");
     owner
         .browser()
@@ -737,5 +737,112 @@ class LabResultsIT {
 
   private static Map<String, Object> change(String key, String value, int version) {
     return Map.of("changes", List.of(Map.of("key", key, "value", value, "version", version)));
+  }
+
+  private static ResultActions whatsapp(Person p, Visit v, Map<String, Object> body)
+      throws Exception {
+    return p.browser().post("/api/v1/lab/reports/visits/" + v.id() + "/whatsapp", body);
+  }
+
+  private static List<String> desk(Person p, Visit v) throws Exception {
+    return read(
+        p.browser().get("/api/v1/lab/reports").andExpect(status().isOk()),
+        "$[?(@.id == " + v.id() + ")].status");
+  }
+
+  @Test
+  void aReadyReportIsAnnouncedOnWhatsappAndOldCopiesShowAfterAnAmendment() throws Exception {
+    Person admin = person("ADMIN");
+    Person reception = person("RECEPTION");
+    Person lab = person("LAB");
+    Person doctor = signatory();
+    openShift(reception);
+    int test = bloodTest(admin);
+    Map<String, Object> toPatient = Map.of("kind", "REPORT");
+    Map<String, Object> toDoctor =
+        Map.of("kind", "DOCTOR", "toName", "Dr. Kumar", "mobile", "+91 98765 43210");
+
+    Visit waiting = paidAndCollected(reception, lab, patient(reception, "M", 40), test);
+    whatsapp(reception, waiting, toPatient).andExpect(jsonPath("$.code").value("REPORT_NOT_READY"));
+    whatsapp(reception, waiting, Map.of("kind", "RECOLLECT"))
+        .andExpect(jsonPath("$.code").value("NOTHING_TO_RECOLLECT"));
+    lab.browser()
+        .post(
+            "/api/v1/lab/samples/reject", Map.of("code", waiting.sid() + "-1", "reason", "Clotted"))
+        .andExpect(jsonPath("$.recollect").value(true));
+    whatsapp(reception, waiting, Map.of("kind", "RECOLLECT"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.link").value(org.hamcrest.Matchers.containsString("new%20sample")));
+
+    Visit v = released(reception, lab, doctor, test, "Normal");
+    assertThat(desk(reception, v)).containsExactly("READY");
+    whatsapp(reception, v, toPatient)
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.link")
+                .value(
+                    org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.startsWith("https://wa.me/916"),
+                        org.hamcrest.Matchers.containsString(v.sid()),
+                        org.hamcrest.Matchers.not(
+                            org.hamcrest.Matchers.containsString("Haemoglobin")))))
+        .andExpect(jsonPath("$.visit.sent[0].kind").value("READY"))
+        .andExpect(jsonPath("$.visit.sent[0].old").value(false));
+    assertThat(desk(reception, v)).containsExactly("SENT");
+    whatsapp(reception, v, Map.of("kind", "DOCTOR", "toName", "Dr. Kumar", "mobile", "123"))
+        .andExpect(jsonPath("$.code").value("BAD_MOBILE"));
+    whatsapp(reception, v, toDoctor)
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.link")
+                .value(org.hamcrest.Matchers.startsWith("https://wa.me/919876543210?text=Dear")));
+
+    clock.advance(java.time.Duration.ofMinutes(5));
+    doctor
+        .browser()
+        .post(
+            "/api/v1/lab/results/orders/" + v.item() + "/amendments",
+            results(1, "15", "Normal", "Typing error"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.sent[0].old").value(true))
+        .andExpect(jsonPath("$.sent[1].old").value(true));
+    assertThat(desk(reception, v)).containsExactly("READY");
+    clock.advance(java.time.Duration.ofMinutes(5));
+    whatsapp(reception, v, toPatient)
+        .andExpect(jsonPath("$.link").value(org.hamcrest.Matchers.containsString("corrected")))
+        .andExpect(jsonPath("$.visit.sent[0].old").value(false))
+        .andExpect(jsonPath("$.visit.sent[1].old").value(true));
+    whatsapp(reception, v, toDoctor)
+        .andExpect(jsonPath("$.link").value(org.hamcrest.Matchers.containsString("corrected")))
+        .andExpect(jsonPath("$.visit.sent[1].old").value(false));
+
+    jdbc.sql(
+            "UPDATE patients SET whatsapp_consent = FALSE WHERE id ="
+                + " (SELECT patient_id FROM lab_visits WHERE id = :v)")
+        .param("v", v.id())
+        .update();
+    whatsapp(reception, v, toPatient).andExpect(jsonPath("$.code").value("NO_CONSENT"));
+  }
+
+  @Test
+  void nothingAboutAConfidentialTestIsEverSent() throws Exception {
+    Person admin = person("ADMIN");
+    Person reception = person("RECEPTION");
+    Person lab = person("LAB");
+    Person doctor = signatory();
+    openShift(reception);
+    Visit v = released(reception, lab, doctor, bloodTest(admin, true, null), "Normal");
+    for (Person p : List.of(reception, lab)) {
+      whatsapp(p, v, Map.of("kind", "REPORT")).andExpect(jsonPath("$.code").value("NEVER_SENT"));
+      whatsapp(p, v, Map.of("kind", "DOCTOR", "toName", "Dr. K", "mobile", "9876543210"))
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.code").value("NEVER_SENT"));
+    }
+    assertThat(
+            jdbc.sql("SELECT COUNT(*) FROM lab_deliveries WHERE lab_visit_id = :v")
+                .param("v", v.id())
+                .query(Long.class)
+                .single())
+        .isZero();
   }
 }

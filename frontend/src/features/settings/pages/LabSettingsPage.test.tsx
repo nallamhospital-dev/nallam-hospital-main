@@ -14,6 +14,11 @@ const values = [
   { key: 'lab.notifyWithinHours', value: '24', version: 0 },
   { key: 'lab.reportKeepDays', value: '15', version: 0 },
   { key: 'lab.kitVarianceTolerance', value: '0', version: 0 },
+  { key: 'lab.msgReady', value: 'Ready {sid}', version: 0 },
+  { key: 'lab.msgAmended', value: 'Corrected {sid}', version: 0 },
+  { key: 'lab.msgDoctor', value: 'Doctor {sid}', version: 0 },
+  { key: 'lab.msgDoctorAmended', value: 'Doctor again {sid}', version: 0 },
+  { key: 'lab.msgRecollect', value: 'Again {sid}', version: 0 },
 ];
 
 describe('LabSettingsPage', () => {
@@ -31,6 +36,10 @@ describe('LabSettingsPage', () => {
     await userEvent.clear(mins);
     expect(screen.getByRole('button', { name: 'Save lab rules' })).toBeDisabled();
     await userEvent.type(mins, '15');
+    const text = screen.getByLabelText('Report ready, to the patient');
+    await userEvent.clear(text);
+    expect(screen.getByText(/Every message needs/)).toBeInTheDocument();
+    await userEvent.type(text, 'Ready {{sid}');
     await userEvent.click(screen.getByRole('button', { name: 'Save lab rules' }));
     expect(await screen.findByText('Lab rules saved.')).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({

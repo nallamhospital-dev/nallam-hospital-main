@@ -63,6 +63,8 @@ const visit = (t: ResultTest): ResultVisit => ({
   confidential: false,
   handedOverAt: null,
   handedToName: null,
+  sent: [],
+  recollect: false,
 });
 
 const routes = [{ path: '/lab/visits/:id', element: <LabVisitPage /> }];
@@ -252,5 +254,93 @@ describe('LabVisitPage', () => {
       values: { Haemoglobin: '15' },
       reason: 'Typing error',
     });
+  });
+
+  it('opens WhatsApp for the patient and the doctor, and names who has an old copy', async () => {
+    const released = {
+      ...visit(
+        test({
+          status: 'COMPLETED',
+          block: 'NONE',
+          reportNo: 'LR-2026-00001',
+          verifiedAt: '2026-12-30T10:00:00',
+          rows: [{ ...hb, value: '14' }],
+        }),
+      ),
+    };
+    const told = {
+      ...released,
+      sent: [
+        {
+          kind: 'READY' as const,
+          toName: 'Sample Patient',
+          mobile: '9876543210',
+          by: 'Lab One',
+          at: '2026-12-30T10:05:00',
+          old: true,
+        },
+      ],
+    };
+    const calls = fakeServer({
+      'GET /api/v1/auth/me': {
+        status: 200,
+        body: aUser({ permissions: ['lab.view', 'lab.deliver'] }),
+      },
+      'GET /api/v1/lab/results/visits/7': { status: 200, body: released },
+      'GET /api/v1/lab/reports/visits/7/doctor-contact': {
+        status: 200,
+        body: { name: 'Dr. Kumar', mobile: null },
+      },
+      'POST /api/v1/lab/reports/visits/7/whatsapp': {
+        status: 200,
+        body: { link: 'https://wa.me/919876543210?text=Hi', visit: told },
+      },
+    });
+    const tab = { opener: 'x', location: { href: '' }, close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    renderRoutes(routes, '/lab/visits/7');
+    await userEvent.click(await screen.findByRole('button', { name: 'Send on WhatsApp' }));
+    expect(await screen.findByText(/These people have the old copy/)).toHaveTextContent(
+      'Sample Patient (9876543210)',
+    );
+    expect(tab.location.href).toBe('https://wa.me/919876543210?text=Hi');
+    expect(tab.opener).toBeNull();
+
+    open.mockReturnValue(null);
+    await userEvent.click(screen.getByRole('button', { name: 'Tell the doctor' }));
+    expect(await screen.findByLabelText(/Doctor/)).toHaveValue('Dr. Kumar');
+    const go = screen.getByRole('button', { name: 'Open WhatsApp' });
+    expect(go).toBeDisabled();
+    await userEvent.type(screen.getByLabelText(/Mobile/), '+91 98765 43211');
+    await userEvent.click(go);
+    expect(await screen.findByRole('link', { name: /Open the message/ })).toHaveAttribute(
+      'href',
+      'https://wa.me/919876543210?text=Hi',
+    );
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([
+      { kind: 'REPORT' },
+      { kind: 'DOCTOR', toName: 'Dr. Kumar', mobile: '9876543211' },
+    ]);
+    open.mockRestore();
+  });
+
+  it('never offers to send a confidential report', async () => {
+    fakeServer({
+      'GET /api/v1/auth/me': {
+        status: 200,
+        body: aUser({ permissions: ['lab.view', 'lab.work', 'lab.deliver'] }),
+      },
+      'GET /api/v1/lab/results/visits/7': {
+        status: 200,
+        body: {
+          ...visit(test({ status: 'COMPLETED', block: 'NONE', verifiedAt: '2026-12-30T10:00:00' })),
+          confidential: true,
+        },
+      },
+    });
+    renderRoutes(routes, '/lab/visits/7');
+    expect(await screen.findByText(/never sent; hand over in person/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /WhatsApp/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tell the doctor' })).not.toBeInTheDocument();
   });
 });

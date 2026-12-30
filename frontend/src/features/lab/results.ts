@@ -90,6 +90,19 @@ export interface ResultVisit {
   confidential: boolean;
   handedOverAt: string | null;
   handedToName: string | null;
+  sent: SentMessage[];
+  /** A rejected sample waits to be drawn again. */
+  recollect: boolean;
+}
+
+export interface SentMessage {
+  kind: 'READY' | 'AMENDED' | 'DOCTOR' | 'RECOLLECT';
+  toName: string;
+  mobile: string;
+  by: string | null;
+  at: string;
+  /** This person still has the version before an amendment. */
+  old: boolean;
 }
 
 /** The demo's flag words (lab/sid.js FLAG). */

@@ -10,11 +10,12 @@ import { Spinner } from '@/shared/ui/Spinner';
 import { downloadCsv } from '../csv';
 import { type DeskLine, fetchReportDesk, LAB_REPORTS_KEY } from '../reports';
 
-type Tab = 'ready' | 'partial' | 'handed' | 'uncollected';
+type Tab = 'ready' | 'partial' | 'sent' | 'handed' | 'uncollected';
 
 const TABS: { id: Tab; label: string; has: (l: DeskLine) => boolean }[] = [
   { id: 'ready', label: 'Ready', has: (l) => l.status === 'READY' },
   { id: 'partial', label: 'Partial', has: (l) => l.status === 'PARTIAL' },
+  { id: 'sent', label: 'Sent', has: (l) => l.status === 'SENT' },
   { id: 'handed', label: 'Handed over', has: (l) => l.status === 'HANDED_OVER' },
   { id: 'uncollected', label: 'Not collected', has: (l) => l.uncollected },
 ];
@@ -24,9 +25,11 @@ const statusText = (l: DeskLine) =>
     ? 'Some tests pending'
     : l.status === 'HANDED_OVER'
       ? `Collected by ${l.handedToName ?? 'patient'}`
-      : l.amendedSinceHandover
-        ? 'Amended — give the new copy'
-        : 'Ready';
+      : l.status === 'SENT'
+        ? 'Told by WhatsApp, not collected yet'
+        : l.amendedSinceHandover
+          ? 'Amended — give the new copy'
+          : 'Ready';
 
 /** Report Desk (demo labdesk.js renderReportDesk): find, print and hand over reports. */
 export function ReportDeskPage() {
@@ -49,7 +52,7 @@ export function ReportDeskPage() {
   return (
     <>
       <PageHeader
-        subtitle="Search, print and hand over lab reports. Handed-over reports stay here for 30 days."
+        subtitle="Search, print, send and hand over lab reports. Handed-over reports stay here for 30 days."
         actions={
           <Button
             disabled={!rows.length}

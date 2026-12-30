@@ -33,4 +33,7 @@ public interface DoctorCatalog {
   Optional<DoctorRef> doctor(long id);
 
   Optional<DoctorRef> byUser(long userId);
+
+  /** The doctor's own number, for messages about their patients; empty when not on record. */
+  Optional<String> phone(long id);
 }

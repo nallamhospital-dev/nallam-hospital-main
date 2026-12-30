@@ -59,7 +59,7 @@ export interface LabReport {
   pending: string[];
 }
 
-export type DeskStatus = 'PARTIAL' | 'READY' | 'HANDED_OVER';
+export type DeskStatus = 'PARTIAL' | 'READY' | 'SENT' | 'HANDED_OVER';
 
 export interface DeskLine {
   id: number;
@@ -146,6 +146,27 @@ export const amendReport = (
     method: 'POST',
     body,
   });
+
+export type MessageKind = 'REPORT' | 'DOCTOR' | 'RECOLLECT';
+
+export interface Message {
+  kind: MessageKind;
+  toName?: string;
+  mobile?: string;
+}
+
+/** Checks and logs the message; the link opens it in WhatsApp, where staff press Send. */
+export const sendWhatsapp = (visitId: number, body: Message) =>
+  apiFetch<{ link: string; visit: ResultVisit }>(`/api/v1/lab/reports/visits/${visitId}/whatsapp`, {
+    method: 'POST',
+    body,
+  });
+
+export const fetchDoctorContact = (visitId: number, signal?: AbortSignal) =>
+  apiFetch<{ name: string | null; mobile: string | null }>(
+    `/api/v1/lab/reports/visits/${visitId}/doctor-contact`,
+    opt(signal),
+  );
 
 export const fetchRegister = (signal?: AbortSignal) =>
   apiFetch<NotifiableCase[]>('/api/v1/lab/notifiables', opt(signal));

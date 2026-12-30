@@ -22,6 +22,7 @@ import { EmptyState } from '@/shared/ui/EmptyState';
 import { Spinner } from '@/shared/ui/Spinner';
 import { CriticalCallDialog } from '../components/CriticalCallDialog';
 import { HandOverDialog } from '../components/HandOverDialog';
+import { SendCard } from '../components/SendCard';
 import { LAB_DESK_KEY } from '../desk';
 import { amendReport, type HandOver, handOver, LAB_REPORTS_KEY } from '../reports';
 import {
@@ -504,6 +505,20 @@ export function LabVisitPage() {
             ) : null}
           </div>
         </section>
+      ) : null}
+      {canDeliver ? (
+        <SendCard
+          visit={v}
+          ready={allDone && v.tests.some((t) => t.verifiedAt)}
+          onSent={(now, opened) => {
+            done(
+              now,
+              opened
+                ? 'Message opened in WhatsApp. Press Send there.'
+                : 'Message ready. Open it with the link under Messages.',
+            );
+          }}
+        />
       ) : null}
       {handing ? (
         <HandOverDialog

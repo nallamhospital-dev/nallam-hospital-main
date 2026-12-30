@@ -49,6 +49,10 @@ class LabSigning {
     return settings.amount(key).map(BigDecimal::intValue).filter(n -> n > 0).orElse(otherwise);
   }
 
+  String text(String key) {
+    return settings.text(key).orElse(null);
+  }
+
   String establishmentRegNo() {
     return settings.text("hospital.establishmentRegNo").orElse(null);
   }

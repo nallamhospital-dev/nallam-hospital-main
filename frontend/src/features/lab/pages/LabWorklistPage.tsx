@@ -11,6 +11,7 @@ import {
   ScanBarcode,
   ScanLine,
   Search,
+  Send,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -21,6 +22,7 @@ import { Button } from '@/shared/ui/Button';
 import { Modal } from '@/shared/ui/Modal';
 import { Spinner } from '@/shared/ui/Spinner';
 import { CollectionDialog } from '../components/CollectionDialog';
+import { fetchReportDesk, LAB_REPORTS_KEY } from '../reports';
 import { receiveTube } from '../results';
 import {
   callToken,
@@ -110,6 +112,13 @@ export function LabWorklistPage() {
   const queryClient = useQueryClient();
   const user = useCurrentUser();
   const canWork = hasPermission(user.data, 'lab.work');
+  const canDeliver = hasPermission(user.data, 'lab.deliver');
+  const desk = useQuery({
+    queryKey: [...LAB_REPORTS_KEY, 'desk'],
+    queryFn: ({ signal }) => fetchReportDesk(signal),
+    enabled: canDeliver,
+    refetchInterval: 60_000,
+  });
   const [tab, setTab] = useState<Tab>('collect');
   const [scan, setScan] = useState('');
   const [type, setType] = useState<VisitType | ''>('');
@@ -266,6 +275,15 @@ export function LabWorklistPage() {
                 </button>
               );
             })}
+            {canDeliver ? (
+              <Link className="h-tab" to="/lab/reports">
+                <Send size={14} aria-hidden />
+                Ready to send
+                <span className="h-c">
+                  {(desk.data ?? []).filter((l) => l.status === 'READY' && !l.confidential).length}
+                </span>
+              </Link>
+            ) : null}
           </nav>
           <div className="h-filters">
             <label>
