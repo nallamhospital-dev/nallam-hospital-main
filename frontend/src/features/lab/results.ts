@@ -70,6 +70,7 @@ export interface ResultTest {
   reportNo: string | null;
   verifiedAt: string | null;
   signer: string | null;
+  amendments: { no: number; reason: string; changes: string; by: string | null; at: string }[];
 }
 
 export interface ResultVisit {
@@ -85,6 +86,10 @@ export interface ResultVisit {
   /** How this user signs, when they are an authorised signatory. */
   signAs: string | null;
   verifiers: string[];
+  canAmend: boolean;
+  confidential: boolean;
+  handedOverAt: string | null;
+  handedToName: string | null;
 }
 
 /** The demo's flag words (lab/sid.js FLAG). */

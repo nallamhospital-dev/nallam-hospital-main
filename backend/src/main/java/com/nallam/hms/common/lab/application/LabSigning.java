@@ -1,12 +1,14 @@
 package com.nallam.hms.common.lab.application;
 
 import com.nallam.hms.common.lab.domain.LabVerifyRules.Policy;
+import com.nallam.hms.common.lab.infrastructure.LabResultStore.Signature;
 import com.nallam.hms.platform.api.security.Signatories;
 import com.nallam.hms.platform.api.security.Signatories.Signatory;
 import com.nallam.hms.platform.api.security.UserNames;
 import com.nallam.hms.platform.api.settings.SettingsReader;
 import java.math.BigDecimal;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
@@ -36,11 +38,30 @@ class LabSigning {
   }
 
   int escalateMins() {
-    return settings
-        .amount("lab.criticalEscalateMins")
-        .map(BigDecimal::intValue)
-        .filter(m -> m > 0)
-        .orElse(DEFAULT_ESCALATE_MINS);
+    return number("lab.criticalEscalateMins", DEFAULT_ESCALATE_MINS);
+  }
+
+  boolean payBeforeHandover() {
+    return on("lab.payBeforeHandover");
+  }
+
+  int number(String key, int otherwise) {
+    return settings.amount(key).map(BigDecimal::intValue).filter(n -> n > 0).orElse(otherwise);
+  }
+
+  String establishmentRegNo() {
+    return settings.text("hospital.establishmentRegNo").orElse(null);
+  }
+
+  /** The signature frozen on a report: the signatory's details, or only the name without them. */
+  Signature signature(long userId) {
+    return signatory(userId)
+        .map(
+            s ->
+                new Signature(
+                    userId, s.name(), s.qualification(), s.councilRegNo(), s.signatureFileId()))
+        .orElseGet(
+            () -> new Signature(userId, names.of(List.of(userId)).get(userId), null, null, null));
   }
 
   Optional<Signatory> signatory(long userId) {

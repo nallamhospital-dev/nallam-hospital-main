@@ -219,6 +219,20 @@ export const NAVIGATION: readonly NavSection[] = [
         anyOf: ['lab.view'],
       },
       {
+        id: 'lab-reports',
+        label: 'Report Desk',
+        icon: FileText,
+        to: '/lab/reports',
+        anyOf: ['lab.deliver'],
+      },
+      {
+        id: 'lab-notifiable',
+        label: 'Notification Register',
+        icon: ClipboardList,
+        to: '/lab/notifiable',
+        anyOf: ['lab.work'],
+      },
+      {
         id: 'lab-tests',
         label: 'Lab Tests',
         icon: FlaskConical,

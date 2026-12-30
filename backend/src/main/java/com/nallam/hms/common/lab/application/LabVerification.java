@@ -10,11 +10,12 @@ import com.nallam.hms.common.lab.infrastructure.LabResultStore;
 import com.nallam.hms.common.lab.infrastructure.LabResultStore.Call;
 import com.nallam.hms.common.lab.infrastructure.LabResultStore.Overdue;
 import com.nallam.hms.common.lab.infrastructure.LabResultStore.ResultSet;
-import com.nallam.hms.common.lab.infrastructure.LabResultStore.Signature;
 import com.nallam.hms.common.lab.infrastructure.LabResultStore.TestRow;
 import com.nallam.hms.common.lab.infrastructure.LabResultStore.VisitFacts;
 import com.nallam.hms.common.orders.api.OrderEnums.ItemStatus;
 import com.nallam.hms.common.orders.api.OrderService;
+import com.nallam.hms.masters.api.LabTestCatalog;
+import com.nallam.hms.masters.api.LabTestCatalog.Format;
 import com.nallam.hms.platform.api.audit.AuditTrail;
 import com.nallam.hms.platform.api.businessdate.BusinessDateService;
 import com.nallam.hms.platform.api.error.BusinessRuleException;
@@ -75,6 +76,8 @@ public class LabVerification {
   private final LabResultStore store;
   private final LabResults results;
   private final LabSigning signing;
+  private final LabRegister register;
+  private final LabTestCatalog catalog;
   private final OrderService orders;
   private final NumberService numbers;
   private final BusinessDateService businessDate;
@@ -87,6 +90,8 @@ public class LabVerification {
       LabResultStore store,
       LabResults results,
       LabSigning signing,
+      LabRegister register,
+      LabTestCatalog catalog,
       OrderService orders,
       NumberService numbers,
       BusinessDateService businessDate,
@@ -97,6 +102,8 @@ public class LabVerification {
     this.store = store;
     this.results = results;
     this.signing = signing;
+    this.register = register;
+    this.catalog = catalog;
     this.orders = orders;
     this.numbers = numbers;
     this.businessDate = businessDate;
@@ -183,17 +190,22 @@ public class LabVerification {
                     && LabResults.informed(
                         set, store.calls(List.of(orderItemId)).get(orderItemId)))));
     String reportNo = numbers.next(NumberKey.LAB_REPORT, businessDate.today());
-    Signature signature =
-        signatory
-            .map(
-                s ->
-                    new Signature(
-                        me, s.name(), s.qualification(), s.councilRegNo(), s.signatureFileId()))
-            .orElseGet(
-                () -> new Signature(me, signing.names(List.of(me)).get(me), null, null, null));
-    if (!store.verify(orderItemId, version, reportNo, signature, LocalDateTime.now(clock))) {
+    Format test =
+        store.tests(visitId).stream()
+            .filter(r -> r.orderItemId() == orderItemId)
+            .findFirst()
+            .flatMap(r -> catalog.formats(List.of(r.tariffId())).stream().findFirst())
+            .orElse(null);
+    if (!store.verify(
+        orderItemId,
+        version,
+        reportNo,
+        signing.signature(me),
+        LabReports.head(test),
+        LocalDateTime.now(clock))) {
       throw new ConflictException(LabError.CHANGED);
     }
+    register.released(v, orderItemId, test, store.values(List.of(orderItemId)).get(orderItemId));
     orders.markItemStatus(orderItemId, ItemStatus.COMPLETED);
     audit.record(
         "LAB_REPORT_VERIFIED",
@@ -229,7 +241,7 @@ public class LabVerification {
     int mins = signing.escalateMins();
     LocalDateTime now = LocalDateTime.now(clock);
     int told = 0;
-    for (Overdue o : store.overdueCriticals(now.minusMinutes(mins))) {
+    for (Overdue o : store.overdueCriticals(now.minusMinutes(mins), now.minusDays(1))) {
       if (!store.claimEscalation(o, now)) {
         continue;
       }

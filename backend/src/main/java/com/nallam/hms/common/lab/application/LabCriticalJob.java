@@ -7,16 +7,21 @@ import org.slf4j.MDC;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Every minute: critical values nobody has phoned to the doctor in time (LR-28). */
+/**
+ * Every minute: critical values nobody has phoned to the doctor in time (LR-28) and notifiable
+ * cases past their deadline (LR-27).
+ */
 @Component
 class LabCriticalJob {
 
   private static final Logger log = LoggerFactory.getLogger(LabCriticalJob.class);
 
   private final LabVerification verification;
+  private final LabRegister register;
 
-  LabCriticalJob(LabVerification verification) {
+  LabCriticalJob(LabVerification verification, LabRegister register) {
     this.verification = verification;
+    this.register = register;
   }
 
   @Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
@@ -24,7 +29,7 @@ class LabCriticalJob {
     MDC.put("traceId", UUID.randomUUID().toString().replace("-", "").substring(0, 16));
     try {
       long start = System.nanoTime();
-      int told = verification.escalate();
+      int told = verification.escalate() + register.tellOverdue();
       if (told > 0) {
         log.info(
             "Lab critical check done count={} ms={}",

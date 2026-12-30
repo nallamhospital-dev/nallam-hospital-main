@@ -7,6 +7,7 @@ import com.nallam.hms.common.lab.domain.LabResultRules.Applied;
 import com.nallam.hms.common.lab.domain.LabVerifyRules;
 import com.nallam.hms.common.lab.domain.LabVerifyRules.Block;
 import com.nallam.hms.common.lab.domain.LabVerifyRules.Policy;
+import com.nallam.hms.common.lab.infrastructure.LabReportStore;
 import com.nallam.hms.common.lab.infrastructure.LabResultStore;
 import com.nallam.hms.common.lab.infrastructure.LabResultStore.Call;
 import com.nallam.hms.common.lab.infrastructure.LabResultStore.Change;
@@ -53,7 +54,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class LabResults {
 
   /** Stands in for the values of a confidential test in the audit log, which others may read. */
-  private static final String CONFIDENTIAL = "confidential";
+  static final String CONFIDENTIAL = "confidential";
 
   private static final int MAX_REASON = 200;
   private static final int MAX_REJECT_REASON = 120;
@@ -103,7 +104,10 @@ public class LabResults {
       List<CallLine> calls,
       String reportNo,
       LocalDateTime verifiedAt,
-      String signer) {}
+      String signer,
+      List<Amended> amendments) {}
+
+  public record Amended(int no, String reason, String changes, String by, LocalDateTime at) {}
 
   /** One try to phone a critical value to the doctor (LR-28). */
   public record CallLine(
@@ -127,9 +131,14 @@ public class LabResults {
       Boolean pregnant,
       List<Test> tests,
       String signAs,
-      List<String> verifiers) {}
+      List<String> verifiers,
+      boolean canAmend,
+      boolean confidential,
+      LocalDateTime handedOverAt,
+      String handedToName) {}
 
   private final LabResultStore store;
+  private final LabReportStore reports;
   private final LabTestCatalog catalog;
   private final PatientDirectory patients;
   private final NotificationService notifications;
@@ -140,6 +149,7 @@ public class LabResults {
 
   LabResults(
       LabResultStore store,
+      LabReportStore reports,
       LabTestCatalog catalog,
       PatientDirectory patients,
       NotificationService notifications,
@@ -148,6 +158,7 @@ public class LabResults {
       CurrentUser currentUser,
       Clock clock) {
     this.store = store;
+    this.reports = reports;
     this.catalog = catalog;
     this.patients = patients;
     this.notifications = notifications;
@@ -224,10 +235,12 @@ public class LabResults {
     Map<Long, List<Call>> calls = store.calls(ids);
     Map<Long, Format> formats = formats(rows);
     Policy policy = signing.policy();
+    LabReportStore.VisitRow visitRow = reports.visit(visitId).orElseThrow(NotFoundException::new);
+    Map<Long, List<LabReportStore.Amendment>> amendments = reports.amendments(ids);
     boolean mayVerify = currentUser.has(LabSigning.VERIFY);
     Optional<Signatory> me = signing.signatory(currentUser.id());
     boolean signatory = me.isPresent();
-    Map<Long, String> names = names(sets, history, calls);
+    Map<Long, String> names = names(sets, history, calls, amendments);
     boolean labStaff = currentUser.has("lab.work") || currentUser.has("lab.verify");
     List<Test> tests = new ArrayList<>();
     for (TestRow r : rows) {
@@ -256,7 +269,8 @@ public class LabResults {
                 List.of(),
                 set == null ? null : set.reportNo(),
                 set == null ? null : set.verifiedAt(),
-                null));
+                null,
+                List.of()));
         continue;
       }
       List<Applied> applied =
@@ -309,7 +323,6 @@ public class LabResults {
               set == null ? null : names.get(set.enteredBy()),
               block(policy, r, set, history, calls, mayVerify, signatory),
               set != null
-                  && set.verifiedAt() == null
                   && LabVerifyRules.callNeeded(
                       policy, set.critical(), informed(set, calls.get(r.orderItemId()))),
               calls.getOrDefault(r.orderItemId(), List.of()).stream()
@@ -327,7 +340,19 @@ public class LabResults {
                   .toList(),
               set == null ? null : set.reportNo(),
               set == null ? null : set.verifiedAt(),
-              set == null ? null : signer(set)));
+              set == null ? null : signer(set),
+              amendments.getOrDefault(r.orderItemId(), List.of()).stream()
+                  .map(
+                      a ->
+                          new Amended(
+                              a.no(),
+                              a.reason(),
+                              a.changes().stream()
+                                  .map(c -> c.name() + " " + c.from() + " → " + c.to())
+                                  .collect(Collectors.joining(", ")),
+                              names.get(a.by()),
+                              a.at()))
+                  .toList()));
     }
     return new Visit(
         v.id(),
@@ -343,7 +368,11 @@ public class LabResults {
             ? me.map(s -> s.name() + " — " + s.qualification() + ", Reg. No. " + s.councilRegNo())
                 .orElse(null)
             : null,
-        List.copyOf(signing.verifiers().values()));
+        List.copyOf(signing.verifiers().values()),
+        mayVerify && (signatory || !policy.signatoryOnly()),
+        formats.values().stream().anyMatch(Format::confidential),
+        visitRow.handedOverAt(),
+        visitRow.handedToName());
   }
 
   /** LR-28: told and read back after the present critical values were entered. */
@@ -385,15 +414,19 @@ public class LabResults {
   }
 
   private Map<Long, String> names(
-      Map<Long, ResultSet> sets, Map<Long, List<Change>> history, Map<Long, List<Call>> calls) {
+      Map<Long, ResultSet> sets,
+      Map<Long, List<Change>> history,
+      Map<Long, List<Call>> calls,
+      Map<Long, List<LabReportStore.Amendment>> amendments) {
     Set<Long> ids = new java.util.HashSet<>();
+    amendments.values().forEach(l -> l.forEach(a -> ids.add(a.by())));
     sets.values().forEach(s -> ids.add(s.enteredBy()));
     history.values().forEach(l -> l.forEach(c -> ids.add(c.by())));
     calls.values().forEach(l -> l.forEach(c -> ids.add(c.by())));
     return signing.names(ids);
   }
 
-  private static String signer(ResultSet s) {
+  static String signer(ResultSet s) {
     if (s.signerName() == null) {
       return null;
     }
@@ -469,21 +502,10 @@ public class LabResults {
       throw new BusinessRuleException(LabError.NOT_SET_UP);
     }
     boolean secret = test != null && test.confidential();
-    Set<String> names = format.stream().map(Applied::name).collect(Collectors.toSet());
-    if (input == null || !names.containsAll(input.keySet())) {
-      throw new BusinessRuleException(LabError.RESULT_ROWS);
-    }
-    List<Value> values = new ArrayList<>();
-    Map<String, BigDecimal> numbers = new HashMap<>();
-    int order = 0;
-    for (Applied a : format) {
-      String value = LabResultRules.clean(a, input.get(a.name()));
-      if (LabResultRules.isNumeric(a)) {
-        numbers.put(a.name(), LabResultRules.number(a, value));
-      }
-      values.add(new Value(order++, a.name(), value, LabResultRules.flag(a, value)));
-    }
-    boolean critical = values.stream().anyMatch(x -> LabResultRules.critical(x.flag()));
+    Checked checked = check(format, input);
+    List<Value> values = checked.values();
+    Map<String, BigDecimal> numbers = checked.numbers();
+    boolean critical = checked.critical();
     LocalDateTime now = LocalDateTime.now(clock);
     long by = currentUser.id();
     Map<String, String> after = byName(values);
@@ -601,7 +623,29 @@ public class LabResults {
     return visit(visitId);
   }
 
-  private void alertCritical(VisitFacts v, List<Value> values) {
+  /** Every row of a test with a valid value and its flag. */
+  record Checked(List<Value> values, Map<String, BigDecimal> numbers, boolean critical) {}
+
+  static Checked check(List<Applied> format, Map<String, String> input) {
+    Set<String> names = format.stream().map(Applied::name).collect(Collectors.toSet());
+    if (input == null || !names.containsAll(input.keySet())) {
+      throw new BusinessRuleException(LabError.RESULT_ROWS);
+    }
+    List<Value> values = new ArrayList<>();
+    Map<String, BigDecimal> numbers = new HashMap<>();
+    int order = 0;
+    for (Applied a : format) {
+      String value = LabResultRules.clean(a, input.get(a.name()));
+      if (LabResultRules.isNumeric(a)) {
+        numbers.put(a.name(), LabResultRules.number(a, value));
+      }
+      values.add(new Value(order++, a.name(), value, LabResultRules.flag(a, value)));
+    }
+    return new Checked(
+        values, numbers, values.stream().anyMatch(x -> LabResultRules.critical(x.flag())));
+  }
+
+  void alertCritical(VisitFacts v, List<Value> values) {
     String which =
         values.stream()
             .filter(x -> LabResultRules.critical(x.flag()))
@@ -692,7 +736,7 @@ public class LabResults {
     return m;
   }
 
-  private static String tidy(String text, int max) {
+  static String tidy(String text, int max) {
     if (text == null || text.isBlank()) {
       return null;
     }

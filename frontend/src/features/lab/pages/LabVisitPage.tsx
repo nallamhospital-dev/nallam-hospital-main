@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   BadgeCheck,
   Check,
+  FileText,
   FlaskConical,
   Pencil,
   Phone,
@@ -20,7 +21,9 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { Spinner } from '@/shared/ui/Spinner';
 import { CriticalCallDialog } from '../components/CriticalCallDialog';
+import { HandOverDialog } from '../components/HandOverDialog';
 import { LAB_DESK_KEY } from '../desk';
+import { amendReport, type HandOver, handOver, LAB_REPORTS_KEY } from '../reports';
 import {
   FLAG_TEXT,
   type Flag,
@@ -80,12 +83,14 @@ export function LabVisitPage() {
   const queryClient = useQueryClient();
   const user = useCurrentUser();
   const canWork = hasPermission(user.data, 'lab.work');
+  const canDeliver = hasPermission(user.data, 'lab.deliver');
   const canCall = canWork || hasPermission(user.data, 'lab.verify');
   const [draft, setDraft] = useState<Record<number, Record<string, string>>>({});
   const [editing, setEditing] = useState<Set<number>>(new Set());
   const [correcting, setCorrecting] = useState<ResultTest | null>(null);
   const [calling, setCalling] = useState<ResultTest | null>(null);
   const [signing, setSigning] = useState<ResultTest | null>(null);
+  const [handing, setHanding] = useState(false);
   const [rejecting, setRejecting] = useState<string | null>(null);
   const key = [...LAB_RESULTS_KEY, 'visit', id];
   const visit = useQuery({
@@ -96,6 +101,7 @@ export function LabVisitPage() {
   const done = (v: ResultVisit, message: string) => {
     queryClient.setQueryData(key, v);
     void queryClient.invalidateQueries({ queryKey: LAB_DESK_KEY });
+    void queryClient.invalidateQueries({ queryKey: [...LAB_REPORTS_KEY, 'desk'] });
     toast(message, 'success');
   };
   const receive = useMutation({
@@ -119,11 +125,17 @@ export function LabVisitPage() {
   });
   const save = useMutation({
     mutationFn: ({ t, reason }: { t: ResultTest; reason?: string }) =>
-      saveResults(t.orderItemId, {
-        version: t.version,
-        values: valuesOf(t),
-        ...(reason ? { reason } : {}),
-      }),
+      t.verifiedAt
+        ? amendReport(t.orderItemId, {
+            version: t.version,
+            values: valuesOf(t),
+            reason: reason ?? '',
+          })
+        : saveResults(t.orderItemId, {
+            version: t.version,
+            values: valuesOf(t),
+            ...(reason ? { reason } : {}),
+          }),
     onSuccess: (v, { t }) => {
       setCorrecting(null);
       setEditing((s) => {
@@ -134,7 +146,7 @@ export function LabVisitPage() {
       setDraft((d) =>
         Object.fromEntries(Object.entries(d).filter(([k]) => Number(k) !== t.orderItemId)),
       );
-      done(v, `${t.name}: results saved.`);
+      done(v, t.verifiedAt ? `${t.name}: report amended.` : `${t.name}: results saved.`);
     },
     onError: (e) => {
       toast(errorText(e, 'Could not save the results.'), 'error');
@@ -162,6 +174,16 @@ export function LabVisitPage() {
       void queryClient.invalidateQueries({ queryKey: key });
     },
   });
+  const hand = useMutation({
+    mutationFn: (h: HandOver) => handOver(id, h),
+    onSuccess: (v) => {
+      setHanding(false);
+      done(v, 'Report handed over.');
+    },
+    onError: (e) => {
+      toast(errorText(e, 'Could not hand over the report.'), 'error');
+    },
+  });
   const pregnancy = useMutation({
     mutationFn: (p: boolean | null) => setPregnancy(id, p),
     onSuccess: (v) => {
@@ -180,6 +202,10 @@ export function LabVisitPage() {
   if (visit.isError) return <EmptyState icon={FlaskConical} title="Lab visit not found" />;
   const v = visit.data;
   if (!v) return <Spinner dark />;
+  const allDone = v.tests.every((t) => t.status === 'COMPLETED' || t.status === 'CANCELLED');
+  const handedAt = v.handedOverAt;
+  const staleCopy =
+    handedAt !== null && v.tests.some((t) => t.amendments.some((a) => a.at > handedAt));
   const tubes = [...new Map(v.tests.map((t) => [t.tubeCode, t])).values()];
   return (
     <div className="h-lab h-ptview">
@@ -297,10 +323,11 @@ export function LabVisitPage() {
           <tbody>
             {v.tests.map((t) => {
               const open =
-                canWork &&
                 t.received &&
-                (t.status === 'SAMPLE_COLLECTED' ||
-                  (t.status === 'RESULTED' && editing.has(t.orderItemId)));
+                ((canWork &&
+                  (t.status === 'SAMPLE_COLLECTED' ||
+                    (t.status === 'RESULTED' && editing.has(t.orderItemId)))) ||
+                  (v.canAmend && t.status === 'COMPLETED' && editing.has(t.orderItemId)));
               const state = STATE_TEXT[t.status];
               return [
                 <tr className="g" key={`g${t.orderItemId}`}>
@@ -320,14 +347,15 @@ export function LabVisitPage() {
                           variant="primary"
                           disabled={save.isPending}
                           onClick={() => {
-                            if (t.status === 'RESULTED') setCorrecting(t);
+                            if (t.status !== 'SAMPLE_COLLECTED') setCorrecting(t);
                             else save.mutate({ t });
                           }}
                         >
                           <Save size={14} aria-hidden />
-                          Save results
+                          {t.verifiedAt ? 'Save amendment' : 'Save results'}
                         </Button>
-                      ) : canWork && t.status === 'RESULTED' ? (
+                      ) : (canWork && t.status === 'RESULTED') ||
+                        (v.canAmend && t.status === 'COMPLETED' && !t.hidden) ? (
                         <Button
                           size="sm"
                           onClick={() => {
@@ -335,7 +363,7 @@ export function LabVisitPage() {
                           }}
                         >
                           <Pencil size={14} aria-hidden />
-                          Correct
+                          {t.verifiedAt ? 'Amend' : 'Correct'}
                         </Button>
                       ) : null}
                       {t.callNeeded && canCall ? (
@@ -377,6 +405,14 @@ export function LabVisitPage() {
                       <div className="h-line" key={c.at}>
                         {OUTCOME_TEXT[c.outcome]}: {c.toName} at {clock(c.at)} — {c.values}
                         {c.readBack ? ' (read back)' : ''}
+                      </div>
+                    ))}
+                    {t.amendments.map((a) => (
+                      <div className="h-line" key={a.no}>
+                        Amended by {a.by ?? 'staff'}: {a.changes}. {a.reason}{' '}
+                        <Link to={`/lab/visits/${v.id}/report?asOf=${encodeURIComponent(a.at)}`}>
+                          View the report as it was before
+                        </Link>
                       </div>
                     ))}
                     {t.corrections.map((c) => (
@@ -438,6 +474,50 @@ export function LabVisitPage() {
         </table>
       </section>
 
+      {v.tests.some((t) => t.verifiedAt) ? (
+        <section className="h-box">
+          <div className="h-sech">
+            <h2>Report</h2>
+            <span className="h-muted">
+              {v.handedOverAt
+                ? staleCopy
+                  ? `${v.handedToName ?? 'The patient'} has the old copy — hand over the amended report`
+                  : `Handed over to ${v.handedToName ?? 'the patient'}`
+                : allDone
+                  ? 'Ready'
+                  : 'Partial — some tests are still waiting'}
+            </span>
+            <span className="h-grow" />
+            <Link className="btn btn-secondary" to={`/lab/visits/${v.id}/report`}>
+              <FileText size={15} aria-hidden />
+              View / print
+            </Link>
+            {canDeliver && allDone && (!v.handedOverAt || staleCopy) ? (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setHanding(true);
+                }}
+              >
+                Hand over
+              </Button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+      {handing ? (
+        <HandOverDialog
+          patientName={v.patientName}
+          confidential={v.confidential}
+          busy={hand.isPending}
+          onSave={(h) => {
+            hand.mutate(h);
+          }}
+          onClose={() => {
+            setHanding(false);
+          }}
+        />
+      ) : null}
       {calling ? (
         <CriticalCallDialog
           test={calling}
@@ -470,10 +550,18 @@ export function LabVisitPage() {
       ) : null}
       {correcting ? (
         <ConfirmDialog
-          title={`Correct ${correcting.name}?`}
-          message="The old values are kept with your reason in the correction history."
-          confirmLabel="Save correction"
-          reasonLabel="Why are you correcting the result?"
+          title={`${correcting.verifiedAt ? 'Amend' : 'Correct'} ${correcting.name}?`}
+          message={
+            correcting.verifiedAt
+              ? 'The report is marked AMENDED. The old version stays on record; give everyone who has it the new copy.'
+              : 'The old values are kept with your reason in the correction history.'
+          }
+          confirmLabel={correcting.verifiedAt ? 'Save amendment' : 'Save correction'}
+          reasonLabel={
+            correcting.verifiedAt
+              ? 'Why are you amending the report?'
+              : 'Why are you correcting the result?'
+          }
           busy={save.isPending}
           onConfirm={(reason) => {
             save.mutate({ t: correcting, reason });

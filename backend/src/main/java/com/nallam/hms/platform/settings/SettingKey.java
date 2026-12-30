@@ -40,11 +40,41 @@ public enum SettingKey {
       "network.restrictStaff", Section.NETWORK, Type.BOOLEAN, 0, true, false, null),
   NETWORK_OWNER_ANYWHERE(
       "network.ownerAnywhere", Section.NETWORK, Type.BOOLEAN, 0, true, false, null),
-  WORKSTATIONS_ENFORCE("workstations.enforce", Section.NETWORK, Type.BOOLEAN, 0, true, false, null);
+  WORKSTATIONS_ENFORCE("workstations.enforce", Section.NETWORK, Type.BOOLEAN, 0, true, false, null),
+  LAB_SIGNATORY_ONLY("lab.signatoryOnly", Section.LAB, Type.BOOLEAN, 0, true, false, null),
+  LAB_SECOND_PERSON(
+      "lab.secondPersonVerification", Section.LAB, Type.BOOLEAN, 0, true, false, null),
+  LAB_CRITICAL_CALL("lab.criticalCallRequired", Section.LAB, Type.BOOLEAN, 0, true, false, null),
+  LAB_PAY_BEFORE_HANDOVER("lab.payBeforeHandover", Section.LAB, Type.BOOLEAN, 0, true, false, null),
+  LAB_ESCALATE_MINS(
+      "lab.criticalEscalateMins",
+      Section.LAB,
+      Type.TEXT,
+      3,
+      true,
+      false,
+      Pattern.compile("^[1-9][0-9]{0,2}$")),
+  LAB_NOTIFY_HOURS(
+      "lab.notifyWithinHours",
+      Section.LAB,
+      Type.TEXT,
+      3,
+      true,
+      false,
+      Pattern.compile("^[1-9][0-9]{0,2}$")),
+  LAB_KEEP_DAYS(
+      "lab.reportKeepDays",
+      Section.LAB,
+      Type.TEXT,
+      3,
+      true,
+      false,
+      Pattern.compile("^[1-9][0-9]{0,2}$"));
 
   public enum Section {
     HOSPITAL,
-    NETWORK
+    NETWORK,
+    LAB
   }
 
   public enum Type {

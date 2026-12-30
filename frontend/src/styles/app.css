@@ -295,3 +295,19 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* Lab screens: the demo's icon font (.bi) is an svg here, and its tab row must not scroll down. */
+.h-scan > svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--h-ink-3);
+}
+nav.h-tabs {
+  overflow-y: hidden;
+}
+/* Lab report: the first line stays clear of the letterhead's double rule. */
+.doc .doc-head + p {
+  margin-top: 14px;
+}
