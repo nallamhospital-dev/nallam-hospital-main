@@ -116,6 +116,7 @@ public class LabDesk {
   public record Display(String nowCalling, List<String> alsoCalled, List<Token> next, int more) {}
 
   private final LabDeskStore store;
+  private final LabKits kits;
   private final PatientDirectory patients;
   private final DoctorCatalog doctors;
   private final BusinessDateService businessDate;
@@ -125,6 +126,7 @@ public class LabDesk {
 
   LabDesk(
       LabDeskStore store,
+      LabKits kits,
       PatientDirectory patients,
       DoctorCatalog doctors,
       BusinessDateService businessDate,
@@ -132,6 +134,7 @@ public class LabDesk {
       CurrentUser currentUser,
       Clock clock) {
     this.store = store;
+    this.kits = kits;
     this.patients = patients;
     this.doctors = doctors;
     this.businessDate = businessDate;
@@ -205,6 +208,7 @@ public class LabDesk {
     }
     if (store.collect(visitId, code, LocalDateTime.now(clock), currentUser.id())) {
       store.finishTokenIfAllDrawn(visitId);
+      kits.drawn(code);
       audit.record(
           "LAB_TUBE_COLLECTED",
           "LAB_VISIT",

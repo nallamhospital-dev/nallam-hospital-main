@@ -37,7 +37,15 @@ class StockLookup implements StockCatalog {
   @Override
   @Transactional(readOnly = true)
   public List<ItemRef> searchItems(String q, int limit) {
-    return store.searchStockItems(q, Math.clamp(limit, 1, 50)).stream()
+    return store.searchStockItems(q, Math.clamp(limit, 1, 50), false).stream()
+        .map(StockLookup::ref)
+        .toList();
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<ItemRef> searchReceivable(String q, int limit) {
+    return store.searchStockItems(q, Math.clamp(limit, 1, 50), true).stream()
         .map(StockLookup::ref)
         .toList();
   }
@@ -45,7 +53,7 @@ class StockLookup implements StockCatalog {
   @Override
   @Transactional(readOnly = true)
   public List<ItemRef> stockItems() {
-    return store.searchStockItems(null, 5000).stream().map(StockLookup::ref).toList();
+    return store.searchStockItems(null, 5000, false).stream().map(StockLookup::ref).toList();
   }
 
   @Override

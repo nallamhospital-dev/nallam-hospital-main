@@ -171,10 +171,11 @@ public class StoreQueries {
   }
 
   @Transactional(readOnly = true)
-  public List<StoreViews.Option> items(String q) {
-    return catalog.searchItems(q, 20).stream()
-        .map(i -> new StoreViews.Option(i.id(), i.code(), i.name(), i.type(), i.unit()))
-        .toList();
+  public List<StoreViews.Option> items(String q, boolean receiving) {
+    return (receiving ? catalog.searchReceivable(q, 20) : catalog.searchItems(q, 20))
+        .stream()
+            .map(i -> new StoreViews.Option(i.id(), i.code(), i.name(), i.type(), i.unit()))
+            .toList();
   }
 
   @Transactional(readOnly = true)

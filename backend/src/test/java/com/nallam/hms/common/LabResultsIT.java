@@ -717,7 +717,7 @@ class LabResultsIT {
             .browser()
             .get("/api/v1/settings/lab")
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(7));
+            .andExpect(jsonPath("$.length()").value(8));
     List<Integer> version = read(all, "$[?(@.key == 'lab.criticalEscalateMins')].version");
     owner
         .browser()

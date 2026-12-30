@@ -145,9 +145,8 @@ public class Receiving {
     int no = 1;
     for (NewLine l : in.lines()) {
       ItemRef item = items.get(l.itemId());
-      if (item == null || !item.active() || "LAB".equals(item.type())) {
-        throw new BusinessRuleException(
-            StoreError.LINE, no, "choose an active medicine, consumable or general item");
+      if (item == null || !item.active()) {
+        throw new BusinessRuleException(StoreError.LINE, no, "choose an active item");
       }
       GrnRules.Line r =
           new GrnRules.Line(

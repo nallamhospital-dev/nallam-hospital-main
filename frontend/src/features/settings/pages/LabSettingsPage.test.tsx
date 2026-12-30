@@ -13,6 +13,7 @@ const values = [
   { key: 'lab.criticalEscalateMins', value: '15', version: 0 },
   { key: 'lab.notifyWithinHours', value: '24', version: 0 },
   { key: 'lab.reportKeepDays', value: '15', version: 0 },
+  { key: 'lab.kitVarianceTolerance', value: '0', version: 0 },
 ];
 
 describe('LabSettingsPage', () => {

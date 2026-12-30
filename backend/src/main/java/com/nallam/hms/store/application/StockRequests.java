@@ -46,6 +46,10 @@ public class StockRequests {
   static final String REF_TYPE = "REQUEST";
   static final String TRANSIT = "IN_TRANSIT";
   static final String HOUSEKEEPING = "HOUSEKEEPING";
+
+  /** The lab asks only for lab items, and only lab items go to the lab (K11 §10). */
+  static final String LAB = "LAB";
+
   private static final BigDecimal MAX_QTY = new BigDecimal("5000");
   private static final Set<String> OPEN = Set.of("REQUESTED", "ISSUED", "SHORT");
   private static final Logger log = LoggerFactory.getLogger(StockRequests.class);
@@ -94,8 +98,12 @@ public class StockRequests {
     if (currentUser.has("pharmacy.bill")) {
       catalog.place(StockCatalog.PHARMACY).filter(p -> !out.contains(p)).ifPresent(out::add);
     }
+    out.removeIf(p -> LAB.equals(p.code()));
+    if (currentUser.has("lab.kits") && currentUser.has("lab.work")) {
+      catalog.place(LAB).ifPresent(out::add);
+    }
     return out.stream()
-        .filter(p -> !Set.of(StockCatalog.CENTRAL_STORE, TRANSIT, "LAB").contains(p.code()))
+        .filter(p -> !Set.of(StockCatalog.CENTRAL_STORE, TRANSIT).contains(p.code()))
         .toList();
   }
 
@@ -111,8 +119,11 @@ public class StockRequests {
     int n = 1;
     for (NewLine l : lines) {
       ItemRef i = items.get(l.itemId());
-      if (i == null || !i.active() || "LAB".equals(i.type())) {
-        throw new BusinessRuleException(StoreError.REQUEST_LINE, n, "choose an active store item");
+      if (i == null || !i.active() || LAB.equals(i.type()) != LAB.equals(place.code())) {
+        throw new BusinessRuleException(
+            StoreError.REQUEST_LINE,
+            n,
+            LAB.equals(place.code()) ? "choose an active lab item" : "choose an active store item");
       }
       if (!seen.add(l.itemId())) {
         throw new BusinessRuleException(

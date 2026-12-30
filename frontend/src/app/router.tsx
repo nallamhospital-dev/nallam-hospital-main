@@ -33,6 +33,7 @@ import { LabTestEditorPage } from '@/features/lab/pages/LabTestEditorPage';
 import { LabDisplayPage } from '@/features/lab/pages/LabDisplayPage';
 import { LabLabelsPage } from '@/features/lab/pages/LabLabelsPage';
 import { LabReportPage } from '@/features/lab/pages/LabReportPage';
+import { LabStockPage } from '@/features/lab/pages/LabStockPage';
 import { LabTestsPage } from '@/features/lab/pages/LabTestsPage';
 import { LabVisitPage } from '@/features/lab/pages/LabVisitPage';
 import { NotifiablePage } from '@/features/lab/pages/NotifiablePage';
@@ -236,6 +237,10 @@ export const router = createBrowserRouter([
           },
           { path: '/lab/display', element: <LabDisplayPage />, handle: meta('Lab Token Screen') },
         ],
+      },
+      {
+        element: <RequirePermission code="lab.kits" />,
+        children: [{ path: '/lab/stock', element: <LabStockPage />, handle: meta('Lab Stock') }],
       },
       {
         element: <RequirePermission code="lab.deliver" />,

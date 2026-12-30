@@ -69,6 +69,18 @@ public enum LabError implements ErrorCode {
       "Someone else is collecting: see the patient's written authorisation first."),
   PORTAL_ID(HttpStatus.UNPROCESSABLE_CONTENT, "Enter the ID given by the government portal."),
   NOT_PENDING(HttpStatus.CONFLICT, "This case is not waiting to be reported."),
+  STOCK_ITEM(HttpStatus.UNPROCESSABLE_CONTENT, "Choose an item from the lab's list."),
+  STOCK_QTY(HttpStatus.UNPROCESSABLE_CONTENT, "Enter a quantity above zero (up to 2 decimals)."),
+  STOCK_SHORT(HttpStatus.CONFLICT, "Only %s in the lab. Count the shelf if this is wrong."),
+  STOCK_NOTE(HttpStatus.UNPROCESSABLE_CONTENT, "Say what happened."),
+  STOCK_NOT_OPENED(HttpStatus.UNPROCESSABLE_CONTENT, "%s is not opened and tracked by days."),
+  STOCK_LOT(HttpStatus.CONFLICT, "This lot is not expired stock of the lab."),
+  COUNT_EMPTY(HttpStatus.UNPROCESSABLE_CONTENT, "Count at least one item."),
+  COUNT_NO_LOT(
+      HttpStatus.CONFLICT,
+      "%s was never received by the lab. Confirm the delivery from the store first."),
+  COUNT_REVIEWED(HttpStatus.CONFLICT, "This count is not waiting for a review."),
+  RANGE(HttpStatus.UNPROCESSABLE_CONTENT, "Choose a period of at most 92 days."),
   PREGNANCY_SEX(HttpStatus.UNPROCESSABLE_CONTENT, "Only a female patient can be marked pregnant.");
 
   private final HttpStatus status;

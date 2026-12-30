@@ -57,6 +57,9 @@ public final class GrnRules {
     if ("MEDICINE".equals(l.itemType()) && l.expiryDate() == null) {
       throw fail(l, "a medicine needs its expiry date");
     }
+    if ("LAB".equals(l.itemType()) && l.expiryDate() == null) {
+      throw fail(l, "a lab item needs its expiry date");
+    }
     if (l.mfgDate() != null
         && (l.mfgDate().isAfter(today)
             || l.expiryDate() != null && !l.mfgDate().isBefore(l.expiryDate()))) {

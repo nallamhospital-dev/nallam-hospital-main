@@ -21,7 +21,7 @@ describe('ReceiveStockPage', () => {
         status: 200,
         body: [{ id: 3, code: 'SUP-1', name: 'Hosur Pharma', type: 'ACTIVE', unit: '' }],
       },
-      'GET /api/v1/store/items?q=para': {
+      'GET /api/v1/store/items?q=para&receiving=true': {
         status: 200,
         body: [{ id: 9, code: 'MED-1', name: 'Paracetamol 500mg', type: 'MEDICINE', unit: 'TAB' }],
       },

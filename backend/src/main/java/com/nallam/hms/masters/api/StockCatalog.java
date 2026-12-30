@@ -35,6 +35,9 @@ public interface StockCatalog {
   /** Active non-lab items whose code, brand or generic name contains {@code q}. */
   List<ItemRef> searchItems(String q, int limit);
 
+  /** As {@link #searchItems}, lab items too: the store receives them from suppliers. */
+  List<ItemRef> searchReceivable(String q, int limit);
+
   /** Every active non-lab item, for stock screens that list the whole shelf. */
   List<ItemRef> stockItems();
 

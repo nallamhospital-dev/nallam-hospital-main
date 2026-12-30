@@ -38,6 +38,7 @@ import {
   type Container,
   type LabTest,
 } from '../api';
+import { KitsCard } from '../components/KitsCard';
 import { ResultRows } from '../components/ResultRows';
 import { Tube } from '../components/Tube';
 import { DEPARTMENTS, draftProblem, SAMPLES, toBody, toDraft, type TestDraft } from '../draft';
@@ -492,6 +493,7 @@ function Editor({ saved, edit }: { saved: LabTest | null; edit: boolean }) {
             </div>
           </>
         ) : null}
+        {saved ? <KitsCard tariffId={saved.id} canEdit={edit} /> : null}
       </div>
       <aside className="tm-side">
         <section className="sid-card">

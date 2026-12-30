@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { useState } from 'react';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
-import { searchItems, STORE_KEY, type Option } from '../api';
+import { searchReceivable, STORE_KEY, type Option } from '../api';
 
 /** Search box over the Item List; picking a result clears the box for the next one. */
 export function ItemFinder({
@@ -17,8 +17,8 @@ export function ItemFinder({
   const [q, setQ] = useState('');
   const needle = useDebouncedValue(q.trim(), 200);
   const items = useQuery({
-    queryKey: [...STORE_KEY, 'items', needle],
-    queryFn: ({ signal }) => searchItems(needle, signal),
+    queryKey: [...STORE_KEY, 'receivable', needle],
+    queryFn: ({ signal }) => searchReceivable(needle, signal),
     enabled: needle.length >= 2,
   });
   return (
