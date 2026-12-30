@@ -32,6 +32,10 @@ const row = (over: Partial<DeskRow>): DeskRow => ({
   tubes: 2,
   collected: 0,
   onTheWay: 0,
+  toEnter: 0,
+  toVerify: 0,
+  critical: false,
+  onTheWayCodes: [],
   waitingSince: new Date().toISOString(),
   overTat: false,
   billNo: 'NH-LB-B000001',
@@ -94,6 +98,8 @@ describe('LabWorklistPage', () => {
         body: {
           collect: [row({})],
           receive: [],
+          results: [],
+          verify: [],
           hold: [row({ id: 9, sid: '00000043', gate: 'Payment pending', stage: 'HOLD' })],
         },
       },
@@ -117,7 +123,7 @@ describe('LabWorklistPage', () => {
       'GET /api/v1/auth/me': me(['lab.view', 'lab.work']),
       'GET /api/v1/lab/worklist': {
         status: 200,
-        body: { collect: [row({})], receive: [], hold: [] },
+        body: { collect: [row({})], receive: [], results: [], verify: [], hold: [] },
       },
       'GET /api/v1/lab/desk/visits/7': { status: 200, body: visit([null, null]) },
       'POST /api/v1/lab/desk/visits/7/collect': {
@@ -142,7 +148,7 @@ describe('LabWorklistPage', () => {
       'GET /api/v1/auth/me': me(['lab.view']),
       'GET /api/v1/lab/worklist': {
         status: 200,
-        body: { collect: [row({})], receive: [], hold: [] },
+        body: { collect: [row({})], receive: [], results: [], verify: [], hold: [] },
       },
     });
     renderRoutes([{ path: '/', element: <LabWorklistPage /> }], '/');

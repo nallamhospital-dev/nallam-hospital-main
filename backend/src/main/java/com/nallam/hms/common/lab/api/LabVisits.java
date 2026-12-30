@@ -61,4 +61,7 @@ public interface LabVisits {
   void cancel(long billId);
 
   Optional<Visit> ofBill(long billId);
+
+  /** LR-18: a bill whose lab tests already have results cannot be cancelled. */
+  boolean hasResults(long billId);
 }

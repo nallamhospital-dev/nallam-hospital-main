@@ -266,7 +266,8 @@ public class PatientService implements PatientDirectory, PatientRegistration {
         PatientRules.ageText(p.dob(), p.dobEstimated(), LocalDate.now(clock)),
         p.mobile(),
         p.allergies(),
-        p.registrationFeeStatus());
+        p.registrationFeeStatus(),
+        p.dob());
   }
 
   private static List<String> changed(PatientStore.Stored a, PatientStore.Stored b) {

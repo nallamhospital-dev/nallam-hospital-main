@@ -154,6 +154,19 @@ public class LabVisitStore {
         .list();
   }
 
+  /** Reads the latest saved rows, so results entered a moment ago are seen. */
+  public boolean hasResults(long billId) {
+    return !jdbc.sql(
+            """
+            SELECT r.order_item_id FROM lab_result_sets r JOIN lab_visits v ON v.id = r.lab_visit_id
+            WHERE v.bill_id = :bill FOR SHARE
+            """)
+        .param("bill", billId)
+        .query(Long.class)
+        .list()
+        .isEmpty();
+  }
+
   public boolean makeStat(long billId) {
     return jdbc.sql(
                 """

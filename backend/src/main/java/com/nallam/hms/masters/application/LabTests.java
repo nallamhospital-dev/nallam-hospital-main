@@ -92,6 +92,52 @@ public class LabTests implements LabTestCatalog {
         .toList();
   }
 
+  @Override
+  @Transactional(readOnly = true)
+  public List<Format> formats(Collection<Long> tariffIds) {
+    return store.tests(tariffIds).stream()
+        .map(
+            r ->
+                new Format(
+                    r.id(),
+                    r.test().code(),
+                    r.test().name(),
+                    r.test().department(),
+                    r.test().sampleType(),
+                    r.test().method(),
+                    r.test().note(),
+                    r.test().confidential(),
+                    r.test().notifiable(),
+                    r.test().parameters().stream()
+                        .map(
+                            p ->
+                                new ParameterRef(
+                                    p.name(),
+                                    p.kind(),
+                                    p.unit(),
+                                    p.low(),
+                                    p.high(),
+                                    p.critLow(),
+                                    p.critHigh(),
+                                    p.expected(),
+                                    p.ranges().stream()
+                                        .map(
+                                            g ->
+                                                new RangeRef(
+                                                    g.label(),
+                                                    g.sex(),
+                                                    g.ageFromDays(),
+                                                    g.ageToDays(),
+                                                    g.pregnant(),
+                                                    g.low(),
+                                                    g.high(),
+                                                    g.critLow(),
+                                                    g.critHigh()))
+                                        .toList()))
+                        .toList()))
+        .toList();
+  }
+
   @Transactional(readOnly = true)
   public List<View> list() {
     return views(store.tests(null));

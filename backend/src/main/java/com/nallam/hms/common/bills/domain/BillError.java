@@ -25,6 +25,9 @@ public enum BillError implements ErrorCode {
   SERVICE_DONE(
       HttpStatus.CONFLICT,
       "A service on this bill is already done, so the bill cannot be cancelled."),
+  LAB_RESULTED(
+      HttpStatus.CONFLICT,
+      "A lab test on this bill already has results, so the bill cannot be cancelled."),
   REFUND_AMOUNT(HttpStatus.UNPROCESSABLE_CONTENT, "The refund must be exactly %s."),
   CREDIT(HttpStatus.UNPROCESSABLE_CONTENT, "Choose credit or emergency and give a reason."),
   CREDIT_STATE(
