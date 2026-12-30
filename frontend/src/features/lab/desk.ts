@@ -35,6 +35,8 @@ export interface DeskRow {
   collected: number;
   onTheWay: number;
   toEnter: number;
+  toVerify: number;
+  critical: boolean;
   onTheWayCodes: string[];
   waitingSince: string;
   overTat: boolean;
@@ -46,6 +48,7 @@ export interface Worklist {
   collect: DeskRow[];
   receive: DeskRow[];
   results: DeskRow[];
+  verify: DeskRow[];
   hold: DeskRow[];
 }
 

@@ -29,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -77,13 +78,16 @@ public class LabDesk {
       int collected,
       int onTheWay,
       int toEnter,
+      int toVerify,
+      boolean critical,
       List<String> onTheWayCodes,
       LocalDateTime waitingSince,
       boolean overTat,
       String billNo,
       int version) {}
 
-  public record Worklist(List<Row> collect, List<Row> receive, List<Row> results, List<Row> hold) {}
+  public record Worklist(
+      List<Row> collect, List<Row> receive, List<Row> results, List<Row> verify, List<Row> hold) {}
 
   public record Visit(
       long id,
@@ -145,23 +149,29 @@ public class LabDesk {
     List<Row> collect = new ArrayList<>();
     List<Row> receive = new ArrayList<>();
     List<Row> results = new ArrayList<>();
+    List<Row> verify = new ArrayList<>();
     List<Row> hold = new ArrayList<>();
     for (DeskRow r : rows) {
       Stage stage = LabDeskRules.stage(facts(r));
-      if (stage == Stage.NONE && r.toEnter() == 0) {
+      if (stage == Stage.NONE && r.toEnter() == 0 && r.toVerify() == 0) {
         continue;
       }
-      Row row = row(r, stage, tubes.getOrDefault(r.id(), List.of()), people, now);
+      List<TubeRow> drawn = tubes.getOrDefault(r.id(), List.of());
+      Row row = row(r, stage, drawn, people, now, r.createdAt());
       switch (stage) {
         case COLLECT -> collect.add(row);
         case HOLD -> hold.add(row);
         default -> {}
       }
       if (r.onTheWay() > 0) {
-        receive.add(row);
+        receive.add(
+            row(r, stage, drawn, people, now, earliest(drawn, false).orElse(r.createdAt())));
       }
       if (r.toEnter() > 0) {
-        results.add(row);
+        results.add(row(r, stage, drawn, people, now, earliest(drawn, true).orElse(r.createdAt())));
+      }
+      if (r.toVerify() > 0) {
+        verify.add(row(r, stage, drawn, people, now, r.enteredSince()));
       }
     }
     Comparator<Row> queue = LabDeskRules.queue(Row::priority, Row::token, Row::id);
@@ -170,7 +180,8 @@ public class LabDesk {
     receive.sort(
         Comparator.comparing(Row::waitingSince, Comparator.nullsLast(Comparator.naturalOrder())));
     results.sort(queue);
-    return new Worklist(collect, receive, results, hold);
+    verify.sort(Comparator.comparing((Row x) -> !x.critical()).thenComparing(queue));
+    return new Worklist(collect, receive, results, verify, hold);
   }
 
   @Transactional(readOnly = true)
@@ -287,16 +298,9 @@ public class LabDesk {
       Stage stage,
       List<TubeRow> tubeRows,
       Map<Long, Patient> people,
-      LocalDateTime now) {
+      LocalDateTime now,
+      LocalDateTime since) {
     Gate gate = LabDeskRules.gate(facts(r));
-    LocalDateTime since =
-        stage == Stage.COLLECT || stage == Stage.HOLD
-            ? r.createdAt()
-            : tubeRows.stream()
-                .filter(t -> t.collectedAt() != null && t.receivedAt() == null)
-                .map(TubeRow::collectedAt)
-                .min(Comparator.naturalOrder())
-                .orElse(r.createdAt());
     return new Row(
         r.id(),
         r.sid(),
@@ -315,6 +319,8 @@ public class LabDesk {
         r.collected(),
         r.onTheWay(),
         r.toEnter(),
+        r.toVerify(),
+        r.critical() && (currentUser.has("lab.work") || currentUser.has("lab.verify")),
         tubeRows.stream()
             .filter(t -> t.collectedAt() != null && t.receivedAt() == null)
             .map(TubeRow::code)
@@ -324,6 +330,14 @@ public class LabDesk {
         r.reportDueAt() != null && now.isAfter(r.reportDueAt()),
         r.billNo(),
         r.version());
+  }
+
+  /** When the wait at this step began: the first tube received, or else the first on its way. */
+  private static Optional<LocalDateTime> earliest(List<TubeRow> tubes, boolean received) {
+    return tubes.stream()
+        .filter(t -> t.collectedAt() != null && (t.receivedAt() != null) == received)
+        .map(received ? TubeRow::receivedAt : TubeRow::collectedAt)
+        .min(Comparator.naturalOrder());
   }
 
   private static List<Tube> tubes(List<TubeRow> rows) {

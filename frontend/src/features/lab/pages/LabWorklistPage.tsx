@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  BadgeCheck,
   Check,
   CheckCircle2,
   Droplet,
@@ -33,7 +34,7 @@ import {
   waited,
 } from '../desk';
 
-type Tab = 'collect' | 'receive' | 'results';
+type Tab = 'collect' | 'receive' | 'results' | 'verify';
 
 const TABS: {
   id: Tab;
@@ -68,6 +69,13 @@ const TABS: {
     icon: Keyboard,
     late: 90,
     empty: ['No results to enter', 'Samples appear here once they are received at the bench.'],
+  },
+  {
+    id: 'verify',
+    label: 'To verify',
+    icon: BadgeCheck,
+    late: 30,
+    empty: ['Nothing to verify', 'Entered results wait here for the final check.'],
   },
 ];
 
@@ -442,11 +450,13 @@ function WorklistRow({
       ? `${r.onTheWay} tube${r.onTheWay > 1 ? 's' : ''} on the way`
       : tab === 'results'
         ? `${r.toEnter} test${r.toEnter > 1 ? 's' : ''} to enter`
-        : r.collected
-          ? `${r.collected} of ${r.tubes} tubes collected`
-          : r.tokenStatus === 'CALLED' && r.calledAt
-            ? `Called ${new Date(r.calledAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
-            : '';
+        : tab === 'verify'
+          ? `${r.toVerify} test${r.toVerify > 1 ? 's' : ''} to verify`
+          : r.collected
+            ? `${r.collected} of ${r.tubes} tubes collected`
+            : r.tokenStatus === 'CALLED' && r.calledAt
+              ? `Called ${new Date(r.calledAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
+              : '';
   return (
     <tr
       data-id={r.id}
@@ -467,6 +477,11 @@ function WorklistRow({
       <td className="h-tests">
         {r.tests.join(', ')}
         {line ? <div className="h-line">{line}</div> : null}
+        {tab === 'verify' && r.critical ? (
+          <div className="h-line">
+            <span className="danger">Critical value</span>
+          </div>
+        ) : null}
         {r.overTat ? (
           <div className="h-line">
             <span className="danger">Over TAT</span>
@@ -497,6 +512,10 @@ function WorklistRow({
         ) : tab === 'results' && canWork ? (
           <Button size="sm" variant="primary" onClick={onOpen}>
             Enter results
+          </Button>
+        ) : tab === 'verify' ? (
+          <Button size="sm" onClick={onOpen}>
+            Open
           </Button>
         ) : null}
       </td>

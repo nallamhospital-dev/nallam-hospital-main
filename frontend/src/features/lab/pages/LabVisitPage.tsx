@@ -1,5 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Check, FlaskConical, Pencil, Save, Siren, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  BadgeCheck,
+  Check,
+  FlaskConical,
+  Pencil,
+  Phone,
+  Save,
+  Siren,
+  X,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { hasPermission, useCurrentUser } from '@/shared/hooks/useCurrentUser';
@@ -9,6 +19,7 @@ import { Button } from '@/shared/ui/Button';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { Spinner } from '@/shared/ui/Spinner';
+import { CriticalCallDialog } from '../components/CriticalCallDialog';
 import { LAB_DESK_KEY } from '../desk';
 import {
   FLAG_TEXT,
@@ -16,6 +27,9 @@ import {
   fetchResultVisit,
   LAB_RESULTS_KEY,
   liveFlag,
+  logCall,
+  type NewCall,
+  OUTCOME_TEXT,
   receiveTube,
   rejectTube,
   type ResultTest,
@@ -23,12 +37,25 @@ import {
   saveResults,
   setPregnancy,
   STATE_TEXT,
+  verifyTest,
 } from '../results';
 
 function FlagText({ flag }: { flag: Flag }) {
   if (!flag) return <span className="h-flag ok">Normal</span>;
   const f = FLAG_TEXT[flag];
   return <span className={`h-flag ${f.cls}`}>{f.label}</span>;
+}
+
+const clock = (at: string) =>
+  new Date(at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+
+/** Who the result waits for, in the demo's words, instead of a button that would fail. */
+function waitText(t: ResultTest, v: ResultVisit): string {
+  if (t.block === 'CALL_NEEDED') return 'Phone the doctor first';
+  if (t.block === 'OWN_ENTRY') return 'Another doctor to sign';
+  return v.verifiers.length
+    ? `With ${v.verifiers.join(', ')}`
+    : 'No signatory set up yet (User Management)';
 }
 
 const rowClass = (flag: Flag) =>
@@ -53,9 +80,12 @@ export function LabVisitPage() {
   const queryClient = useQueryClient();
   const user = useCurrentUser();
   const canWork = hasPermission(user.data, 'lab.work');
+  const canCall = canWork || hasPermission(user.data, 'lab.verify');
   const [draft, setDraft] = useState<Record<number, Record<string, string>>>({});
   const [editing, setEditing] = useState<Set<number>>(new Set());
   const [correcting, setCorrecting] = useState<ResultTest | null>(null);
+  const [calling, setCalling] = useState<ResultTest | null>(null);
+  const [signing, setSigning] = useState<ResultTest | null>(null);
   const [rejecting, setRejecting] = useState<string | null>(null);
   const key = [...LAB_RESULTS_KEY, 'visit', id];
   const visit = useQuery({
@@ -108,6 +138,28 @@ export function LabVisitPage() {
     },
     onError: (e) => {
       toast(errorText(e, 'Could not save the results.'), 'error');
+    },
+  });
+  const call = useMutation({
+    mutationFn: ({ t, body }: { t: ResultTest; body: NewCall }) => logCall(t.orderItemId, body),
+    onSuccess: (v) => {
+      setCalling(null);
+      done(v, 'Call logged.');
+    },
+    onError: (e) => {
+      toast(errorText(e, 'Could not log the call.'), 'error');
+    },
+  });
+  const verify = useMutation({
+    mutationFn: (t: ResultTest) => verifyTest(t.orderItemId, t.version),
+    onSuccess: (v, t) => {
+      setSigning(null);
+      done(v, `${t.name} verified and released.`);
+    },
+    onError: (e) => {
+      setSigning(null);
+      toast(errorText(e, 'Could not verify the result.'), 'error');
+      void queryClient.invalidateQueries({ queryKey: key });
     },
   });
   const pregnancy = useMutation({
@@ -207,7 +259,9 @@ export function LabVisitPage() {
                       Receive
                     </Button>
                   ) : null}
-                  {canWork && t.collected ? (
+                  {canWork &&
+                  t.collected &&
+                  !v.tests.some((x) => x.tubeCode === t.tubeCode && x.verifiedAt) ? (
                     <Button
                       size="sm"
                       onClick={() => {
@@ -284,7 +338,52 @@ export function LabVisitPage() {
                           Correct
                         </Button>
                       ) : null}
+                      {t.callNeeded && canCall ? (
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => {
+                            setCalling(t);
+                          }}
+                        >
+                          <Phone size={14} aria-hidden />
+                          Log call
+                        </Button>
+                      ) : null}
+                      {t.status === 'RESULTED' && !open ? (
+                        t.block === 'NONE' ? (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            onClick={() => {
+                              setSigning(t);
+                            }}
+                          >
+                            <BadgeCheck size={14} aria-hidden />
+                            Verify
+                          </Button>
+                        ) : (
+                          <span className="h-wait">{waitText(t, v)}</span>
+                        )
+                      ) : null}
                     </div>
+                    {t.reportNo ? (
+                      <div className="h-line">
+                        Report <span className="mono">{t.reportNo}</span>
+                        {t.signer ? ` · signed by ${t.signer}` : ''}
+                      </div>
+                    ) : null}
+                    {t.calls.map((c) => (
+                      <div className="h-line" key={c.at}>
+                        {OUTCOME_TEXT[c.outcome]}: {c.toName} at {clock(c.at)} — {c.values}
+                        {c.readBack ? ' (read back)' : ''}
+                      </div>
+                    ))}
+                    {t.corrections.map((c) => (
+                      <div className="h-line" key={`${c.at}${c.name}`}>
+                        {c.name} changed {c.from} → {c.to} by {c.by ?? 'staff'}: {c.reason}
+                      </div>
+                    ))}
                   </td>
                 </tr>,
                 ...(t.hidden
@@ -339,6 +438,36 @@ export function LabVisitPage() {
         </table>
       </section>
 
+      {calling ? (
+        <CriticalCallDialog
+          test={calling}
+          busy={call.isPending}
+          onSave={(body) => {
+            call.mutate({ t: calling, body });
+          }}
+          onClose={() => {
+            setCalling(null);
+          }}
+        />
+      ) : null}
+      {signing ? (
+        <ConfirmDialog
+          title={`Verify ${signing.name}?`}
+          message={
+            v.signAs
+              ? `The report is released and signed as ${v.signAs}. After this it changes only by an amendment.`
+              : 'The report is released in your name. After this it changes only by an amendment.'
+          }
+          confirmLabel="Verify & release"
+          busy={verify.isPending}
+          onConfirm={() => {
+            verify.mutate(signing);
+          }}
+          onCancel={() => {
+            setSigning(null);
+          }}
+        />
+      ) : null}
       {correcting ? (
         <ConfirmDialog
           title={`Correct ${correcting.name}?`}

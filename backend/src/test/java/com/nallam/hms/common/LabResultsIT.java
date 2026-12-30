@@ -46,6 +46,7 @@ class LabResultsIT {
   @Autowired RoleRepository roles;
   @Autowired PasswordService passwords;
   @Autowired TransactionTemplate tx;
+  @Autowired com.nallam.hms.common.lab.application.LabVerification verification;
 
   private record Person(UserAccount user, Browser browser) {}
 
@@ -357,5 +358,146 @@ class LabResultsIT {
             Map.of("version", version, "reason", "Changed mind"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("LAB_RESULTED"));
+  }
+
+  private Person signatory() throws Exception {
+    Person p = person("LAB");
+    jdbc.sql(
+            "UPDATE users SET signatory = TRUE, qualification = 'MD (Pathology)',"
+                + " council_reg_no = 'TNMC 61234' WHERE id = :id")
+        .param("id", p.user().getId())
+        .update();
+    return p;
+  }
+
+  private long notices(String type, int visit) {
+    return jdbc.sql("SELECT COUNT(*) FROM notifications WHERE type = :t AND ref_id = :v")
+        .param("t", type)
+        .param("v", Integer.toString(visit))
+        .query(Long.class)
+        .single();
+  }
+
+  private static Map<String, Object> call(String outcome, boolean readBack) {
+    return Map.of(
+        "toName", "Dr. Rao", "toRole", "DOCTOR", "outcome", outcome, "readBack", readBack);
+  }
+
+  /** The Phase 7 "done when": a billed test goes from sample to a verified report. */
+  @Test
+  void aCriticalResultIsPhonedThenSignedByAnotherDoctorAndGetsAReportNumber() throws Exception {
+    Person admin = person("ADMIN");
+    Person reception = person("RECEPTION");
+    Person lab = person("LAB");
+    Person doctor = signatory();
+    reception
+        .browser()
+        .post("/api/v1/shifts", Map.of("slotName", "Morning", "count", Map.of(500, 2)))
+        .andExpect(status().isCreated());
+    int test = bloodTest(admin);
+    Visit v = paidAndCollected(reception, lab, patient(reception, "M", 50), test);
+    String order = "/api/v1/lab/results/orders/" + v.item();
+    lab.browser().post("/api/v1/lab/samples/receive", Map.of("code", v.sid() + "-1"));
+    doctor
+        .browser()
+        .post(order + "/verify", Map.of("version", 0))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("NOT_ENTERED"));
+    lab.browser()
+        .put(order, results(0, "6.2", "Normal", null))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.tests[0].callNeeded").value(true))
+        .andExpect(jsonPath("$.tests[0].block").value("NOT_SIGNATORY"));
+    assertThat(notices("LAB_TO_SIGN", v.id())).isGreaterThanOrEqualTo(1L);
+    List<Integer> queue =
+        read(
+            doctor.browser().get("/api/v1/lab/worklist"),
+            "$.verify[?(@.sid == '" + v.sid() + "' && @.critical == true)].id");
+    assertThat(queue).containsExactly(v.id());
+
+    lab.browser()
+        .post(order + "/verify", Map.of("version", 0))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("NOT_SIGNATORY"));
+    doctor
+        .browser()
+        .post(order + "/verify", Map.of("version", 0))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("CALL_NEEDED"));
+
+    verification.escalate();
+    assertThat(notices("LAB_CRITICAL_NOT_INFORMED", v.id())).isZero();
+    clock.advance(java.time.Duration.ofMinutes(16));
+    verification.escalate();
+    verification.escalate();
+    assertThat(notices("LAB_CRITICAL_NOT_INFORMED", v.id())).isEqualTo(1L);
+
+    lab.browser()
+        .post(order + "/critical-calls", call("INFORMED", false))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("READ_BACK"));
+    lab.browser()
+        .post(order + "/critical-calls", call("NOT_REACHABLE", false))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.tests[0].callNeeded").value(true))
+        .andExpect(jsonPath("$.tests[0].calls.length()").value(1));
+    lab.browser()
+        .post(order + "/critical-calls", call("INFORMED", true))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.tests[0].callNeeded").value(false))
+        .andExpect(jsonPath("$.tests[0].calls[1].values").value("Haemoglobin 6.2"));
+
+    lab.browser()
+        .put(order, results(0, "6.0", "Normal", "Read again"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.tests[0].callNeeded").value(true));
+    clock.advance(java.time.Duration.ofMinutes(1));
+    lab.browser().post(order + "/critical-calls", call("INFORMED", true));
+    doctor
+        .browser()
+        .post(order + "/verify", Map.of("version", 0))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("CHANGED"));
+    ResultActions signed =
+        doctor
+            .browser()
+            .post(order + "/verify", Map.of("version", 1))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.tests[0].status").value("COMPLETED"))
+            .andExpect(
+                jsonPath("$.tests[0].signer")
+                    .value(org.hamcrest.Matchers.containsString("Reg. No. TNMC 61234")));
+    assertThat(LabResultsIT.<String>read(signed, "$.tests[0].reportNo"))
+        .matches("LR-\\d{4}-\\d{5}");
+    assertThat(notices("LAB_REPORT_READY", v.id())).isEqualTo(1L);
+
+    lab.browser()
+        .put(order, results(2, "7", "Normal", "Late change"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("RELEASED"));
+    lab.browser()
+        .post("/api/v1/lab/samples/reject", Map.of("code", v.sid() + "-1", "reason", "Clotted"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("RELEASED"));
+  }
+
+  @Test
+  void aDoctorWhoEnteredTheResultsCannotVerifyThem() throws Exception {
+    Person admin = person("ADMIN");
+    Person reception = person("RECEPTION");
+    Person doctor = signatory();
+    reception
+        .browser()
+        .post("/api/v1/shifts", Map.of("slotName", "Morning", "count", Map.of(500, 2)))
+        .andExpect(status().isCreated());
+    Visit v = paidAndCollected(reception, doctor, patient(reception, "M", 50), bloodTest(admin));
+    String order = "/api/v1/lab/results/orders/" + v.item();
+    doctor.browser().post("/api/v1/lab/samples/receive", Map.of("code", v.sid() + "-1"));
+    doctor.browser().put(order, results(0, "14", "Normal", null)).andExpect(status().isOk());
+    doctor
+        .browser()
+        .post(order + "/verify", Map.of("version", 0))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("OWN_ENTRY"));
   }
 }

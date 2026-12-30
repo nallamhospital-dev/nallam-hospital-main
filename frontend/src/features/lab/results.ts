@@ -27,7 +27,24 @@ export interface Correction {
   to: string;
   reason: string;
   at: string;
-  by: number;
+  by: string | null;
+}
+
+/** Why this user cannot verify the test now; the server decides (LR-23, LR-28). */
+export type Block = 'NONE' | 'NOT_ENTERED' | 'NOT_SIGNATORY' | 'OWN_ENTRY' | 'CALL_NEEDED';
+
+export type CallRole = 'DOCTOR' | 'WARD_NURSE' | 'DUTY_DOCTOR';
+export type CallOutcome = 'INFORMED' | 'NOT_REACHABLE' | 'LEFT_MESSAGE';
+
+export interface CriticalCall {
+  toName: string;
+  toRole: CallRole;
+  outcome: CallOutcome;
+  readBack: boolean;
+  note: string | null;
+  values: string;
+  by: string | null;
+  at: string;
 }
 
 export interface ResultTest {
@@ -46,6 +63,13 @@ export interface ResultTest {
   critical: boolean;
   version: number;
   corrections: Correction[];
+  enteredByName: string | null;
+  block: Block;
+  callNeeded: boolean;
+  calls: CriticalCall[];
+  reportNo: string | null;
+  verifiedAt: string | null;
+  signer: string | null;
 }
 
 export interface ResultVisit {
@@ -58,6 +82,9 @@ export interface ResultVisit {
   ageText: string | null;
   pregnant: boolean | null;
   tests: ResultTest[];
+  /** How this user signs, when they are an authorised signatory. */
+  signAs: string | null;
+  verifiers: string[];
 }
 
 /** The demo's flag words (lab/sid.js FLAG). */
@@ -93,6 +120,39 @@ export const saveResults = (
   orderItemId: number,
   body: { version: number; values: Record<string, string>; reason?: string },
 ) => apiFetch<ResultVisit>(`/api/v1/lab/results/orders/${orderItemId}`, { method: 'PUT', body });
+
+export const OUTCOME_TEXT: Record<CallOutcome, string> = {
+  INFORMED: 'Informed',
+  NOT_REACHABLE: 'Not reachable',
+  LEFT_MESSAGE: 'Left a message',
+};
+
+export const ROLE_TEXT: Record<CallRole, string> = {
+  DOCTOR: 'Doctor',
+  DUTY_DOCTOR: 'Duty doctor',
+  WARD_NURSE: 'Ward nurse',
+};
+
+export interface NewCall {
+  toName: string;
+  toRole: CallRole;
+  phone: string;
+  outcome: CallOutcome;
+  readBack: boolean;
+  note: string;
+}
+
+export const logCall = (orderItemId: number, body: NewCall) =>
+  apiFetch<ResultVisit>(`/api/v1/lab/results/orders/${orderItemId}/critical-calls`, {
+    method: 'POST',
+    body,
+  });
+
+export const verifyTest = (orderItemId: number, version: number) =>
+  apiFetch<ResultVisit>(`/api/v1/lab/results/orders/${orderItemId}/verify`, {
+    method: 'POST',
+    body: { version },
+  });
 
 export const setPregnancy = (visitId: number, pregnant: boolean | null) =>
   apiFetch<ResultVisit>(`/api/v1/lab/results/visits/${visitId}/pregnancy`, {

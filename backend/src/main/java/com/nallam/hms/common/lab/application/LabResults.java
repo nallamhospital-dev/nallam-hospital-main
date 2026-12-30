@@ -4,7 +4,11 @@ import com.nallam.hms.common.lab.domain.LabDeskRules;
 import com.nallam.hms.common.lab.domain.LabError;
 import com.nallam.hms.common.lab.domain.LabResultRules;
 import com.nallam.hms.common.lab.domain.LabResultRules.Applied;
+import com.nallam.hms.common.lab.domain.LabVerifyRules;
+import com.nallam.hms.common.lab.domain.LabVerifyRules.Block;
+import com.nallam.hms.common.lab.domain.LabVerifyRules.Policy;
 import com.nallam.hms.common.lab.infrastructure.LabResultStore;
+import com.nallam.hms.common.lab.infrastructure.LabResultStore.Call;
 import com.nallam.hms.common.lab.infrastructure.LabResultStore.Change;
 import com.nallam.hms.common.lab.infrastructure.LabResultStore.ResultSet;
 import com.nallam.hms.common.lab.infrastructure.LabResultStore.TestRow;
@@ -22,6 +26,7 @@ import com.nallam.hms.platform.api.error.NotFoundException;
 import com.nallam.hms.platform.api.notifications.Notice;
 import com.nallam.hms.platform.api.notifications.NotificationService;
 import com.nallam.hms.platform.api.security.CurrentUser;
+import com.nallam.hms.platform.api.security.Signatories.Signatory;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -31,6 +36,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -70,7 +76,7 @@ public class LabResults {
       String previous) {}
 
   public record Correction(
-      String name, String from, String to, String reason, LocalDateTime at, long by) {}
+      String name, String from, String to, String reason, LocalDateTime at, String by) {}
 
   /**
    * One test of the visit on the patient screen. {@code hidden}: a confidential test (LR-26) seen
@@ -90,7 +96,25 @@ public class LabResults {
       LocalDateTime enteredAt,
       boolean critical,
       int version,
-      List<Correction> corrections) {}
+      List<Correction> corrections,
+      String enteredByName,
+      Block block,
+      boolean callNeeded,
+      List<CallLine> calls,
+      String reportNo,
+      LocalDateTime verifiedAt,
+      String signer) {}
+
+  /** One try to phone a critical value to the doctor (LR-28). */
+  public record CallLine(
+      String toName,
+      String toRole,
+      String outcome,
+      boolean readBack,
+      String note,
+      String values,
+      String by,
+      LocalDateTime at) {}
 
   public record Visit(
       long id,
@@ -101,12 +125,15 @@ public class LabResults {
       String gender,
       String ageText,
       Boolean pregnant,
-      List<Test> tests) {}
+      List<Test> tests,
+      String signAs,
+      List<String> verifiers) {}
 
   private final LabResultStore store;
   private final LabTestCatalog catalog;
   private final PatientDirectory patients;
   private final NotificationService notifications;
+  private final LabSigning signing;
   private final AuditTrail audit;
   private final CurrentUser currentUser;
   private final Clock clock;
@@ -116,6 +143,7 @@ public class LabResults {
       LabTestCatalog catalog,
       PatientDirectory patients,
       NotificationService notifications,
+      LabSigning signing,
       AuditTrail audit,
       CurrentUser currentUser,
       Clock clock) {
@@ -123,6 +151,7 @@ public class LabResults {
     this.catalog = catalog;
     this.patients = patients;
     this.notifications = notifications;
+    this.signing = signing;
     this.audit = audit;
     this.currentUser = currentUser;
     this.clock = clock;
@@ -156,6 +185,9 @@ public class LabResults {
     }
     store.lockForWork(t.visitId());
     VisitFacts v = store.visit(t.visitId()).orElseThrow(NotFoundException::new);
+    if (store.anyReleased(t.sampleId())) {
+      throw new ConflictException(LabError.RELEASED, "A test in tube " + t.code());
+    }
     store.reject(t.sampleId(), t.visitId(), reason, LocalDateTime.now(clock), currentUser.id());
     audit.record(
         "LAB_TUBE_REJECTED",
@@ -173,6 +205,9 @@ public class LabResults {
             "LAB_VISIT",
             Long.toString(t.visitId()),
             currentUser.id()));
+    if (!store.anyToVerify(t.visitId())) {
+      notifications.close(LabVerification.TO_SIGN, Long.toString(t.visitId()));
+    }
     log.info("Lab tube rejected visitId={} tube={}", t.visitId(), t.code());
     return visit(t.visitId());
   }
@@ -186,7 +221,13 @@ public class LabResults {
     Map<Long, ResultSet> sets = store.sets(ids);
     Map<Long, List<Value>> values = store.values(ids);
     Map<Long, List<Change>> history = store.history(ids);
+    Map<Long, List<Call>> calls = store.calls(ids);
     Map<Long, Format> formats = formats(rows);
+    Policy policy = signing.policy();
+    boolean mayVerify = currentUser.has(LabSigning.VERIFY);
+    Optional<Signatory> me = signing.signatory(currentUser.id());
+    boolean signatory = me.isPresent();
+    Map<Long, String> names = names(sets, history, calls);
     boolean labStaff = currentUser.has("lab.work") || currentUser.has("lab.verify");
     List<Test> tests = new ArrayList<>();
     for (TestRow r : rows) {
@@ -208,7 +249,14 @@ public class LabResults {
                 null,
                 false,
                 0,
-                List.of()));
+                List.of(),
+                null,
+                Block.NOT_SIGNATORY,
+                false,
+                List.of(),
+                set == null ? null : set.reportNo(),
+                set == null ? null : set.verifiedAt(),
+                null));
         continue;
       }
       List<Applied> applied =
@@ -251,8 +299,35 @@ public class LabResults {
                   .map(
                       c ->
                           new Correction(
-                              c.name(), c.oldValue(), c.newValue(), c.reason(), c.at(), c.by()))
-                  .toList()));
+                              c.name(),
+                              c.oldValue(),
+                              c.newValue(),
+                              c.reason(),
+                              c.at(),
+                              names.get(c.by())))
+                  .toList(),
+              set == null ? null : names.get(set.enteredBy()),
+              block(policy, r, set, history, calls, mayVerify, signatory),
+              set != null
+                  && set.verifiedAt() == null
+                  && LabVerifyRules.callNeeded(
+                      policy, set.critical(), informed(set, calls.get(r.orderItemId()))),
+              calls.getOrDefault(r.orderItemId(), List.of()).stream()
+                  .map(
+                      c ->
+                          new CallLine(
+                              c.toName(),
+                              c.toRole(),
+                              c.outcome(),
+                              c.readBack(),
+                              c.note(),
+                              c.criticalValues(),
+                              names.get(c.by()),
+                              c.at()))
+                  .toList(),
+              set == null ? null : set.reportNo(),
+              set == null ? null : set.verifiedAt(),
+              set == null ? null : signer(set)));
     }
     return new Visit(
         v.id(),
@@ -263,7 +338,99 @@ public class LabResults {
         p == null ? null : p.gender(),
         p == null ? null : p.ageText(),
         v.pregnant(),
-        tests);
+        tests,
+        mayVerify
+            ? me.map(s -> s.name() + " — " + s.qualification() + ", Reg. No. " + s.councilRegNo())
+                .orElse(null)
+            : null,
+        List.copyOf(signing.verifiers().values()));
+  }
+
+  /** LR-28: told and read back after the present critical values were entered. */
+  static boolean informed(ResultSet set, List<Call> calls) {
+    return calls != null
+        && set.criticalSince() != null
+        && calls.stream()
+            .anyMatch(c -> "INFORMED".equals(c.outcome()) && c.at().isAfter(set.criticalSince()));
+  }
+
+  /** LR-23: entering or correcting these results both count as "my own entry". */
+  static boolean mine(ResultSet set, List<Change> history, long userId) {
+    return set.enteredBy() == userId
+        || (history != null
+            && history.stream()
+                .anyMatch(c -> c.by() == userId && !c.at().isBefore(set.enteredAt())));
+  }
+
+  private Block block(
+      Policy policy,
+      TestRow r,
+      ResultSet set,
+      Map<Long, List<Change>> history,
+      Map<Long, List<Call>> calls,
+      boolean mayVerify,
+      boolean signatory) {
+    if (set != null && set.verifiedAt() != null) {
+      return Block.NONE;
+    }
+    return LabVerifyRules.block(
+        policy,
+        new LabVerifyRules.Facts(
+            set != null,
+            mayVerify,
+            signatory,
+            set != null && mine(set, history.get(r.orderItemId()), currentUser.id()),
+            set != null && set.critical(),
+            set != null && informed(set, calls.get(r.orderItemId()))));
+  }
+
+  private Map<Long, String> names(
+      Map<Long, ResultSet> sets, Map<Long, List<Change>> history, Map<Long, List<Call>> calls) {
+    Set<Long> ids = new java.util.HashSet<>();
+    sets.values().forEach(s -> ids.add(s.enteredBy()));
+    history.values().forEach(l -> l.forEach(c -> ids.add(c.by())));
+    calls.values().forEach(l -> l.forEach(c -> ids.add(c.by())));
+    return signing.names(ids);
+  }
+
+  private static String signer(ResultSet s) {
+    if (s.signerName() == null) {
+      return null;
+    }
+    return s.signerName()
+        + (s.signerQualification() == null ? "" : " — " + s.signerQualification())
+        + (s.signerRegNo() == null ? "" : ", Reg. No. " + s.signerRegNo());
+  }
+
+  /** Each doctor who may sign, except the person who entered; one open notice per visit. */
+  private void askToSign(VisitFacts v) {
+    boolean already =
+        store
+                .sets(store.tests(v.id()).stream().map(TestRow::orderItemId).toList())
+                .values()
+                .stream()
+                .filter(s -> s.verifiedAt() == null)
+                .count()
+            > 1;
+    if (already) {
+      return;
+    }
+    for (Long doctor : signing.verifiers().keySet()) {
+      if (doctor == currentUser.id()) {
+        continue;
+      }
+      notifications.send(
+          new Notice(
+              LabVerification.TO_SIGN,
+              Notice.Severity.INFO,
+              "Results to verify — SID " + v.sid(),
+              "Lab results wait for your check and signature.",
+              Set.of(),
+              doctor,
+              "LAB_VISIT",
+              Long.toString(v.id()),
+              currentUser.id()));
+    }
   }
 
   /**
@@ -288,11 +455,11 @@ public class LabResults {
     if (r.receivedAt() == null || !store.receivedNow(r.sampleId())) {
       throw new ConflictException(LabError.NOT_RECEIVED, r.tubeCode());
     }
-    if ("COMPLETED".equals(r.itemStatus())) {
-      throw new ConflictException(LabError.RELEASED, r.tubeCode());
-    }
     Format test = formats(List.of(r)).get(r.tariffId());
     ResultSet set = store.sets(List.of(orderItemId)).get(orderItemId);
+    if ("COMPLETED".equals(r.itemStatus()) || (set != null && set.verifiedAt() != null)) {
+      throw new ConflictException(LabError.RELEASED, r.tubeCode());
+    }
     List<Applied> format =
         set != null
             ? set.format()
@@ -333,6 +500,7 @@ public class LabResults {
       if (critical) {
         alertCritical(v, values);
       }
+      askToSign(v);
       log.info("Lab results entered orderItemId={} critical={}", orderItemId, critical);
       return visit(v.id());
     }
@@ -390,7 +558,7 @@ public class LabResults {
     Map<Long, Format> formats = formats(rows);
     for (TestRow r : rows) {
       ResultSet set = sets.get(r.orderItemId());
-      if (set == null || "COMPLETED".equals(r.itemStatus())) {
+      if (set == null || set.verifiedAt() != null) {
         continue;
       }
       List<Applied> format = applied(formats.get(r.tariffId()), p, collectionDay(r), pregnant);

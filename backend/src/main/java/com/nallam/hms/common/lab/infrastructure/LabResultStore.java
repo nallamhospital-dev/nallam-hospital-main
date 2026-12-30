@@ -45,7 +45,30 @@ public class LabResultStore {
       LocalDateTime enteredAt,
       boolean critical,
       LocalDateTime criticalSince,
-      int version) {}
+      int version,
+      LocalDateTime verifiedAt,
+      String reportNo,
+      String signerName,
+      String signerQualification,
+      String signerRegNo) {}
+
+  public record Call(
+      long orderItemId,
+      String toName,
+      String toRole,
+      String phone,
+      String outcome,
+      boolean readBack,
+      String note,
+      String criticalValues,
+      long by,
+      LocalDateTime at) {}
+
+  public record Signature(
+      long by, String name, String qualification, String regNo, Long signatureFileId) {}
+
+  /** A critical value nobody has reported to the doctor in time. */
+  public record Overdue(long orderItemId, long visitId, String sid, LocalDateTime since) {}
 
   public record Value(int sortOrder, String name, String value, String flag) {}
 
@@ -134,6 +157,28 @@ public class LabResultStore {
         .single();
   }
 
+  /** Latest rows: a test verified a moment ago is seen. */
+  public boolean anyReleased(long sampleId) {
+    return !jdbc.sql(
+            """
+            SELECT order_item_id FROM lab_result_sets
+            WHERE sample_id = :s AND verified_at IS NOT NULL FOR SHARE
+            """)
+        .param("s", sampleId)
+        .query(Long.class)
+        .list()
+        .isEmpty();
+  }
+
+  public boolean anyToVerify(long visitId) {
+    return jdbc.sql(
+                "SELECT COUNT(*) FROM lab_result_sets WHERE lab_visit_id = :v AND verified_at IS NULL")
+            .param("v", visitId)
+            .query(Long.class)
+            .single()
+        > 0;
+  }
+
   public Optional<Long> visitOfItem(long orderItemId) {
     return jdbc.sql(
             """
@@ -215,7 +260,8 @@ public class LabResultStore {
     return jdbc
         .sql(
             """
-            SELECT order_item_id, format, entered_by, entered_at, critical, critical_since, version
+            SELECT order_item_id, format, entered_by, entered_at, critical, critical_since, version,
+              verified_at, report_no, signer_name, signer_qualification, signer_reg_no
             FROM lab_result_sets WHERE order_item_id IN (:ids)
             """)
         .param("ids", itemIds)
@@ -228,7 +274,12 @@ public class LabResultStore {
                     rs.getObject(4, LocalDateTime.class),
                     rs.getBoolean(5),
                     rs.getObject(6, LocalDateTime.class),
-                    rs.getInt(7)))
+                    rs.getInt(7),
+                    rs.getObject(8, LocalDateTime.class),
+                    rs.getString(9),
+                    rs.getString(10),
+                    rs.getString(11),
+                    rs.getString(12)))
         .list()
         .stream()
         .collect(Collectors.toMap(ResultSet::orderItemId, s -> s));
@@ -279,7 +330,7 @@ public class LabResultStore {
     return out;
   }
 
-  /** The latest earlier results of the same test for the same patient (the delta view). */
+  /** The latest earlier verified results of the same test for the same patient (the delta view). */
   public Optional<Long> previous(long patientId, long tariffId, long exceptItemId) {
     return jdbc.sql(
             """
@@ -287,7 +338,8 @@ public class LabResultStore {
               JOIN order_items i ON i.id = r.order_item_id
               JOIN lab_visits v ON v.id = r.lab_visit_id
             WHERE v.patient_id = :p AND i.tariff_id = :t AND r.order_item_id <> :x
-            ORDER BY r.entered_at DESC LIMIT 1
+              AND r.verified_at IS NOT NULL
+            ORDER BY r.verified_at DESC LIMIT 1
             """)
         .param("p", patientId)
         .param("t", tariffId)
@@ -334,7 +386,7 @@ public class LabResultStore {
                 """
                 UPDATE lab_result_sets SET critical = :c, critical_since = :since,
                   version = version + 1
-                WHERE order_item_id = :i AND version = :version
+                WHERE order_item_id = :i AND version = :version AND verified_at IS NULL
                 """)
             .param("c", critical)
             .param("since", criticalSince)
@@ -360,6 +412,117 @@ public class LabResultStore {
           .param("f", v.flag())
           .update();
     }
+  }
+
+  /** False when the results changed since {@code version} was read, or are already released. */
+  public boolean verify(long itemId, int version, String reportNo, Signature s, LocalDateTime at) {
+    return jdbc.sql(
+                """
+                UPDATE lab_result_sets SET verified_by = :by, verified_at = :at, report_no = :no,
+                  signer_name = :name, signer_qualification = :q, signer_reg_no = :reg,
+                  signature_file_id = :file, version = version + 1
+                WHERE order_item_id = :i AND version = :version AND verified_at IS NULL
+                """)
+            .param("by", s.by())
+            .param("at", at)
+            .param("no", reportNo)
+            .param("name", s.name())
+            .param("q", s.qualification())
+            .param("reg", s.regNo())
+            .param("file", s.signatureFileId())
+            .param("i", itemId)
+            .param("version", version)
+            .update()
+        == 1;
+  }
+
+  public void addCall(Call c) {
+    jdbc.sql(
+            """
+            INSERT INTO lab_critical_calls (order_item_id, to_name, to_role, phone, outcome,
+              read_back, note, critical_values, called_by, called_at)
+            VALUES (:i, :name, :role, :phone, :outcome, :back, :note, :vals, :by, :at)
+            """)
+        .param("i", c.orderItemId())
+        .param("name", c.toName())
+        .param("role", c.toRole())
+        .param("phone", c.phone())
+        .param("outcome", c.outcome())
+        .param("back", c.readBack())
+        .param("note", c.note())
+        .param("vals", c.criticalValues())
+        .param("by", c.by())
+        .param("at", c.at())
+        .update();
+  }
+
+  public Map<Long, List<Call>> calls(Collection<Long> itemIds) {
+    if (itemIds.isEmpty()) {
+      return Map.of();
+    }
+    return jdbc
+        .sql(
+            """
+            SELECT order_item_id, to_name, to_role, phone, outcome, read_back, note,
+              critical_values, called_by, called_at
+            FROM lab_critical_calls WHERE order_item_id IN (:ids) ORDER BY id
+            """)
+        .param("ids", itemIds)
+        .query(
+            (rs, n) ->
+                new Call(
+                    rs.getLong(1),
+                    rs.getString(2),
+                    rs.getString(3),
+                    rs.getString(4),
+                    rs.getString(5),
+                    rs.getBoolean(6),
+                    rs.getString(7),
+                    rs.getString(8),
+                    rs.getLong(9),
+                    rs.getObject(10, LocalDateTime.class)))
+        .list()
+        .stream()
+        .collect(Collectors.groupingBy(Call::orderItemId));
+  }
+
+  /** Critical since before {@code limit}, no read-back call since, owner not yet told. */
+  public List<Overdue> overdueCriticals(LocalDateTime limit) {
+    return jdbc.sql(
+            """
+            SELECT r.order_item_id, v.id, v.sid, r.critical_since FROM lab_result_sets r
+              JOIN lab_visits v ON v.id = r.lab_visit_id
+            WHERE r.critical AND r.critical_since <= :limit AND v.status = 'OPEN'
+              AND (r.escalated_at IS NULL OR r.escalated_at < r.critical_since)
+              AND NOT EXISTS (SELECT 1 FROM lab_critical_calls c
+                WHERE c.order_item_id = r.order_item_id AND c.outcome = 'INFORMED'
+                  AND c.called_at > r.critical_since)
+            ORDER BY r.critical_since LIMIT 100
+            """)
+        .param("limit", limit)
+        .query(
+            (rs, n) ->
+                new Overdue(
+                    rs.getLong(1),
+                    rs.getLong(2),
+                    rs.getString(3),
+                    rs.getObject(4, LocalDateTime.class)))
+        .list();
+  }
+
+  /** True for the one caller that may tell the owner about this value. */
+  public boolean claimEscalation(Overdue o, LocalDateTime at) {
+    return jdbc.sql(
+                """
+                UPDATE lab_result_sets SET escalated_at = :at
+                WHERE order_item_id = :i AND critical AND critical_since = :since
+                  AND (escalated_at IS NULL OR escalated_at < critical_since)
+                """)
+            .param("at", at)
+            .param("i", o.orderItemId())
+            .param("since", o.since())
+            .update()
+        == 1;
   }
 
   public void addHistory(long itemId, Change c) {

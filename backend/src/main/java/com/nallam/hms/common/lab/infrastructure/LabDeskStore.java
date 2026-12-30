@@ -40,6 +40,9 @@ public class LabDeskStore {
       int collected,
       int onTheWay,
       int toEnter,
+      int toVerify,
+      boolean critical,
+      LocalDateTime enteredSince,
       int version) {}
 
   public record TubeRow(
@@ -76,7 +79,13 @@ public class LabDeskStore {
         (SELECT COUNT(*) FROM lab_samples s JOIN lab_sample_orders so ON so.sample_id = s.id
           JOIN order_items i ON i.id = so.order_item_id
           WHERE s.lab_visit_id = v.id AND s.received_at IS NOT NULL AND i.status <> 'CANCELLED'
-            AND NOT EXISTS (SELECT 1 FROM lab_result_sets r WHERE r.order_item_id = i.id)) AS to_enter
+            AND NOT EXISTS (SELECT 1 FROM lab_result_sets r WHERE r.order_item_id = i.id)) AS to_enter,
+        (SELECT COUNT(*) FROM lab_result_sets r
+          WHERE r.lab_visit_id = v.id AND r.verified_at IS NULL) AS to_verify,
+        EXISTS (SELECT 1 FROM lab_result_sets r WHERE r.lab_visit_id = v.id
+          AND r.verified_at IS NULL AND r.critical) AS critical,
+        (SELECT MIN(r.entered_at) FROM lab_result_sets r
+          WHERE r.lab_visit_id = v.id AND r.verified_at IS NULL) AS entered_since
       FROM lab_visits v LEFT JOIN bills b ON b.id = v.bill_id
       """;
 
@@ -99,7 +108,9 @@ public class LabDeskStore {
                     JOIN order_items i ON i.id = so.order_item_id
                   WHERE s.lab_visit_id = v.id AND s.received_at IS NOT NULL
                     AND i.status <> 'CANCELLED'
-                    AND NOT EXISTS (SELECT 1 FROM lab_result_sets r WHERE r.order_item_id = i.id)))
+                    AND NOT EXISTS (SELECT 1 FROM lab_result_sets r WHERE r.order_item_id = i.id))
+                  OR EXISTS (SELECT 1 FROM lab_result_sets r
+                    WHERE r.lab_visit_id = v.id AND r.verified_at IS NULL))
                 ORDER BY v.id
                 LIMIT :max
                 """)
@@ -219,6 +230,9 @@ public class LabDeskStore {
         rs.getInt("collected"),
         rs.getInt("on_the_way"),
         rs.getInt("to_enter"),
+        rs.getInt("to_verify"),
+        rs.getBoolean("critical"),
+        rs.getObject("entered_since", LocalDateTime.class),
         rs.getInt("version"));
   }
 }

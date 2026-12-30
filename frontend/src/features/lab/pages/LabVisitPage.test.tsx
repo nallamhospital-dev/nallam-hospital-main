@@ -36,6 +36,13 @@ const test = (over: Partial<ResultTest>): ResultTest => ({
   critical: false,
   version: 0,
   corrections: [],
+  enteredByName: null,
+  block: 'NOT_ENTERED',
+  callNeeded: false,
+  calls: [],
+  reportNo: null,
+  verifiedAt: null,
+  signer: null,
   ...over,
 });
 
@@ -49,6 +56,8 @@ const visit = (t: ResultTest): ResultVisit => ({
   ageText: '45y',
   pregnant: null,
   tests: [t],
+  signAs: 'Dr. Rao — MD (Pathology), Reg. No. TNMC 1',
+  verifiers: ['Dr. Rao'],
 });
 
 const routes = [{ path: '/lab/visits/:id', element: <LabVisitPage /> }];
@@ -133,5 +142,46 @@ describe('LabVisitPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /Receive/ }));
     expect(await screen.findByText('00000042-1 received in the lab.')).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ code: '00000042-1' });
+  });
+
+  it('logs the call for a critical value before the doctor can verify', async () => {
+    const critical = test({
+      status: 'RESULTED',
+      critical: true,
+      callNeeded: true,
+      block: 'CALL_NEEDED',
+      rows: [{ ...hb, value: '6.5', flag: 'LL' }],
+    });
+    const calls = fakeServer({
+      'GET /api/v1/auth/me': {
+        status: 200,
+        body: aUser({ permissions: ['lab.view', 'lab.verify'] }),
+      },
+      'GET /api/v1/lab/results/visits/7': { status: 200, body: visit(critical) },
+      'POST /api/v1/lab/results/orders/31/critical-calls': {
+        status: 200,
+        body: visit({ ...critical, callNeeded: false, block: 'NONE' }),
+      },
+      'POST /api/v1/lab/results/orders/31/verify': {
+        status: 200,
+        body: visit({ ...critical, status: 'COMPLETED', reportNo: 'LR-2026-00001', block: 'NONE' }),
+      },
+    });
+    renderRoutes(routes, '/lab/visits/7');
+    expect(await screen.findByText('Phone the doctor first')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Verify' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Log call' }));
+    await userEvent.type(screen.getByLabelText(/Spoke to/), 'Dr. Kumar');
+    expect(screen.getByRole('button', { name: 'Save call' })).toBeDisabled();
+    await userEvent.click(screen.getByLabelText(/read back to me/));
+    await userEvent.click(screen.getByRole('button', { name: 'Save call' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Verify' }));
+    expect(screen.getByText(/signed as Dr. Rao — MD/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Verify & release' }));
+    expect(await screen.findByText('LR-2026-00001')).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([
+      expect.objectContaining({ toName: 'Dr. Kumar', outcome: 'INFORMED', readBack: true }),
+      { version: 0 },
+    ]);
   });
 });

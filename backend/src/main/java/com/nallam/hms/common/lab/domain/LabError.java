@@ -41,6 +41,17 @@ public enum LabError implements ErrorCode {
   RESULT_ROWS(HttpStatus.UNPROCESSABLE_CONTENT, "Results do not match this test's rows. Reload."),
   REASON(HttpStatus.UNPROCESSABLE_CONTENT, "Give the reason for correcting the result."),
   RELEASED(HttpStatus.CONFLICT, "%s is already verified; change it only by an amendment."),
+  NOT_ENTERED(HttpStatus.CONFLICT, "Enter the results first."),
+  NOT_SIGNATORY(
+      HttpStatus.FORBIDDEN, "Only an authorised signatory (doctor) can verify this result."),
+  OWN_ENTRY(
+      HttpStatus.CONFLICT, "You entered or corrected these results; another doctor must verify."),
+  CALL_NEEDED(
+      HttpStatus.CONFLICT,
+      "Critical value: phone the doctor and log the call (read back) before verifying."),
+  NOT_CRITICAL(HttpStatus.CONFLICT, "This test has no critical value to report by phone."),
+  READ_BACK(HttpStatus.UNPROCESSABLE_CONTENT, "Tick read back: the doctor must repeat the value."),
+  CALL_TO(HttpStatus.UNPROCESSABLE_CONTENT, "Enter who you spoke to or tried to reach."),
   PREGNANCY_SEX(HttpStatus.UNPROCESSABLE_CONTENT, "Only a female patient can be marked pregnant.");
 
   private final HttpStatus status;
