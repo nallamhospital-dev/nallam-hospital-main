@@ -44,6 +44,30 @@ const NUMBERS = [
   ['lab.kitVarianceTolerance', 'Tell me about a stock count short by more than', 'units'],
 ] as const;
 
+const TEXTS = [
+  [
+    'lab.msgReady',
+    'Report ready, to the patient',
+    '{name} {sid} {tests} {hospital} {days} {phone}',
+  ],
+  ['lab.msgAmended', 'Report corrected, to the patient', '{name} {sid} {hospital} {days} {phone}'],
+  [
+    'lab.msgDoctor',
+    'Report ready, to the doctor',
+    '{doctor} {name} {sid} {tests} {hospital} {phone}',
+  ],
+  [
+    'lab.msgDoctorAmended',
+    'Report corrected, to the doctor',
+    '{doctor} {name} {sid} {tests} {hospital} {phone}',
+  ],
+  [
+    'lab.msgRecollect',
+    'New sample needed, to the patient',
+    '{name} {sid} {tests} {hospital} {phone}',
+  ],
+] as const;
+
 /** Settings → Lab rules (07-lab-part2 §16). */
 export function LabSettingsPage() {
   const settings = useQuery({
@@ -89,6 +113,7 @@ function Rules({ values }: { values: SettingValue[] }) {
     ([key]) =>
       !(key === 'lab.kitVarianceTolerance' ? /^\d{1,3}$/ : /^[1-9]\d{0,2}$/).test(now(key)),
   );
+  const noSid = TEXTS.some(([key]) => !now(key).includes('{sid}'));
   return (
     <section className="card">
       <div className="card-body">
@@ -125,12 +150,34 @@ function Rules({ values }: { values: SettingValue[] }) {
             </div>
           ))}
         </div>
+        <h3 className="mt-2">WhatsApp messages</h3>
+        <p className="muted small">
+          Words in curly brackets are filled in by themselves. Keep {'{sid}'} in every message, and
+          never write a result.
+        </p>
+        {TEXTS.map(([key, label, holes]) => (
+          <div className="field mt-1" key={key}>
+            <label htmlFor={key}>{label}</label>
+            <textarea
+              id={key}
+              className="input"
+              rows={3}
+              maxLength={500}
+              value={now(key)}
+              onChange={(e) => {
+                setDraft((d) => ({ ...d, [key]: e.target.value }));
+              }}
+            />
+            <p className="muted small">{holes}</p>
+          </div>
+        ))}
+        {noSid ? <Alert tone="danger">Every message needs {'{sid}'}.</Alert> : null}
         {bad ? <Alert tone="danger">Enter whole numbers, at most 999.</Alert> : null}
         <div className="mt-2">
           <Button
             variant="primary"
             busy={save.isPending}
-            disabled={!changes.length || bad}
+            disabled={!changes.length || bad || noSid}
             onClick={() => {
               save.mutate(changes);
             }}

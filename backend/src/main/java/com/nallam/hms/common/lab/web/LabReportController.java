@@ -1,5 +1,6 @@
 package com.nallam.hms.common.lab.web;
 
+import com.nallam.hms.common.lab.application.LabMessages;
 import com.nallam.hms.common.lab.application.LabRegister;
 import com.nallam.hms.common.lab.application.LabReports;
 import com.nallam.hms.common.lab.application.LabReports.HandTo;
@@ -38,14 +39,21 @@ class LabReportController {
   record HandOverForm(
       @NotNull HandTo to, @Size(max = 120) String name, boolean counselled, boolean authorised) {}
 
+  record MessageForm(
+      @NotNull LabMessages.Kind kind,
+      @Size(max = 120) String toName,
+      @Size(max = 20) String mobile) {}
+
   record ReportedForm(@Size(max = 60) String portalRef, @Size(max = 200) String note) {}
 
   private final LabReports reports;
   private final LabRegister register;
+  private final LabMessages messages;
 
-  LabReportController(LabReports reports, LabRegister register) {
+  LabReportController(LabReports reports, LabRegister register, LabMessages messages) {
     this.reports = reports;
     this.register = register;
+    this.messages = messages;
   }
 
   @GetMapping("/reports")
@@ -73,6 +81,19 @@ class LabReportController {
   LabResults.Visit handOver(@PathVariable long id, @Valid @RequestBody HandOverForm b) {
     return reports.handOver(
         id, new LabReports.HandOver(b.to(), b.name(), b.counselled(), b.authorised()));
+  }
+
+  @GetMapping("/reports/visits/{id}/doctor-contact")
+  @PreAuthorize("hasAuthority('lab.deliver')")
+  LabMessages.DoctorContact doctorContact(@PathVariable long id) {
+    return messages.doctor(id);
+  }
+
+  /** Checks and logs the message, then gives the link the browser opens in WhatsApp. */
+  @PostMapping("/reports/visits/{id}/whatsapp")
+  @PreAuthorize("hasAuthority('lab.deliver')")
+  LabMessages.Sent whatsapp(@PathVariable long id, @Valid @RequestBody MessageForm b) {
+    return messages.send(id, new LabMessages.Ask(b.kind(), b.toName(), b.mobile()));
   }
 
   @GetMapping("/reports/orders/{itemId}/signature")

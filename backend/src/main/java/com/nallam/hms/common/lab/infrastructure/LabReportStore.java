@@ -47,7 +47,12 @@ public class LabReportStore {
       LocalDateTime handedOverAt,
       Long handedOverBy,
       String handedTo,
-      String handedToName) {}
+      String handedToName,
+      String outsideDoctor) {}
+
+  /** One message a member of staff opened in WhatsApp. */
+  public record Delivery(
+      long visitId, String kind, String toName, String recipient, LocalDateTime at, long by) {}
 
   public record DeskRow(
       long id,
@@ -65,7 +70,9 @@ public class LabReportStore {
       LocalDateTime lastVerifiedAt,
       LocalDateTime lastAmendedAt,
       String tests,
-      String tariffIds) {}
+      String tariffIds,
+      String outsideDoctor,
+      LocalDateTime lastSentAt) {}
 
   public record Notifiable(
       long orderItemId,
@@ -99,7 +106,7 @@ public class LabReportStore {
               (SELECT MIN(s.collected_at) FROM lab_samples s WHERE s.lab_visit_id = v.id),
               (SELECT MIN(s.received_at) FROM lab_samples s WHERE s.lab_visit_id = v.id),
               b.credit_status, COALESCE(b.payable - b.paid, 0), v.handed_over_at, v.handed_over_by,
-              v.handed_to, v.handed_to_name
+              v.handed_to, v.handed_to_name, b.outside_doctor
             FROM lab_visits v LEFT JOIN bills b ON b.id = v.bill_id WHERE v.id = :id
             """)
         .param("id", id)
@@ -120,7 +127,8 @@ public class LabReportStore {
                     rs.getObject(12, LocalDateTime.class),
                     rs.getObject(13, Long.class),
                     rs.getString(14),
-                    rs.getString(15)))
+                    rs.getString(15),
+                    rs.getString(16)))
         .optional();
   }
 
@@ -198,6 +206,56 @@ public class LabReportStore {
     return true;
   }
 
+  public void addDelivery(Delivery d) {
+    jdbc.sql(
+            """
+            INSERT INTO lab_deliveries (lab_visit_id, channel, kind, to_name, recipient, status,
+              sent_at, sent_by)
+            VALUES (:v, 'WHATSAPP', :k, :n, :r, 'SENT_VIA_LINK', :at, :by)
+            """)
+        .param("v", d.visitId())
+        .param("k", d.kind())
+        .param("n", d.toName())
+        .param("r", d.recipient())
+        .param("at", d.at())
+        .param("by", d.by())
+        .update();
+  }
+
+  public List<Delivery> deliveries(long visitId) {
+    return jdbc.sql(
+            """
+            SELECT lab_visit_id, kind, to_name, recipient, sent_at, sent_by FROM lab_deliveries
+            WHERE lab_visit_id = :v ORDER BY id
+            """)
+        .param("v", visitId)
+        .query(
+            (rs, n) ->
+                new Delivery(
+                    rs.getLong(1),
+                    rs.getString(2),
+                    rs.getString(3),
+                    rs.getString(4),
+                    rs.getObject(5, LocalDateTime.class),
+                    rs.getLong(6)))
+        .list();
+  }
+
+  /** Names of the tests whose tube was rejected and is not drawn again yet. */
+  public List<String> toRecollect(long visitId) {
+    return jdbc.sql(
+            """
+            SELECT t.name FROM lab_samples s JOIN lab_sample_orders so ON so.sample_id = s.id
+              JOIN order_items i ON i.id = so.order_item_id JOIN tariff t ON t.id = i.tariff_id
+            WHERE s.lab_visit_id = :v AND s.rejected_count > 0 AND s.collected_at IS NULL
+              AND i.status <> 'CANCELLED'
+            ORDER BY i.id
+            """)
+        .param("v", visitId)
+        .query(String.class)
+        .list();
+  }
+
   public void printed(long visitId) {
     jdbc.sql(
             """
@@ -242,7 +300,9 @@ public class LabReportStore {
               v.handed_to, v.handed_to_name, COUNT(i.id), COUNT(r.verified_at),
               MAX(r.verified_at) AS last_verified, MAX(r.amended_at),
               GROUP_CONCAT(t.code ORDER BY i.id SEPARATOR ', '),
-              GROUP_CONCAT(DISTINCT t.id)
+              GROUP_CONCAT(DISTINCT t.id), MAX(b.outside_doctor),
+              (SELECT MAX(d.sent_at) FROM lab_deliveries d
+                WHERE d.lab_visit_id = v.id AND d.kind IN ('READY', 'AMENDED'))
             FROM lab_visits v
               JOIN lab_samples s ON s.lab_visit_id = v.id
               JOIN lab_sample_orders so ON so.sample_id = s.id
@@ -276,7 +336,9 @@ public class LabReportStore {
                     rs.getObject(13, LocalDateTime.class),
                     rs.getObject(14, LocalDateTime.class),
                     rs.getString(15),
-                    rs.getString(16)))
+                    rs.getString(16),
+                    rs.getString(17),
+                    rs.getObject(18, LocalDateTime.class)))
         .list();
   }
 

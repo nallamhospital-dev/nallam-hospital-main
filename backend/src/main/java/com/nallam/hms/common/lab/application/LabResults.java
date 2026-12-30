@@ -135,7 +135,13 @@ public class LabResults {
       boolean canAmend,
       boolean confidential,
       LocalDateTime handedOverAt,
-      String handedToName) {}
+      String handedToName,
+      List<SentLine> sent,
+      boolean recollect) {}
+
+  /** One WhatsApp message; {@code old}: this person still has the version before an amendment. */
+  public record SentLine(
+      String kind, String toName, String mobile, String by, LocalDateTime at, boolean old) {}
 
   private final LabResultStore store;
   private final LabReportStore reports;
@@ -241,6 +247,7 @@ public class LabResults {
     Policy policy = signing.policy();
     LabReportStore.VisitRow visitRow = reports.visit(visitId).orElseThrow(NotFoundException::new);
     Map<Long, List<LabReportStore.Amendment>> amendments = reports.amendments(ids);
+    List<LabReportStore.Delivery> sent = reports.deliveries(visitId);
     boolean mayVerify = currentUser.has(LabSigning.VERIFY);
     Optional<Signatory> me = signing.signatory(currentUser.id());
     boolean signatory = me.isPresent();
@@ -376,7 +383,17 @@ public class LabResults {
         mayVerify && (signatory || !policy.signatoryOnly()),
         formats.values().stream().anyMatch(Format::confidential),
         visitRow.handedOverAt(),
-        visitRow.handedToName());
+        visitRow.handedToName(),
+        LabMessages.lines(
+            sent,
+            sets.values().stream()
+                .map(ResultSet::amendedAt)
+                .filter(java.util.Objects::nonNull)
+                .max(java.util.Comparator.naturalOrder())
+                .orElse(null),
+            signing.names(
+                sent.stream().map(LabReportStore.Delivery::by).collect(Collectors.toSet()))),
+        !reports.toRecollect(visitId).isEmpty());
   }
 
   /** LR-28: told and read back after the present critical values were entered. */

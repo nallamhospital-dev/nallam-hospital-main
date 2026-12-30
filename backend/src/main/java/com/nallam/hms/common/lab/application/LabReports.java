@@ -113,6 +113,7 @@ public class LabReports {
   public enum Status {
     PARTIAL,
     READY,
+    SENT,
     HANDED_OVER
   }
 
@@ -253,7 +254,7 @@ public class LabReports {
         p == null ? null : p.gender(),
         p == null ? null : p.ageText(),
         v.pregnant(),
-        doctor(v.doctorId()),
+        doctorOf(v),
         v.cameBy(),
         v.collectedAt(),
         v.receivedAt(),
@@ -478,18 +479,24 @@ public class LabReports {
               Status status =
                   !ready
                       ? Status.PARTIAL
-                      : r.handedOverAt() == null || stale ? Status.READY : Status.HANDED_OVER;
+                      : r.handedOverAt() != null && !stale
+                          ? Status.HANDED_OVER
+                          : r.lastSentAt() != null
+                                  && (r.lastAmendedAt() == null
+                                      || r.lastSentAt().isAfter(r.lastAmendedAt()))
+                              ? Status.SENT
+                              : Status.READY;
               return new DeskLine(
                   r.id(),
                   r.sid(),
                   p == null ? "Unknown patient" : p.fullName(),
                   p == null ? null : p.uhid(),
                   p == null ? null : p.mobile(),
-                  doctor(r.doctorId()),
+                  r.doctorId() == null ? r.outsideDoctor() : doctor(r.doctorId()),
                   r.tests(),
                   ids(r.tariffIds()).stream().anyMatch(secret::contains),
                   status,
-                  status == Status.READY
+                  (status == Status.READY || status == Status.SENT)
                       && !stale
                       && r.lastVerifiedAt().isBefore(now.minusDays(keep)),
                   stale,
@@ -619,6 +626,11 @@ public class LabReports {
   private Map<Long, Format> formats(List<TestRow> rows) {
     return catalog.formats(rows.stream().map(TestRow::tariffId).distinct().toList()).stream()
         .collect(Collectors.toMap(Format::tariffId, Function.identity()));
+  }
+
+  /** The hospital doctor, or the outside doctor named on the bill. */
+  private String doctorOf(VisitRow v) {
+    return v.doctorId() == null ? v.outsideDoctor() : doctor(v.doctorId());
   }
 
   private String doctor(Long id) {

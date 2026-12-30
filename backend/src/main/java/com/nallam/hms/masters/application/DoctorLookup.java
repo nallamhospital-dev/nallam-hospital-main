@@ -41,6 +41,12 @@ class DoctorLookup implements DoctorCatalog {
 
   @Override
   @Transactional(readOnly = true)
+  public Optional<String> phone(long id) {
+    return clinical.doctor(id).map(d -> d.phone()).filter(x -> !x.isBlank());
+  }
+
+  @Override
+  @Transactional(readOnly = true)
   public Optional<DoctorRef> byUser(long userId) {
     return clinical.doctors().stream()
         .filter(d -> Objects.equals(d.userId(), userId))

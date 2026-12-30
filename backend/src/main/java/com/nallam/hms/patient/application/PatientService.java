@@ -267,7 +267,8 @@ public class PatientService implements PatientDirectory, PatientRegistration {
         p.mobile(),
         p.allergies(),
         p.registrationFeeStatus(),
-        p.dob());
+        p.dob(),
+        p.whatsappConsent());
   }
 
   private static List<String> changed(PatientStore.Stored a, PatientStore.Stored b) {

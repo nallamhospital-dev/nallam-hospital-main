@@ -14,4 +14,6 @@ public record PatientRef(
     /** NOT_APPLICABLE, DUE or PAID (K04 §3). */
     String registrationFeeStatus,
     /** For age on a given day, e.g. the lab's reference range on the collection date (LR-29). */
-    java.time.LocalDate dob) {}
+    java.time.LocalDate dob,
+    /** Agreed at registration to get messages on WhatsApp. */
+    boolean whatsappConsent) {}
