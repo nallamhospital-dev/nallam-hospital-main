@@ -93,6 +93,12 @@ class LabResultRulesTest {
     assertThatThrownBy(() -> LabResultRules.clean(a, "high"))
         .isInstanceOf(BusinessRuleException.class);
     assertThat(LabResultRules.clean(a, " 14.2 ")).isEqualTo("14.2");
+    for (String bad : List.of("6,5", "1e9", "14.", "1.23456", "12 3")) {
+      assertThatThrownBy(() -> LabResultRules.clean(a, bad))
+          .as(bad)
+          .isInstanceOf(BusinessRuleException.class);
+    }
+    assertThat(LabResultRules.number(a, "1,50,000")).isEqualByComparingTo("150000");
   }
 
   @Test

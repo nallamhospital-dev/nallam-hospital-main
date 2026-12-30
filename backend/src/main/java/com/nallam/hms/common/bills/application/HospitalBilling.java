@@ -296,6 +296,9 @@ public class HospitalBilling {
     if (billOrders.anyStarted(billId)) {
       throw new ConflictException(BillError.SERVICE_DONE);
     }
+    if (labVisits.hasResults(billId)) {
+      throw new ConflictException(BillError.LAB_RESULTED);
+    }
     if (h.version() != version || !store.startCancel(h, reason)) {
       throw new ConflictException(BillError.CHANGED);
     }

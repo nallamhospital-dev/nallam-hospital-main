@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Result entry rules (docs/modules/07-lab-part2.md slice L2b; K11 §7, source §13.2 and §38.6):
@@ -29,7 +30,18 @@ public final class LabResultRules {
       String expected,
       String rangeLabel) {}
 
+  private static final Pattern NUMBER =
+      Pattern.compile("-?(\\d{1,10}|\\d{1,3}(,\\d{2,3})*,\\d{3})(\\.\\d{1,4})?");
+
   private LabResultRules() {}
+
+  /** Same rows of the same kind, so saved values still fit the format. */
+  public static boolean sameRows(List<Applied> a, List<Applied> b) {
+    return a.stream()
+        .map(x -> x.name() + "|" + x.kind())
+        .toList()
+        .equals(b.stream().map(x -> x.name() + "|" + x.kind()).toList());
+  }
 
   /**
    * The most specific matching range wins: narrowest age span, then a pregnancy range, then an
@@ -127,12 +139,13 @@ public final class LabResultRules {
     return v;
   }
 
+  /** Commas only as thousands separators (1,50,000): "6,5" is refused, never read as 65. */
   public static BigDecimal number(Applied a, String value) {
-    try {
-      return new BigDecimal(value.strip().replace(",", ""));
-    } catch (NumberFormatException e) {
+    String v = value.strip();
+    if (!NUMBER.matcher(v).matches()) {
       throw new BusinessRuleException(LabError.RESULT_BAD, a.name());
     }
+    return new BigDecimal(v.replace(",", ""));
   }
 
   /** "12 – 15 (Adult female)", "70 – 100", "Negative", as the report prints the range used. */

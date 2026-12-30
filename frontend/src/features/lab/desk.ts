@@ -34,6 +34,8 @@ export interface DeskRow {
   tubes: number;
   collected: number;
   onTheWay: number;
+  toEnter: number;
+  onTheWayCodes: string[];
   waitingSince: string;
   overTat: boolean;
   billNo: string | null;
@@ -43,6 +45,7 @@ export interface DeskRow {
 export interface Worklist {
   collect: DeskRow[];
   receive: DeskRow[];
+  results: DeskRow[];
   hold: DeskRow[];
 }
 

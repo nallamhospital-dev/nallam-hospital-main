@@ -183,6 +183,12 @@ public class LabVisitDesk implements LabVisits {
     return store.ofBill(billId).map(this::view);
   }
 
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public boolean hasResults(long billId) {
+    return store.hasResults(billId);
+  }
+
   @Transactional
   public Prescription addPrescription(long patientId, String name, byte[] bytes) {
     if (patients.byId(patientId).isEmpty()) {

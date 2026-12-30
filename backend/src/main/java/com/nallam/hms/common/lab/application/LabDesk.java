@@ -77,6 +77,7 @@ public class LabDesk {
       int collected,
       int onTheWay,
       int toEnter,
+      List<String> onTheWayCodes,
       LocalDateTime waitingSince,
       boolean overTat,
       String billNo,
@@ -314,6 +315,11 @@ public class LabDesk {
         r.collected(),
         r.onTheWay(),
         r.toEnter(),
+        tubeRows.stream()
+            .filter(t -> t.collectedAt() != null && t.receivedAt() == null)
+            .map(TubeRow::code)
+            .distinct()
+            .toList(),
         since,
         r.reportDueAt() != null && now.isAfter(r.reportDueAt()),
         r.billNo(),

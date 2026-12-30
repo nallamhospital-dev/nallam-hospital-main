@@ -1,5 +1,6 @@
 package com.nallam.hms.common.lab.application;
 
+import com.nallam.hms.common.lab.domain.LabDeskRules;
 import com.nallam.hms.common.lab.domain.LabError;
 import com.nallam.hms.common.lab.domain.LabResultRules;
 import com.nallam.hms.common.lab.domain.LabResultRules.Applied;
@@ -45,6 +46,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class LabResults {
 
+  /** Stands in for the values of a confidential test in the audit log, which others may read. */
+  private static final String CONFIDENTIAL = "confidential";
+
   private static final int MAX_REASON = 200;
   private static final int MAX_REJECT_REASON = 120;
   private static final Set<String> REJECT_TO = Set.of("LAB", "RECEPTION");
@@ -55,6 +59,10 @@ public class LabResults {
       String name,
       String kind,
       String unit,
+      BigDecimal low,
+      BigDecimal high,
+      BigDecimal critLow,
+      BigDecimal critHigh,
       String range,
       String expected,
       String value,
@@ -64,12 +72,16 @@ public class LabResults {
   public record Correction(
       String name, String from, String to, String reason, LocalDateTime at, long by) {}
 
-  /** One test of the visit on the patient screen. */
+  /**
+   * One test of the visit on the patient screen. {@code hidden}: a confidential test (LR-26) seen
+   * by someone outside the lab, so its values, flags and corrections are left out.
+   */
   public record Test(
       long orderItemId,
       String code,
       String name,
       String tubeCode,
+      boolean hidden,
       boolean collected,
       boolean received,
       String status,
@@ -142,6 +154,7 @@ public class LabResults {
     if (t.collectedAt() == null) {
       throw new ConflictException(LabError.NOT_COLLECTED, t.code());
     }
+    store.lockForWork(t.visitId());
     VisitFacts v = store.visit(t.visitId()).orElseThrow(NotFoundException::new);
     store.reject(t.sampleId(), t.visitId(), reason, LocalDateTime.now(clock), currentUser.id());
     audit.record(
@@ -174,10 +187,30 @@ public class LabResults {
     Map<Long, List<Value>> values = store.values(ids);
     Map<Long, List<Change>> history = store.history(ids);
     Map<Long, Format> formats = formats(rows);
+    boolean labStaff = currentUser.has("lab.work") || currentUser.has("lab.verify");
     List<Test> tests = new ArrayList<>();
     for (TestRow r : rows) {
       Format f = formats.get(r.tariffId());
       ResultSet set = sets.get(r.orderItemId());
+      if (f != null && f.confidential() && !labStaff) {
+        tests.add(
+            new Test(
+                r.orderItemId(),
+                f.code(),
+                f.name(),
+                r.tubeCode(),
+                true,
+                r.collectedAt() != null,
+                r.receivedAt() != null,
+                status(r, set),
+                List.of(),
+                null,
+                null,
+                false,
+                0,
+                List.of()));
+        continue;
+      }
       List<Applied> applied =
           set != null ? set.format() : applied(f, p, collectionDay(r), v.pregnant());
       Map<String, String> now = byName(values.getOrDefault(r.orderItemId(), List.of()));
@@ -189,6 +222,7 @@ public class LabResults {
               f == null ? null : f.code(),
               f == null ? "Test " + r.tariffId() : f.name(),
               r.tubeCode(),
+              false,
               r.collectedAt() != null,
               r.receivedAt() != null,
               status(r, set),
@@ -199,6 +233,10 @@ public class LabResults {
                               a.name(),
                               a.kind(),
                               a.unit(),
+                              a.low(),
+                              a.high(),
+                              a.critLow(),
+                              a.critHigh(),
                               LabResultRules.rangeText(a),
                               a.expected(),
                               now.get(a.name()),
@@ -235,6 +273,9 @@ public class LabResults {
   @Transactional
   public Visit save(long orderItemId, int version, Map<String, String> input, String reasonText) {
     long visitId = visitOfItem(orderItemId);
+    if (LabDeskRules.billGoing(store.lockForWork(visitId))) {
+      throw new ConflictException(LabError.BILL_GOING);
+    }
     TestRow r =
         store.tests(visitId).stream()
             .filter(t -> t.orderItemId() == orderItemId)
@@ -244,21 +285,23 @@ public class LabResults {
     if (!v.open() || "CANCELLED".equals(r.itemStatus())) {
       throw new NotFoundException();
     }
-    if (r.receivedAt() == null) {
+    if (r.receivedAt() == null || !store.receivedNow(r.sampleId())) {
       throw new ConflictException(LabError.NOT_RECEIVED, r.tubeCode());
     }
     if ("COMPLETED".equals(r.itemStatus())) {
       throw new ConflictException(LabError.RELEASED, r.tubeCode());
     }
+    Format test = formats(List.of(r)).get(r.tariffId());
     ResultSet set = store.sets(List.of(orderItemId)).get(orderItemId);
     List<Applied> format =
         set != null
             ? set.format()
             : applied(
-                formats(List.of(r)).get(r.tariffId()),
-                patients.byId(v.patientId()).orElse(null),
-                collectionDay(r),
-                v.pregnant());
+                test, patients.byId(v.patientId()).orElse(null), collectionDay(r), v.pregnant());
+    if (format.isEmpty()) {
+      throw new BusinessRuleException(LabError.NOT_SET_UP);
+    }
+    boolean secret = test != null && test.confidential();
     Set<String> names = format.stream().map(Applied::name).collect(Collectors.toSet());
     if (input == null || !names.containsAll(input.keySet())) {
       throw new BusinessRuleException(LabError.RESULT_ROWS);
@@ -278,13 +321,15 @@ public class LabResults {
     long by = currentUser.id();
     Map<String, String> after = byName(values);
     if (set == null) {
-      store.insertSet(orderItemId, v.id(), r.sampleId(), format, now, by, critical);
+      if (!store.insertSet(orderItemId, v.id(), r.sampleId(), format, now, by, critical)) {
+        throw new ConflictException(LabError.CHANGED);
+      }
       store.replaceValues(orderItemId, values, numbers);
       audit.record(
           "LAB_RESULTS_ENTERED",
           "LAB_ORDER",
           Long.toString(orderItemId),
-          Map.of("sid", v.sid(), "values", after));
+          Map.of("sid", v.sid(), "values", secret ? CONFIDENTIAL : after));
       if (critical) {
         alertCritical(v, values);
       }
@@ -323,7 +368,7 @@ public class LabResults {
         "LAB_RESULTS_CORRECTED",
         "LAB_ORDER",
         Long.toString(orderItemId),
-        Map.of("sid", v.sid(), "changes", changes, "reason", reason));
+        Map.of("sid", v.sid(), "changes", secret ? CONFIDENTIAL : changes, "reason", reason));
     if (critical && criticalChanged) {
       alertCritical(v, values);
     }
@@ -338,6 +383,7 @@ public class LabResults {
     if (Boolean.TRUE.equals(pregnant) && (p == null || !"F".equals(p.gender()))) {
       throw new BusinessRuleException(LabError.PREGNANCY_SEX);
     }
+    store.lockForWork(visitId);
     store.setPregnant(visitId, pregnant);
     List<TestRow> rows = store.tests(visitId);
     Map<Long, ResultSet> sets = store.sets(rows.stream().map(TestRow::orderItemId).toList());
@@ -348,7 +394,9 @@ public class LabResults {
         continue;
       }
       List<Applied> format = applied(formats.get(r.tariffId()), p, collectionDay(r), pregnant);
-      store.updateFormat(r.orderItemId(), format);
+      if (!LabResultRules.sameRows(set.format(), format)) {
+        continue; // the test was edited since: its frozen rows still hold the saved values
+      }
       List<Value> old = store.values(List.of(r.orderItemId())).get(r.orderItemId());
       Map<String, String> was = byName(old == null ? List.of() : old);
       List<Value> values = new ArrayList<>();
@@ -356,15 +404,26 @@ public class LabResults {
       int order = 0;
       for (Applied a : format) {
         String value = was.get(a.name());
-        if (value == null) {
-          continue;
-        }
         if (LabResultRules.isNumeric(a)) {
           numbers.put(a.name(), LabResultRules.number(a, value));
         }
         values.add(new Value(order++, a.name(), value, LabResultRules.flag(a, value)));
       }
+      boolean critical = values.stream().anyMatch(x -> LabResultRules.critical(x.flag()));
+      Set<String> wasCritical = criticalRows(old);
+      boolean news =
+          values.stream()
+              .anyMatch(x -> LabResultRules.critical(x.flag()) && !wasCritical.contains(x.name()));
+      LocalDateTime since =
+          !critical ? null : news ? LocalDateTime.now(clock) : set.criticalSince();
+      if (!store.updateSet(r.orderItemId(), set.version(), critical, since)) {
+        throw new ConflictException(LabError.CHANGED);
+      }
+      store.updateFormat(r.orderItemId(), format);
       store.replaceValues(r.orderItemId(), values, numbers);
+      if (news) {
+        alertCritical(v, values);
+      }
     }
     audit.record(
         "LAB_PREGNANCY_SET",
@@ -446,6 +505,15 @@ public class LabResults {
       values.forEach(x -> m.put(x.name(), x.value()));
     }
     return m;
+  }
+
+  private static Set<String> criticalRows(List<Value> values) {
+    return values == null
+        ? Set.of()
+        : values.stream()
+            .filter(x -> LabResultRules.critical(x.flag()))
+            .map(Value::name)
+            .collect(Collectors.toSet());
   }
 
   private static Map<String, String> flags(List<Value> values) {

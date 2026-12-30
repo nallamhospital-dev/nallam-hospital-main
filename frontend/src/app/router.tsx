@@ -32,6 +32,7 @@ import { LabTestEditorPage } from '@/features/lab/pages/LabTestEditorPage';
 import { LabDisplayPage } from '@/features/lab/pages/LabDisplayPage';
 import { LabLabelsPage } from '@/features/lab/pages/LabLabelsPage';
 import { LabTestsPage } from '@/features/lab/pages/LabTestsPage';
+import { LabVisitPage } from '@/features/lab/pages/LabVisitPage';
 import { LabWorklistPage } from '@/features/lab/pages/LabWorklistPage';
 import { ServiceCounterPage } from '@/features/services/pages/ServiceCounterPage';
 import { ServiceReconciliationPage } from '@/features/services/pages/ServiceReconciliationPage';
@@ -218,6 +219,7 @@ export const router = createBrowserRouter([
         element: <RequirePermission code="lab.view" />,
         children: [
           { path: '/lab', element: <LabWorklistPage />, handle: meta('Lab Worklist') },
+          { path: '/lab/visits/:id', element: <LabVisitPage />, handle: meta('Lab Patient') },
           {
             path: '/lab/visits/:id/labels',
             element: <LabLabelsPage />,

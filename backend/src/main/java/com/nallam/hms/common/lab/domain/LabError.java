@@ -32,7 +32,12 @@ public enum LabError implements ErrorCode {
   NOT_RECEIVED(HttpStatus.CONFLICT, "Receive tube %s in the lab first."),
   REJECT_REASON(HttpStatus.UNPROCESSABLE_CONTENT, "Give the reason for rejecting the sample."),
   RESULT_MISSING(HttpStatus.UNPROCESSABLE_CONTENT, "Enter a result for %s."),
-  RESULT_BAD(HttpStatus.UNPROCESSABLE_CONTENT, "%s: enter a number (up to 60 characters)."),
+  RESULT_BAD(
+      HttpStatus.UNPROCESSABLE_CONTENT,
+      "%s: enter a plain number, for example 13.5 (up to 4 decimals)."),
+  BILL_GOING(
+      HttpStatus.CONFLICT,
+      "The bill of this visit is being cancelled, so no results can be saved."),
   RESULT_ROWS(HttpStatus.UNPROCESSABLE_CONTENT, "Results do not match this test's rows. Reload."),
   REASON(HttpStatus.UNPROCESSABLE_CONTENT, "Give the reason for correcting the result."),
   RELEASED(HttpStatus.CONFLICT, "%s is already verified; change it only by an amendment."),

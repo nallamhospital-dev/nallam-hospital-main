@@ -90,6 +90,10 @@ class LabResultsIT {
 
   /** CBC-like test: Hb with a child range and critical limits, plus a text row. */
   private static int bloodTest(Person admin) throws Exception {
+    return bloodTest(admin, false);
+  }
+
+  private static int bloodTest(Person admin, boolean confidential) throws Exception {
     Map<String, Object> hb = new HashMap<>();
     hb.put("name", "Haemoglobin");
     hb.put("kind", "NUM");
@@ -122,7 +126,7 @@ class LabResultsIT {
     t.put("tatHours", 4);
     t.put("rxRequired", false);
     t.put("consentRequired", false);
-    t.put("confidential", false);
+    t.put("confidential", confidential);
     t.put("parameters", List.of(hb, look));
     return read(
         admin.browser().post("/api/v1/lab/tests", t).andExpect(status().isCreated()), "$.id");
@@ -301,5 +305,57 @@ class LabResultsIT {
         .post("/api/v1/lab/samples/receive", Map.of("code", v.sid() + "-1"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("NOT_COLLECTED"));
+  }
+
+  @Test
+  void aConfidentialResultStaysInTheLabAndABillWithResultsCannotBeCancelled() throws Exception {
+    Person admin = person("ADMIN");
+    Person reception = person("RECEPTION");
+    Person lab = person("LAB");
+    reception
+        .browser()
+        .post("/api/v1/shifts", Map.of("slotName", "Morning", "count", Map.of(500, 2)))
+        .andExpect(status().isCreated());
+    Visit v = paidAndCollected(reception, lab, patient(reception, "M", 30), bloodTest(admin, true));
+    lab.browser()
+        .post("/api/v1/lab/samples/receive", Map.of("code", v.sid() + "-1"))
+        .andExpect(status().isOk());
+    lab.browser()
+        .put("/api/v1/lab/results/orders/" + v.item(), results(0, "6.1", "Clumped", null))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.tests[0].rows[0].value").value("6.1"));
+    reception
+        .browser()
+        .get("/api/v1/lab/results/visits/" + v.id())
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.tests[0].hidden").value(true))
+        .andExpect(jsonPath("$.tests[0].critical").value(false))
+        .andExpect(jsonPath("$.tests[0].rows.length()").value(0));
+    assertThat(
+            jdbc.sql(
+                    "SELECT details FROM audit_logs WHERE action = 'LAB_RESULTS_ENTERED'"
+                        + " AND entity_id = :i")
+                .param("i", Integer.toString(v.item()))
+                .query(String.class)
+                .single())
+        .doesNotContain("6.1")
+        .contains("confidential");
+
+    int bill =
+        jdbc.sql("SELECT bill_id FROM lab_visits WHERE id = :v")
+            .param("v", v.id())
+            .query(Integer.class)
+            .single();
+    int version =
+        read(
+            reception.browser().get("/api/v1/bills/" + bill).andExpect(status().isOk()),
+            "$.version");
+    reception
+        .browser()
+        .post(
+            "/api/v1/bills/" + bill + "/cancel",
+            Map.of("version", version, "reason", "Changed mind"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("LAB_RESULTED"));
   }
 }

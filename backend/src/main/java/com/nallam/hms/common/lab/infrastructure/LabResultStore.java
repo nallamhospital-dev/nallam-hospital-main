@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
@@ -94,6 +95,43 @@ public class LabResultStore {
                     rs.getObject(4, Boolean.class),
                     "OPEN".equals(rs.getString(5))))
         .optional();
+  }
+
+  /**
+   * Holds the bill, then the visit, so saving results, rejecting a tube and cancelling the bill
+   * come one after the other. Gives the bill's latest status; null when there is no bill.
+   */
+  public String lockForWork(long visitId) {
+    Long bill =
+        jdbc
+            .sql("SELECT bill_id FROM lab_visits WHERE id = :id")
+            .param("id", visitId)
+            .query((rs, n) -> rs.getObject(1, Long.class))
+            .list()
+            .stream()
+            .filter(java.util.Objects::nonNull)
+            .findFirst()
+            .orElse(null);
+    String status =
+        bill == null
+            ? null
+            : jdbc.sql("SELECT status FROM bills WHERE id = :b FOR SHARE")
+                .param("b", bill)
+                .query(String.class)
+                .single();
+    jdbc.sql("SELECT id FROM lab_visits WHERE id = :id FOR UPDATE")
+        .param("id", visitId)
+        .query(Long.class)
+        .optional();
+    return status;
+  }
+
+  /** The tube as it is now, not as this transaction first saw it. */
+  public boolean receivedNow(long sampleId) {
+    return jdbc.sql("SELECT received_at FROM lab_samples WHERE id = :s FOR UPDATE")
+        .param("s", sampleId)
+        .query((rs, n) -> rs.getObject(1, LocalDateTime.class) != null)
+        .single();
   }
 
   public Optional<Long> visitOfItem(long orderItemId) {
@@ -258,7 +296,8 @@ public class LabResultStore {
         .optional();
   }
 
-  public void insertSet(
+  /** False when someone else saved the first results of this test a moment ago. */
+  public boolean insertSet(
       long itemId,
       long visitId,
       long sampleId,
@@ -266,21 +305,26 @@ public class LabResultStore {
       LocalDateTime at,
       long by,
       boolean critical) {
-    jdbc.sql(
-            """
+    try {
+      jdbc.sql(
+              """
             INSERT INTO lab_result_sets (order_item_id, lab_visit_id, sample_id, format, entered_by,
               entered_at, critical, critical_since)
             VALUES (:i, :v, :s, :f, :by, :at, :c, :since)
             """)
-        .param("i", itemId)
-        .param("v", visitId)
-        .param("s", sampleId)
-        .param("f", JSON.writeValueAsString(format))
-        .param("by", by)
-        .param("at", at)
-        .param("c", critical)
-        .param("since", critical ? at : null)
-        .update();
+          .param("i", itemId)
+          .param("v", visitId)
+          .param("s", sampleId)
+          .param("f", JSON.writeValueAsString(format))
+          .param("by", by)
+          .param("at", at)
+          .param("c", critical)
+          .param("since", critical ? at : null)
+          .update();
+      return true;
+    } catch (DuplicateKeyException e) {
+      return false;
+    }
   }
 
   /** False when someone saved this test since {@code version} was read. */

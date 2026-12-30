@@ -38,6 +38,11 @@ public final class LabDeskRules {
 
   private LabDeskRules() {}
 
+  /** The bill is on its way to being cancelled or refunded, so the lab does no more work on it. */
+  public static boolean billGoing(String billStatus) {
+    return billStatus != null && BILL_GOING.contains(billStatus);
+  }
+
   /** K11 §5, evaluated live: paying or approving credit opens the gate at once. */
   public static Gate gate(Facts f) {
     if (!f.visitOpen()) {

@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Check,
   CheckCircle2,
   Droplet,
+  Keyboard,
   Lock,
   Megaphone,
   Monitor,
@@ -10,7 +12,7 @@ import {
   Search,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { hasPermission, useCurrentUser } from '@/shared/hooks/useCurrentUser';
 import { useToast } from '@/shared/hooks/useToast';
 import { errorText } from '@/shared/lib/errorText';
@@ -18,6 +20,7 @@ import { Button } from '@/shared/ui/Button';
 import { Modal } from '@/shared/ui/Modal';
 import { Spinner } from '@/shared/ui/Spinner';
 import { CollectionDialog } from '../components/CollectionDialog';
+import { receiveTube } from '../results';
 import {
   callToken,
   collectTube,
@@ -30,7 +33,7 @@ import {
   waited,
 } from '../desk';
 
-type Tab = 'collect' | 'receive';
+type Tab = 'collect' | 'receive' | 'results';
 
 const TABS: {
   id: Tab;
@@ -58,6 +61,13 @@ const TABS: {
       'No tubes on the way',
       'Collected tubes wait here until they are scanned at the bench.',
     ],
+  },
+  {
+    id: 'results',
+    label: 'Enter results',
+    icon: Keyboard,
+    late: 90,
+    empty: ['No results to enter', 'Samples appear here once they are received at the bench.'],
   },
 ];
 
@@ -126,6 +136,25 @@ export function LabWorklistPage() {
     },
   });
 
+  const navigate = useNavigate();
+  const receive = useMutation({
+    mutationFn: async (codes: string[]) => {
+      for (const c of codes) await receiveTube(c);
+      return codes.length;
+    },
+    onSuccess: (n, codes) => {
+      toast(
+        n === 1 ? `${codes[0]} received in the lab.` : `${n} tubes received in the lab.`,
+        'success',
+      );
+      void refresh();
+    },
+    onError: (e) => {
+      toast(errorText(e, 'Could not receive the tube.'), 'error');
+      void refresh();
+    },
+  });
+
   const q = scan.trim().toLowerCase();
   const all = useMemo(() => (list.data ? list.data[tab] : []), [list.data, tab]);
   const rows = all.filter(
@@ -141,7 +170,10 @@ export function LabWorklistPage() {
     const row = list.data.collect.find((r) => r.sid === sid);
     const only = rows.length === 1 ? rows[0] : undefined;
     setScan('');
-    if (tube && row && canWork) {
+    const onWay = tube ? list.data.receive.find((r) => r.onTheWayCodes.includes(code)) : undefined;
+    if (onWay && canWork) {
+      receive.mutate([code]);
+    } else if (tube && row && canWork) {
       collect.mutate({ id: row.id, code });
     } else if (row && canWork) {
       setCollecting(row.id);
@@ -258,6 +290,18 @@ export function LabWorklistPage() {
               />{' '}
               STAT only
             </label>
+            {tab === 'receive' && canWork && rows.length > 1 ? (
+              <Button
+                size="sm"
+                disabled={receive.isPending}
+                onClick={() => {
+                  receive.mutate(rows.flatMap((r) => r.onTheWayCodes));
+                }}
+              >
+                <Check size={14} aria-hidden />
+                Receive all {rows.length}
+              </Button>
+            ) : null}
           </div>
           <div className="h-tablewrap">
             <table className="h-table h-wltable">
@@ -290,6 +334,12 @@ export function LabWorklistPage() {
                       }}
                       onCollect={() => {
                         setCollecting(r.id);
+                      }}
+                      onReceive={() => {
+                        receive.mutate(r.onTheWayCodes);
+                      }}
+                      onOpen={() => {
+                        void navigate(`/lab/visits/${r.id}`);
                       }}
                     />
                   ))
@@ -372,6 +422,8 @@ function WorklistRow({
   busy,
   onCall,
   onCollect,
+  onReceive,
+  onOpen,
 }: {
   no: number;
   row: DeskRow;
@@ -381,18 +433,27 @@ function WorklistRow({
   busy: boolean;
   onCall: () => void;
   onCollect: () => void;
+  onReceive: () => void;
+  onOpen: () => void;
 }) {
   const mins = minutesSince(r.waitingSince);
   const line =
     tab === 'receive'
       ? `${r.onTheWay} tube${r.onTheWay > 1 ? 's' : ''} on the way`
-      : r.collected
-        ? `${r.collected} of ${r.tubes} tubes collected`
-        : r.tokenStatus === 'CALLED' && r.calledAt
-          ? `Called ${new Date(r.calledAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
-          : '';
+      : tab === 'results'
+        ? `${r.toEnter} test${r.toEnter > 1 ? 's' : ''} to enter`
+        : r.collected
+          ? `${r.collected} of ${r.tubes} tubes collected`
+          : r.tokenStatus === 'CALLED' && r.calledAt
+            ? `Called ${new Date(r.calledAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
+            : '';
   return (
-    <tr data-id={r.id}>
+    <tr
+      data-id={r.id}
+      onClick={(e) => {
+        if (!(e.target as HTMLElement).closest('button')) onOpen();
+      }}
+    >
       <td className="h-sno">{no}</td>
       <td className="h-type" title={TYPE_LONG[r.type]}>
         {r.type}
@@ -429,6 +490,14 @@ function WorklistRow({
               Collect
             </Button>
           </span>
+        ) : tab === 'receive' && canWork ? (
+          <Button size="sm" variant="primary" disabled={busy} onClick={onReceive}>
+            Receive
+          </Button>
+        ) : tab === 'results' && canWork ? (
+          <Button size="sm" variant="primary" onClick={onOpen}>
+            Enter results
+          </Button>
         ) : null}
       </td>
     </tr>
